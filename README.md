@@ -1,0 +1,231 @@
+# Futebol Carreira ⚽
+
+Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
+
+## O que já funciona
+
+**Calendário e competições**
+- Temporada com datas reais: liga (18 rodadas), **Copa Nacional** (mata-mata com 16) e **Taça Continental** (para clubes grandes do profissional ou top 3 da temporada anterior)
+- **Sorteios** antes de cada fase das copas, **premiações** do campeonato e **gala anual**, janelas de transferência (jan e jul; o mercado só funciona com a janela aberta)
+- Carrossel do calendário no topo do hub com botão **Seguir**, que avança evento a evento; tocar no carrossel abre o calendário completo (agenda por mês com filtros, classificação e chaveamento das copas)
+- Empate em mata-mata vai para os pênaltis
+
+**Competições**
+- Card no hub com uma aba por campeonato: classificação completa (P, J, V, E, D, GP, SG), sua campanha, últimos 5 jogos, artilharia de todos os times e destaques (melhor ataque, melhor defesa, mais vitórias, média de gols); nas copas, campanha e chaveamento
+
+**Espaço do Treinador**
+- Carteirinha de técnico (credencial com licença B/A/PRO, registro e estatísticas)
+- Histórico por temporada (liga, copa e continental), prêmios individuais
+- Sala de troféus do técnico e sala de troféus de cada clube (títulos históricos + conquistas na sua gestão)
+
+**Visual**
+
+**Visual**
+- Jogo na **horizontal** (paisagem), com menus em cards lado a lado e telas em colunas; aviso para girar o celular (dá para continuar na vertical)
+- Ícones (Lucide) no lugar de emojis, centralizados com o texto abaixo
+- **13 posições**: GOL, ZAG, LD, LE, VOL, MC, MD, ME, MEI (meia atacante), PD, PE, SA (segundo atacante), ATA (centroavante)
+
+**Partida ao vivo (modo treinador)**
+- Campo visto de cima com os 22 jogadores como botões nas cores dos times, seguindo a formação; passes, pressão, infiltrações, chutes, cruzamentos com cabeçada, defesas do goleiro e bola na trave sincronizados com a simulação
+- Aviso de GOL, comemoração e replay em câmera lenta com zoom (toque para pular); placar compacto estilo TV e um aviso de lance por vez
+- Velocidade 1x/2x, comandar (tática e substituições em tela cheia), pular para o fim
+
+**Menus e criação**
+- Escolha de modo, Novo Jogo / Continuar Carreira (save no aparelho), criação do personagem, visual com prévia ao vivo, escolha de clube (base ou principal) e peneira (simulada) no modo jogador
+
+**Modo Treinador**
+- **Elenco**: lista por posição com geral, energia, lesões e valor; ficha do jogador com venda (propostas de outros clubes)
+- **Escalação**: 6 formações num campo interativo, troca de jogadores por toque, estilo de jogo (retranca, ofensivo, posse, contra-ataque), auto-escalar e **3 escalações salvas** para troca rápida
+- **Mercado**: jogadores de outros clubes, proposta com valor ajustável (aceite depende da oferta); lista renovada todo mês
+- **Base**: promessas com faixa de potencial, promover ou dispensar, olheiros 1x por mês
+- **Comissão técnica**: preparador físico (cansaço), auxiliar técnico (dicas na partida) e nutricionista (recuperação e lesões); contratar e demitir com multa
+- **Patrocinadores**: marcas estampadas no uniforme (peito, costas, manga, calção), pagamento mensal, metas com bônus, rescisão com multa
+- **Coletiva**: perguntas conforme o resultado; respostas mexem no humor do elenco, torcida e diretoria
+- **Partida ao vivo**: placar, posse, finalizações, dicas do auxiliar (seguir ou ignorar), mudanças táticas, 5 substituições, intervalo, notas dos jogadores, bilheteria
+- **Calendário**: jogos da temporada e classificação; finanças mensais (TV, patrocínio, salários); fim de temporada com premiação, avaliação da diretoria, evolução/aposentadoria e nova safra da base
+
+**Modo Jogador**
+- **Lances decisivos** durante a partida: toque no companheiro (passe rasteiro), dois toques (por cima), arrastar no espaço vazio (enfiada), desenhar um arco (lançamento), arrastar até o gol (chute); 7 segundos para decidir; acertos e erros formam a nota
+- **Pontos de habilidade** por partida (pela nota e gols) para distribuir em velocidade, passe, finalização, resistência e defesa
+- **Titular ou reserva** conforme nível e confiança do técnico
+- **Patrocinadores pessoais** por categoria (chuteiras, bebidas, relógios, games, moda, telefonia), com metas e bônus; ofertas crescem com a fama
+- **Prêmios**: Melhor do Mundo, Melhor da Europa, Rei da América, Bola de Prata, Melhor do campeonato, Artilheiro e Revelação, com galeria e corrida da temporada
+- **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
+- **Notícias** e **calendário** compartilhados entre os modos
+
+### Competições no formato real, prêmios e cansaço (v0.17.0)
+- **Ligas reais**: Brasileirão Série A, B e C com 20 clubes. A e B têm 38 rodadas (ida e volta); a C tem 19 rodadas e quadrangulares de acesso (1º, 4º, 5º, 8º × 2º, 3º, 6º, 7º), com os 2 primeiros de cada grupo subindo e final em ida e volta. Acesso e rebaixamento a cada temporada (4 sobem e 4 caem entre A e B e entre B e C; 2 caem da C). Argentina, Uruguai, Portugal, Espanha, Inglaterra, Itália, Alemanha e França com a 1ª divisão completa.
+- **Vagas reais**: no Brasileirão, 1º a 4º vão à fase de grupos da Libertadores, o 5º à pré-Libertadores e do 6º ao 11º à Sul-Americana; o campeão da Copa do Brasil vai aos grupos e o vice à pré. Tabelas mostram as zonas (Libertadores, pré, Sul-Americana, acesso, rebaixamento).
+- **Copa do Brasil 2026**: Séries B e C entram na 3ª fase e a Série A na 5ª; jogos únicos nas primeiras fases, ida e volta da 5ª fase à semifinal e final em jogo único.
+- **Libertadores e Sul-Americana**: fase preliminar, 8 grupos de 4, oitavas a semifinal em ida e volta e final única; o 3º dos grupos da Libertadores vai aos playoffs da Sul-Americana. **Champions League e Liga Europa** com fase de liga (36 clubes, 8 jogos), playoffs do 9º ao 24º e mata-mata.
+- **Supercopas**: Supercopa Rei (campeão brasileiro × campeão da Copa do Brasil), Recopa Sul-Americana, Supercopa da UEFA, Copa Intercontinental e as supercopas de cada país (a da Espanha e a da Itália com 4 clubes).
+- Os jogos das copas em que você não está são disputados sozinhos; o Seguir só para no que envolve o seu time. A aba **Mundo** em Competições mostra as outras ligas.
+- **Jogar partida / Simular partida**: em dia de jogo o Seguir vira Jogar partida, e Simular partida vai direto ao resultado.
+- **Cansaço pesa de verdade**: abaixo de 70% de energia o rendimento cai cada vez mais rápido (força do time, nota do jogador e velocidade do botão em campo). A energia se recupera por dia entre os jogos (mais com nutricionista), então semanas com quarta e domingo pedem rodízio. O adversário também cansa.
+- **Prêmios pela função e pela nota média**: artilheiro, craque (Bola de Ouro no Brasileirão), melhores por posição (Bola de Prata), revelação e treinador; na gala, melhor do mundo, da Europa, Rei da América, Chuteira de Ouro, melhor goleiro e revelação. Cerimônia animada com o jogador no palco segurando o troféu.
+- **Premiações** (novo bloco no hub): vencedores e campeões de todas as competições, ano a ano.
+- **Galeria de troféus do treinador por ano**: escolha o ano e a estante mostra os troféus daquela temporada.
+- **Substituições só com a bola parada**, e o jogo só recomeça depois que todas as trocas aparecem.
+- **Elenco sempre na mesma ordem** (goleiro → atacante, o melhor primeiro) em todas as telas.
+- **Blocos em 3D chapado** como o botão Seguir: face sólida, contorno escuro e bloco de sombra.
+- Coletivas desativadas por enquanto.
+- Saves antigos: a temporada atual recomeça no formato novo (elenco, caixa e troféus são mantidos).
+
+### Cartões com profundidade (v0.16.6)
+- Cartões, placas, listas e opções ganharam o mesmo efeito 3D do botão Seguir: contorno escuro, filete dourado por dentro e uma borda de profundidade dourado-escura deslocada para baixo e para a direita. Ao tocar, o cartão afunda como o botão.
+
+### Botões chapados na partida (v0.16.5)
+- Os jogadores no campo viraram botões chapados no estilo do resto do jogo: cor sólida da camisa, contorno escuro, filete na segunda cor e sombra dura deslocada (sem brilho nem degradê). No cabeceio e no salto a sombra se afasta, dando profundidade.
+- As fichas da escalação e do intervalo seguem o mesmo estilo (contorno escuro e sombra dura).
+
+### Partida no estilo das placas (v0.16.4)
+- Placar, competição, quem está com a bola, lances do canto, gols dos outros jogos, botões de velocidade/Comandar e os destaques de cartão, lesão e troca agora são placas verdes com filete dourado e sombra dura, como o resto do jogo.
+- Destaques de cartão e lesão ficam menos tempo na tela (cerca de 1,3 s).
+- Substituição como na vida real: feita durante o jogo, ela só acontece no campo (nome, aviso e destaque) quando a bola sai — lateral, escanteio, tiro de meta, falta ou gol. No intervalo, as trocas aparecem na volta.
+
+### Lesões durante a partida (v0.16.3)
+- O jogador do seu time pode se machucar no jogo (mais chance com pouca energia; o nutricionista reduz). Quem está mais cansado tem mais risco.
+- O jogo para, aparece o destaque "Lesão • atendimento" e ele sai para a beira do campo com a cruz vermelha; o time joga com um a menos durante o atendimento.
+- O médico decide: liberado (volta ao campo, com menos energia) ou sem condições. Sem condições: a tela de substituição abre sozinha com ele selecionado, e não dá para voltar ao jogo sem trocá-lo. Sem substituições disponíveis, o time fica com um a menos.
+- Quem sai lesionado desfalca o time de 1 a 4 jogos (aviso nas notícias). Ao pular para o fim, o auxiliar faz a troca.
+
+### Partida mais real e transições nos dois sentidos (v0.16.2)
+- **Transições de tela**: ao abrir, a tela nova entra por cima vinda da direita; ao voltar, ela sai para a direita e revela a anterior
+- **Faltas com disputa**: o defensor corre até quem conduz e só então dá o bote (linha de aviso e choque no contato)
+- **Pênaltis dentro da área**: quem sofre conduz até a área antes da falta; se o lance não chegar lá, nada de "pênalti" no canto
+- **Cartões e substituições em destaque**: painel no meio do campo com pausa curta; trocas do intervalo aparecem uma a uma na volta
+- **Canto inferior esquerdo fiel ao campo**: escanteio só conta quando é cobrado; o nome de quem chuta é o de quem chutou no campo; lances importantes ficam mais tempo e maiores
+- **Botões**: indicam para onde o jogador está virado, rastro de passe e chute, linhas do time mais organizadas
+- **Mapa de calor**: só conta com a bola rolando (sem bolas paradas, comemorações e pausas)
+
+### Negociação de verdade e apresentação do reforço (v0.16.1)
+- Sem percentuais na tela: o jogador parte do salário que ganha hoje e responde com contraproposta ("quer pelo menos R$ X por mês, ou luvas maiores"). Luvas e bônus podem fazê-lo aceitar um salário menor. São 3 rodadas.
+- O clube também responde: se recusar, diz por quanto negocia e a ficha continua aberta (3 rodadas); na última recusa, só o carimbo RECUSADO.
+- Assinaturas só quando há acordo, e nunca iguais: cada nome tem um estilo de traço (laçada, angulosa, inicial grande ou rubrica) e cor de tinta.
+- Contratação fechada: apresentação animada do reforço, o mesmo jogador da foto, com a camisa e o número do clube, sob flashes.
+
+### Fichas de inscrição, patrocínio por local e partida mais rápida (v0.16.0)
+- Pedido de transferência em forma de ficha (clube cedente e de destino, atleta, valores, modelo e pagamento). Ao enviar, você assina; se o clube aceitar, a assinatura dele é preenchida e a ficha recebe o carimbo APROVADO (ou RECUSADO).
+- Contrato com o jogador também em ficha de inscrição: foto 3×4, nome, idade, nacionalidade, posição, perna boa, altura, geral, potencial, jogos, gols, clube de origem e valores, com as cláusulas embaixo. Se ele aceitar, atleta e clube assinam e a ficha é carimbada REGISTRADO.
+- Patrocinadores separados por local do uniforme (peito, costas, manga e calção), com o local destacado na camisa e o nome da marca ajustado ao espaço.
+- Cores das posições por setor: goleiro dourado, defesa azul, meio-campo verde e ataque vermelho.
+- Partida: sem replay depois do gol; velocidades 1x, 2x, 4x e 6x, e o jogo começa na velocidade da última partida.
+- Lances do canto inferior esquerdo só aparecem quando acontecem no campo (o que a simulação conta sem mostrar vai só para a súmula).
+- Mapa de calor mais definido e alinhado aos botões dos jogadores.
+
+### Escalação mais legível (v0.15.6)
+- Sigla da posição ao lado do nome (na cor da posição) na escalação e no intervalo.
+- Campinho da escalação mais alto e botões com margem nas bordas: o goleiro e os pontas não ficam mais cortados.
+
+### Nota base e energia (v0.15.5)
+- Todo jogador começa a partida com nota 5,0 (inclusive quem entra no segundo tempo) e ela sobe ou desce com o que ele faz; a nota final segue a mesma conta.
+- Quem entra joga com a energia que tem (a do elenco), e não cheio.
+- Barra de energia mais visível: maior, com contorno, em verde/amarelo/vermelho e com o percentual (campo do intervalo, ficha do jogador e lista de reservas).
+
+### Ajustes de fim de jogo, intervalo e mapa de calor (v0.15.3)
+- Fim de jogo: um bloco de números para cada time (posse, finalizações, escanteios, faltas, amarelos e vermelhos) com o placar no meio.
+- Coletiva automática depois do apito (título → coletiva → resumo); o bloco Coletiva saiu do hub.
+- Dicas do auxiliar só no intervalo, até 3 conforme o nível dele: estilo de jogo, jogador cansado, jogador mal na partida e defensor pendurado com amarelo. (v0.15.4) As dicas são só texto; seguir a de estilo é tocar no estilo sugerido. Os botões de estilo ficam sempre inteiros no fim do painel.
+- Mapa de calor não conta mais a entrada dos times nem os cortes de cena (o goleiro não "vai" ao meio-campo).
+- Novo ícone da Base.
+
+### Números de cada jogador no resumo (v0.15.2)
+- No resumo pós-jogo, tocar num jogador abre a ficha dele na partida: posição em que jogou, minutos, nota, gols, assistências, cartões e os números da posição (goleiro: defesas e gols sofridos; zagueiro: desarmes e interceptações; meia: passes e passes decisivos; atacante: finalizações, dribles etc.).
+
+### Fim de jogo e valores em real (v0.15.1)
+- Ao apito final aparece uma tela própria sobre o campo: placar, quem marcou e em que minuto, resultado, estatísticas comparadas (posse, finalizações, escanteios, faltas e cartões) e o destaque do time; Seguir leva ao resumo normal.
+- Valores em real adaptados à realidade do futebol brasileiro (não é mais conversão direta do euro): preços, salários e caixa caíram para a escala brasileira.
+
+### Transferências, contratos e animações (v0.15.0)
+- Transições entre telas (a tela que sai desliza e a nova entra com os blocos em cascata).
+- Anúncio animado no meio da tela: janela de transferências abre/fecha, início de cada competição e dias de premiação (com confete).
+- Jogo do título: festa de campeão com a taça subindo, raios e confete.
+- Mercado virou Transferências, com abas: Mercado (filtros de posição, idade, geral, preço, contrato e ordenação), Movimentações (quem trocou de clube, inclusive negócios entre outros clubes) e Técnicos (trocas no comando).
+- Pré-contrato: jogador no último ano de contrato pode ser assinado a partir de 1º de julho, mesmo com a janela fechada; chega sem custo na temporada seguinte.
+- Aba Contratos no Elenco: validade, tipo, salário, função, bônus e multa; renovar, mudar função, pôr na lista e rescindir (multa de metade dos salários restantes).
+- Intervalo: troca de estilo corrigida; tocar num jogador em campo mostra só os reservas, do goleiro ao atacante; sem seleção, o painel mostra a leitura do auxiliar técnico (se houver) e os estilos de jogo.
+
+### Visual de placas (v0.14.0)
+- Estilo sóbrio em verde-escuro e dourado: blocos em placas com borda dourada fina; fonte Barlow e Barlow Condensed (embutidas). Mesmo layout de telas e blocos da v0.13.
+- (v0.14.1) Botões chapados: cor sólida, contorno fino e sombra dura deslocada (profundidade no estilo Bullet Journal), sem brilho nem degradê; sem pregos nas placas.
+
+### Organização das telas (v0.13.0)
+- Calendário de mesa no hub: a folha do dia vira até a próxima data ao tocar em Seguir; no calendário completo, grade do mês com marcas por competição.
+- Fileiras de opções (moeda, filtros, formação, estilo, cores, função etc.) viram um botão que abre uma tabela com as opções.
+- Cada posição tem sua cor.
+- Contrato de produtividade separado do contrato fixo: salário-base + valor por jogo + valor por gol.
+- Mapa de calor com grade fina (~2,8 m) e cores mais claras.
+- Carteirinha do técnico reorganizada, com números da carreira e aproveitamento.
+- Textos que vazavam corrigidos; no APK o tamanho de fonte do sistema não estica mais o layout.
+
+### Gestão da carreira do treinador (v0.12.0)
+- Configurações antes de começar: moeda (real, euro, dólar, libra), nível (Fácil a Lendário), transferban por dívidas, treinar seleções e estaduais (Brasil).
+- Contratos na contratação e na renovação: duração, salário, luvas, função (importante, titular, rodízio, reserva, promessa), bônus por gol e por título e contrato de produtividade.
+- Mercado: vender na hora, lista de transferências com propostas, emprestar (simples, com opção ou obrigação de compra), comprar à vista, em 6x mensal ou 4x trimestral e pegar emprestado com opção ou obrigação.
+- Finanças: empréstimo no banco com juros pelo nível, parcelas de compras e transferban com caixa negativo.
+- Diretoria com objetivos conforme a força do time; demissão e propostas de outros clubes.
+- Mensagens de jogadores (minutos, posição, querer sair, renovação) e propostas de clubes e seleções.
+- Rivais trocam de técnico; coletiva pós-jogo com perguntas sobre a partida.
+- Estaduais para clubes brasileiros (7 rodadas e final) e seleção nas datas Fifa, com a Copa das Nações em junho.
+
+### Correções e cena de entrada (v0.11.0)
+- Escanteio só quando a defesa toca por último (bola travada por um defensor ou espalmada pelo goleiro); chute para fora é tiro de meta.
+- Impedimento só no campo adversário, com o atacante à frente do penúltimo defensor e da bola no momento do passe.
+- Cena de entrada: os times saem do túnel, perfilam lado a lado com o nome do jogo e da competição, e correm para o pontapé inicial (toque para pular).
+
+### Bola parada e disciplina (v0.10.0)
+- Faltas (com barreira nas faltas perto da área), escanteios com jogadores na área, pênaltis com todos fora da área, laterais, tiros de meta e impedimentos, com aviso no campo.
+- Cartões amarelos e vermelhos (inclusive segundo amarelo): o árbitro vai até o jogador, o expulso sai de campo e o time fica com um a menos (não dá para substituir). Vermelho suspende no próximo jogo (2 jogos se for direto); 3 amarelos também suspendem.
+- Estatísticas da partida com escanteios, faltas e cartões; jogador do elenco mostra o selo SUSP.
+- Jogadas mais naturais: troca de passes curtos, tabelas, poucos lançamentos; finalizações de dentro da área, da entrada da área e de longe, além de cabeçadas em escanteio, cobranças de falta e pênaltis.
+
+### Visual e partida (v0.9.0)
+- Paleta única verde-escuro e dourado; fonte Saira (texto) e Saira Condensed (títulos e placar), embutidas.
+- Motor da partida refeito: cada jogador decide conforme a função e a fase do time — com a bola: apoios perto do portador, infiltração do atacante, ultrapassagem do lateral, troca de passes, lançamentos e fintas; sem a bola: pressão no portador, cobertura, marcação por zona e goleiro posicionado. Ninguém se teletransporta (aceleração e velocidade máxima por posição).
+- Os chutes, defesas e gols sorteados pela simulação nascem da jogada em andamento: o time recupera a bola, constrói e o finalizador chega correndo à área.
+- Velocidades 1x (cerca de 2 min por jogo) e 2x (cerca de 1 min); o relógio só para nos gols (comemoração e replay).
+- Alertas de gols dos outros jogos aparecem um de cada vez, com minutos espaçados.
+
+### Partida 2D e intervalo (v0.8.0)
+- App em pé (retrato), com cards maiores; só a partida com o campo vira para a horizontal (no APK a tela gira sozinha; no navegador em pé o app é girado).
+- Partida vista de cima com jogadores tipo botão (futebol de botão): mesma lógica de passes, chutes, cruzamentos, defesas, comemoração e replay com zoom.
+- Escalação sempre de baixo para cima (gol embaixo).
+- Intervalo (e botão Comandar) em tela cheia: campo com a escalação à esquerda, desempenho do jogador tocado no meio (nota, energia e números da posição: passes, desarmes, interceptações, cruzamentos, dribles, finalizações, defesas…) com mapa de calor no campo, reservas em cima à direita e estilos de jogo embaixo.
+- Alertas de gols dos outros jogos da rodada no canto inferior direito; esses placares são os mesmos que entram na tabela.
+
+## Estrutura
+
+- `index.html` — casca do app
+- `css/style.css` — visual
+- `js/data.js` — dados fixos (clubes, formações, marcas, prêmios, coletivas)
+- `js/core.js` — save, navegação, desenhos (avatar, escudo, uniforme)
+- `js/world.js` — elencos, finanças, patrocínios, mercado
+- `js/comps.js` — ligas reais, acesso e rebaixamento, vagas, copas (grupos, fase de liga, mata-mata) e supercopas
+- `js/awards.js` — números da temporada por jogador, prêmios por função, cerimônia e histórico
+- `js/calendar.js` — calendário de eventos, copas, sorteios, premiações e troféus
+- `js/screens-calendar.js` — calendário completo, espaço do treinador e salas de troféus
+- `js/screens-start.js` — telas iniciais
+- `js/screens-coach.js` — modo treinador (+ calendário e notícias)
+- `js/screens-player.js` — modo jogador
+- `js/match.js` — partidas, lances por gestos e fim de temporada
+- `js/match2d.js` — partida 2D vista de cima
+- `js/match-extra.js` — estatísticas por jogador, mapa de calor, intervalo e gols dos outros jogos
+- `js/career.js` — gestão do treinador: configurações, contratos, transferências, pré-contratos, finanças, diretoria, mensagens, seleções e estaduais
+- `js/icons.js` — ícones
+
+## App Android (APK)
+
+A pasta `android/` tem o app que roda o jogo em tela cheia, em pé (a partida gira para a horizontal) e sem internet (fontes embutidas).
+Para gerar o APK: `APKTOOL=apktool.jar SIGNER=signer.jar ./android/build-apk.sh` (precisa de Java; links das ferramentas no script).
+O APK sai assinado com chave de depuração, bom para testes. Para publicar na Play Store será preciso uma chave própria.
+
+## Como rodar
+
+Abra `index.html` no navegador (ou ative o GitHub Pages neste repositório e acesse pelo celular).
+Dá para "Adicionar à tela inicial" e abrir como app.
+
+## Próximas ideias
+
+- Campanhas publicitárias do jogador
+- Copas e competições continentais
+- Lances defensivos no modo jogador (desarme, interceptação)

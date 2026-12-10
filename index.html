@@ -46,7 +46,7 @@
   try { const v0 = localStorage.getItem('fc_ver'); if(v0 && v0!==APP_VERSION) setTimeout(()=>toast(`Atualizado para a versão ${APP_VERSION}`), 600); localStorage.setItem('fc_ver', APP_VERSION); } catch(e){}
   if(window.__legacyImported) setTimeout(()=>toast('Sua carreira do app antigo foi trazida'), 1400);
   // cache offline (só no site, não dentro do APK antigo)
-  if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>

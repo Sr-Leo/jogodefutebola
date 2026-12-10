@@ -3,7 +3,43 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
+const APP_VERSION = '0.17.1';
+/* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
+(function importLegacy(){
+  try {
+    if(!window.AndroidApp || !AndroidApp.getLegacy || localStorage.getItem('fc_legacy_imported')) return;
+    const cur = localStorage.getItem(SAVE_KEY), old = AndroidApp.getLegacy();
+    if(old && old.length > 2 && (!cur || cur.length <= 2)){ localStorage.setItem(SAVE_KEY, old); window.__legacyImported = true; }
+    localStorage.setItem('fc_legacy_imported', '1');
+  } catch(e){}
+})();
 let saves = loadSaves();
+/* backup: exporta e importa todas as carreiras como um código de texto */
+function exportCode(){ try { return 'FC1:' + btoa(unescape(encodeURIComponent(localStorage.getItem(SAVE_KEY) || '{}'))); } catch(e){ return ''; } }
+function importCode(code){
+  code = (code||'').trim(); if(code.startsWith('FC1:')) code = code.slice(4);
+  let obj; try { obj = JSON.parse(decodeURIComponent(escape(atob(code)))); } catch(e){ try { obj = JSON.parse(code); } catch(e2){ return false; } }
+  if(!obj || typeof obj!=='object' || !(obj.treinador || obj.jogador)) return false;
+  Object.keys(obj).forEach(k=>{ saves[k] = migrateSave(obj[k]); }); localStorage.setItem(SAVE_KEY, JSON.stringify(saves)); return true;
+}
+function backupSheet(){
+  const code = exportCode(), n = Object.keys(saves).filter(k=>saves[k] && saves[k].w).length;
+  sheet(`<h3>${icon('save')} BACKUP DA CARREIRA</h3>
+    <p class="muted" style="margin:-4px 0 10px">${n ? `${n} carreira(s) salva(s) neste aparelho.` : 'Nenhuma carreira salva ainda.'} Copie o código para guardar ou levar para outro aparelho; cole um código para trazer uma carreira.</p>
+    <textarea id="bkc" class="bkc" readonly>${code}</textarea>
+    <div class="row2"><button class="btn-next" id="bkcopy">${icon('copy')} Copiar código</button><button class="btn-ghost" id="bkpaste">${icon('download')} Importar código</button></div>
+    <textarea id="bki" class="bkc" placeholder="Cole aqui o código da carreira" hidden></textarea>
+    <button class="btn-next" id="bkgo" style="width:100%;margin-top:8px" hidden>Carregar carreira</button>`,
+    (bg, close)=>{
+      const ta = $('#bkc', bg);
+      $('#bkcopy', bg).onclick = ()=>{ ta.removeAttribute('readonly'); ta.select(); ta.setSelectionRange(0, ta.value.length);
+        let ok = false; try { ok = document.execCommand('copy'); } catch(e){}
+        if(!ok && navigator.clipboard) navigator.clipboard.writeText(ta.value).then(()=>toast('Código copiado'), ()=>toast('Selecione e copie o código'));
+        else toast(ok ? 'Código copiado' : 'Selecione e copie o código'); ta.setAttribute('readonly',''); };
+      $('#bkpaste', bg).onclick = ()=>{ $('#bki', bg).hidden = false; $('#bkgo', bg).hidden = false; $('#bki', bg).focus(); };
+      $('#bkgo', bg).onclick = ()=>{ if(importCode($('#bki', bg).value)){ close(); toast('Carreira importada'); resetTo(['home']); } else toast('Código inválido'); };
+    });
+}
 function migratePos(p, i){ const m = OLD_POS[p]; return m ? m[i % m.length] : p; }
 function migrateSave(d){
   if(!d) return d;

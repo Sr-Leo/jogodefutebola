@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#0a1d13;color:#d4af37;font:600 16px sans-serif;display:grid;place-items:center}</style></head>
+<body><div>Carregando…</div>
+<script>
+/* O app abre o jogo do site (sempre a versão mais nova). Na primeira vez, entrega a carreira
+   que estava salva no app antigo; sem internet na primeira abertura, usa a cópia que vem no APK. */
+var SITE = 'https://sr-leo.github.io/jogodefutebola/';
+try {
+  var s = localStorage.getItem('futebol_carreira_saves_v1');
+  if(s && s.length > 2 && !localStorage.getItem('fc_legacy_sent') && window.AndroidApp && AndroidApp.putLegacy){ AndroidApp.putLegacy(s); localStorage.setItem('fc_legacy_sent','1'); }
+} catch(e){}
+var went = false; try { went = !!localStorage.getItem('fc_went_site'); } catch(e){}
+if(navigator.onLine || went){ try { localStorage.setItem('fc_went_site','1'); } catch(e){} location.replace(SITE); }
+else location.replace('index.html');
+</script></body></html>

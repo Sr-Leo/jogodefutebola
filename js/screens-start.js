@@ -24,9 +24,12 @@ Object.assign(SCREENS, {
         <div class="bigs">
           <button class="big coach" data-mode="treinador"><div class="ico">${icon('clipboard-list')}</div><div class="lbl">MODO<br>TREINADOR</div><div class="sub">Comande um clube, monte o elenco e faça história no banco.</div></button>
           <button class="big player" data-mode="jogador"><div class="ico">${icon('shirt')}</div><div class="lbl">MODO<br>JOGADOR</div><div class="sub">Crie seu craque aos 17 anos e chegue ao topo do mundo.</div></button>
-        </div>`,
+        </div>
+        <button class="bkbtn" id="bkbtn">${icon('save')} Backup da carreira</button>
+        <small class="ver">versão ${APP_VERSION}</small>`,
       mount(){
         document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ draft=newDraft(b.dataset.mode); go('modeMenu'); });
+        $('#bkbtn').onclick = backupSheet;
       }
     };
   },

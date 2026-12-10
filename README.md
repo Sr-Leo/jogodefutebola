@@ -53,6 +53,12 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Atualizações automáticas e backup da carreira (v0.17.1)
+- O jogo agora fica no GitHub Pages (https://sr-leo.github.io/jogodefutebola/). O APK virou uma "casca" que abre o site: cada versão nova chega sozinha quando o app abre com internet (aviso "Atualizado para a versão…").
+- Funciona sem internet: o site guarda uma cópia no aparelho (service worker) e abre a última versão baixada.
+- Ao abrir o APK novo pela primeira vez, a carreira salva no app antigo é trazida para o jogo online automaticamente.
+- **Backup da carreira** na tela inicial: copiar um código com todas as carreiras e importar em outro aparelho.
+
 ### Competições no formato real, prêmios e cansaço (v0.17.0)
 - **Ligas reais**: Brasileirão Série A, B e C com 20 clubes. A e B têm 38 rodadas (ida e volta); a C tem 19 rodadas e quadrangulares de acesso (1º, 4º, 5º, 8º × 2º, 3º, 6º, 7º), com os 2 primeiros de cada grupo subindo e final em ida e volta. Acesso e rebaixamento a cada temporada (4 sobem e 4 caem entre A e B e entre B e C; 2 caem da C). Argentina, Uruguai, Portugal, Espanha, Inglaterra, Itália, Alemanha e França com a 1ª divisão completa.
 - **Vagas reais**: no Brasileirão, 1º a 4º vão à fase de grupos da Libertadores, o 5º à pré-Libertadores e do 6º ao 11º à Sul-Americana; o campeão da Copa do Brasil vai aos grupos e o vice à pré. Tabelas mostram as zonas (Libertadores, pré, Sul-Americana, acesso, rebaixamento).
@@ -220,6 +226,8 @@ Para gerar o APK: `APKTOOL=apktool.jar SIGNER=signer.jar ./android/build-apk.sh`
 O APK sai assinado com chave de depuração, bom para testes. Para publicar na Play Store será preciso uma chave própria.
 
 ## Como rodar
+
+Online: https://sr-leo.github.io/jogodefutebola/ (também dá para "Adicionar à tela inicial").
 
 Abra `index.html` no navegador (ou ative o GitHub Pages neste repositório e acesse pelo celular).
 Dá para "Adicionar à tela inicial" e abrir como app.

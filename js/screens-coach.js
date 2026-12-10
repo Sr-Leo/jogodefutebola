@@ -8,12 +8,14 @@ function meterBar(label, v, ic){
   return `<div class="bar"><span>${icon(ic)} ${label}</span><div class="t"><i style="width:${v}%;background:${col}"></i></div><b>${Math.round(v)}</b></div>`;
 }
 function hubCards(list){
-  return list.map(([id,i,t,s,badge])=>`<button class="hc" data-go="${id}">${badge?`<span class="badge">${badge}</span>`:''}<span class="hci">${icon(i)}</span><b>${t}</b><small>${s}</small></button>`).join('');
+  const holes = draft && draft.mode==='treinador' ? lineupHoles(draft).length : 0;
+  return list.map(([id,i,t,s,badge])=>`<button class="hc ${id==='lineup' && holes ? 'alert' : ''}" data-go="${id}">${id==='lineup' && holes ? `<span class="badge red">${holes} vaga${holes>1?'s':''}</span>` : ''}${badge?`<span class="badge">${badge}</span>`:''}<span class="hci">${icon(i)}</span><b>${t}</b><small>${s}</small></button>`).join('');
 }
 function hubTiles(list){ return hubCards(list); }
 function bindHub(d){
   $$('[data-go]').forEach(t=>t.onclick=()=>go(t.dataset.go));
   bindCarousel(d);
+  if(d.mode==='treinador') setTimeout(()=>{ if(stack[stack.length-1]==='hub') warnUnavailable(d).then(sh=>{ if(sh) refresh(); }); }, 450);
 }
 function miniMeter(label, v, ic){
   const col = v>=65?'var(--accent2)':v>=35?'#e0a526':'var(--accent)';
@@ -80,7 +82,7 @@ SCREENS.squad = () => {
       <div class="chips" id="pf" style="margin-bottom:12px">${[['all','Todos'],...POSITIONS].map(([k,v])=>`<button class="chip ${d._pf===k?'sel':''}" data-v="${k}">${k==='all'?v:k}</button>`).join('')}</div>
       ${list.map(p=>`<button class="prow" data-id="${p.id}">
         ${posBadge(p.pos)}
-        <div class="pi"><b>${esc(p.name)} ${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}${starters.has(p.id)?'<span class="st">TIT</span>':''}</b>
+        <div class="pi"><b>${esc(p.name)} ${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}${starters.has(p.id)?'<span class="st">TIT</span>':''}${(p.mor??70)<40?`<span class="st sad">${icon('frown')} INSATISFEITO</span>`:(p.mor??70)>=85?`<span class="st happy">${icon('smile')}</span>`:''}</b>
           <small>${nation(p.nat)[2]} ${p.age} anos • ${moneyM(pValue(p))}</small>${energyBar(p.energy)}</div>
         <div class="ovr">${p.ovr}</div></button>`).join('')}`,
     mount(){
@@ -123,13 +125,13 @@ SCREENS.lineup = () => {
   const rating = Math.round(lineupRating(d));
   return {
     title:'Escalação', cls:'lineupgrid', right:`<span class="rate">${rating}</span>`,
-    html:`
+    html:`${lineupHoles(d).length ? `<div class="holewarn">${icon('user-x')} ${lineupHoles(d).map(h=>h.name ? `<b>${esc(h.name)}</b> ${esc(h.why)}` : `vaga de <b>${h.role}</b> aberta`).join(' • ')}. Toque na vaga vermelha para escolher quem entra.</div>` : ''}
       <div class="chips" id="fm" style="margin-bottom:10px">${Object.keys(FORMATIONS).map(k=>`<button class="chip ${L.formation===k?'sel':''}" data-v="${k}">${k}</button>`).join('')}</div>
       <div class="pitch">
         <div class="pl-line"></div><div class="pl-circle"></div><div class="pl-box top"></div><div class="pl-box bot"></div>
         ${f.map(([role,x,y],i)=>{ const p = pById(d,L.slots[i]); const off = p && p.pos!==role;
-          return `<button class="tok pr-${role} ${off?"off":""}" data-i="${i}" style="left:${tokX(x)}%;top:${tokY(y)}%">
-            <span class="tc">${p?Math.round(effOvr(p,role)):'?'}</span><span class="tn"><i class="trp">${role}</i>${p?esc(p.name.split(' ').slice(-1)[0]):'Vazio'}</span></button>`; }).join('')}
+          return `<button class="tok pr-${role} ${off?"off":""} ${p?'':'hole'}" data-i="${i}" style="left:${tokX(x)}%;top:${tokY(y)}%">
+            <span class="tc">${p?Math.round(effOvr(p,role)):'!'}</span><span class="tn"><i class="trp">${role}</i>${p?esc(p.name.split(' ').slice(-1)[0]):'Escolher'}</span></button>`; }).join('')}
       </div>
       <div class="sec-title">ESTILO DE JOGO</div>
       <div class="chips" id="sty">${COACH_STYLES.map(s=>`<button class="chip ${L.style===s.id?'sel':''}" data-v="${s.id}">${icon(s.icon)} ${s.name}</button>`).join('')}</div>
@@ -159,7 +161,7 @@ function pickForSlot(d, i){
     (bg,close)=>bg.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>{
       const id = r.dataset.id, from = L.slots.indexOf(id);
       if(from>=0) L.slots[from] = L.slots[i];
-      L.slots[i] = id; save(); close(); refresh();
+      L.slots[i] = id; if(L.out) delete L.out[i]; save(); close(); refresh();
     }));
 }
 
@@ -214,7 +216,7 @@ SCREENS.market = () => {
       $$('#ttab [data-t]').forEach(b=>b.onclick=()=>{ d._tt = b.dataset.t; refresh(); });
       [['mf_pos','pos'],['mf_age','age'],['mf_ovr','ovr'],['mf_price','price'],['mf_ctr','ctr'],['mf_sort','sort']].forEach(([id,k])=>{ if($('#'+id)) bindChips('#'+id, v=>{ F[k]=v; refresh(); }); });
       const c = $('#mfclr'); if(c) c.onclick=()=>{ d._mfx = null; refresh(); };
-      $$('.prow[data-id]').forEach(b=>b.onclick=()=>buySheet(d, w.market.find(p=>p.id===b.dataset.id)));
+      $$('.prow[data-id]').forEach(b=>b.onclick=()=>marketPick(d, w.market.find(p=>p.id===b.dataset.id)));
     }
   };
 };

@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.17.1';
+const APP_VERSION = '0.18.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -99,6 +99,24 @@ const stars = n => '★'.repeat(n) + '☆'.repeat(5-n);
    do futebol brasileiro (um titular de time grande custa dezenas de milhões de reais). */
 const CURRENCIES = {BRL:{sym:'R$', rate:2.4, name:'Real (R$)'}, EUR:{sym:'€', rate:1, name:'Euro (€)'}, USD:{sym:'US$', rate:1.1, name:'Dólar (US$)'}, GBP:{sym:'£', rate:.86, name:'Libra (£)'}};
 const curOf = () => CURRENCIES[(draft && draft.cfg && draft.cfg.cur) || 'EUR'] || CURRENCIES.EUR;
+/* campo de valor digitável: mostra o valor inteiro na moeda escolhida (R$ 1.250.000) e
+   formata enquanto digita; os botões − e + continuam ajustando aos poucos */
+const toCurUnits = vM => Math.round(vM*curOf().rate*1e6);
+const fromCurUnits = n => n/curOf().rate/1e6;
+const fmtInt = n => String(Math.max(0, Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function moneyInput(key, vM, small){
+  return `<div class="mfield ${small?'sm':''}" data-key="${key}"><button type="button" data-mstep="-1" aria-label="Diminuir">−</button><label><span>${curOf().sym}</span><input type="text" inputmode="numeric" autocomplete="off" value="${fmtInt(toCurUnits(vM))}"></label><button type="button" data-mstep="1" aria-label="Aumentar">+</button></div>`;
+}
+function bindMoneyInputs(root, set, step){
+  root.querySelectorAll('.mfield').forEach(f=>{
+    const k = f.dataset.key, inp = f.querySelector('input');
+    inp.oninput = ()=>{ const dg = inp.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,13); inp.value = dg ? fmtInt(+dg) : ''; };
+    inp.onfocus = ()=>setTimeout(()=>{ try { inp.select(); } catch(e){} }, 0);
+    inp.onkeydown = e=>{ if(e.key==='Enter') inp.blur(); };
+    inp.onchange = ()=>{ const dg = inp.value.replace(/\D/g,''); set(k, dg ? fromCurUnits(+dg) : null); };
+    f.querySelectorAll('[data-mstep]').forEach(b=>{ b.onmousedown = e=>e.preventDefault(); b.onclick = ()=>step(k, +b.dataset.mstep); });
+  });
+}
 /* dinheiro do clube: valor interno em € milhões, exibido na moeda escolhida */
 const moneyM = v => { const c = curOf(); v *= c.rate; const s = v<0?'-':''; v=Math.abs(v);
   if(v>=1000) return `${s}${c.sym} ${(v/1000).toFixed(2).replace('.',',')} bi`;

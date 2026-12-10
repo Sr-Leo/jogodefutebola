@@ -92,19 +92,21 @@ function negotiate(d, p, opts){
   const monthly = () => st.type==='prod' ? base() : wageFix();
   const luv = () => monthly()*st.luvas;
   const tog = (k, title, sub) => `<button class="tog sm ${st[k]?'on':''}" data-b="${k}"><span class="tt"><b>${title}</b><small>${sub}</small></span><span class="tsw"><i></i></span></button>`;
-  const step = (k, v) => `<div class="stepper sm"><button data-s="${k}" data-d="-5">−</button><div class="val">${v}</div><button data-s="${k}" data-d="5">+</button></div>`;
+  const step = (k, v) => moneyInput(k, v, true);
+  const unitOf = k => ({pct:demand, base:demand, game:demand*.13, goal:demand*.2})[k];
+  const LIM = {pct:[60,180], base:[25,90], game:[0,300], goal:[0,300]};
   const draw = bg => {
     bg.querySelector('.neg').innerHTML = `
       <div class="seg" style="margin-bottom:12px"><button data-t="fixo" class="${st.type==='fixo'?'sel':''}">${icon('file-signature')} Fixo</button><button data-t="prod" class="${st.type==='prod'?'sel':''}">${icon('trending-up')} Produtividade</button></div>
       <p class="hint" style="margin:-4px 0 12px">${st.type==='fixo' ? 'Salário igual todo mês, jogando ou não.' : 'Salário-base menor; o resto ele ganha por jogo disputado e por gol marcado.'}</p>
       ${opts.loan ? '' : `<div class="nrow"><span>Duração</span><div class="stepper sm"><button data-y="-1">−</button><div class="val">${st.y} ${st.y===1?'ano':'anos'}</div><button data-y="1">+</button></div></div>`}
       ${st.type==='fixo' ? `
-        <div class="nrow"><span>Salário/mês</span>${step('pct', moneyM(wageFix()))}</div>
+        <div class="nrow"><span>Salário/mês</span>${step('pct', wageFix())}</div>
         `
       : `
-        <div class="nrow"><span>Base/mês</span>${step('base', moneyM(base()))}</div>
-        <div class="nrow"><span>Por jogo</span>${step('game', moneyM(perGame()))}</div>
-        <div class="nrow"><span>Por gol</span>${step('goal', moneyM(perGoal()))}</div>
+        <div class="nrow"><span>Base/mês</span>${step('base', base())}</div>
+        <div class="nrow"><span>Por jogo</span>${step('game', perGame())}</div>
+        <div class="nrow"><span>Por gol</span>${step('goal', perGoal())}</div>
         <p class="hint" style="margin:-4px 0 10px">Ganho estimado no mês, jogando a função combinada: <b>${moneyM(estProd())}</b></p>`}
       ${opts.loan ? '' : `<div class="nrow col"><span>Luvas</span><div class="chips" data-title="Luvas na assinatura">${luvasOpts.map(([k,v])=>`<button class="chip ${st.luvas===k?'sel':''}" data-l="${k}">${v}</button>`).join('')}</div></div>`}
       <div class="nrow col"><span>Função no elenco <small class="muted">(ele espera: ${roleName(exp)})</small></span><div class="chips" data-title="Função no elenco">${CROLES.map(r=>`<button class="chip ${st.role===r.id?'sel':''}" data-r="${r.id}">${r.name}</button>`).join('')}</div></div>
@@ -114,8 +116,9 @@ function negotiate(d, p, opts){
       ${st.reply ? `<div class="fi-reply">${icon('message-square')}<p>${st.reply}</p></div>` : ''}`;
     bg.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ st.type = b.dataset.t; draw(bg); });
     bg.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{ st.y = clamp(st.y + +b.dataset.y, 1, 5); draw(bg); });
-    bg.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{ const k = b.dataset.s, lim = {pct:[60,180], base:[25,90], game:[0,300], goal:[0,300]}[k];
-      st[k] = clamp(st[k] + +b.dataset.d * (k==='game'||k==='goal' ? 2 : 1), lim[0], lim[1]); draw(bg); });
+    // valor digitado vira a cláusula (dentro dos limites que o jogador aceita discutir)
+    bindMoneyInputs(bg.querySelector('.neg'), (k, vM)=>{ if(vM!=null){ const raw = vM/unitOf(k)*100; st[k] = clamp(raw, LIM[k][0], LIM[k][1]); if(raw < LIM[k][0] || raw > LIM[k][1]) toast(raw < LIM[k][0] ? 'Valor muito baixo: ele nem discute' : 'Valor acima do teto da negociação'); } draw(bg); },
+      (k, dir)=>{ st[k] = clamp(Math.round(st[k]/5)*5 + dir*5*(k==='game'||k==='goal' ? 2 : 1), LIM[k][0], LIM[k][1]); draw(bg); });
     bg.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ st.luvas = +b.dataset.l; draw(bg); });
     bg.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ st.role = b.dataset.r; draw(bg); });
     bg.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{ st[b.dataset.b] = !st[b.dataset.b]; draw(bg); });
@@ -154,7 +157,7 @@ function negotiate(d, p, opts){
       }
       const dr = rk(st.role) - rk(exp); s += dr >= 0 ? Math.min(dr,1)*.12 : dr*.32;
       if(!opts.loan) s += p.age>=30 ? (st.y>=2 ? .08 : -.12) : p.age<=23 ? (st.y>=4 ? -.06 : .04) : 0;
-      if(opts.renew) s += ((p.mor??70)-60)/200;
+      if(opts.renew) s += ((p.mor??70)-60)/110;   // insatisfeito não quer renovar
       if(opts.pre) s += st.luvas >= 6 ? .05 : st.luvas >= 3 ? -.04 : -.14;   // livre no mercado: quer luvas
       if(s + rnd(-.12,.12) >= 0){
         if(bg._signing) return; bg._signing = true;
@@ -189,10 +192,34 @@ function negotiate(d, p, opts){
 const banned = d => cfgOf(d).ban && d.w.money < 0;
 
 /* ---------- comprar (à vista ou parcelado) ou pegar emprestado ---------- */
-/* pré-contrato: jogador no último ano de contrato, a partir de 1º de julho; chega de graça na próxima temporada */
+/* pré-contrato: contrato termina em menos de 6 meses (último ano, a partir de 1º de julho);
+   negocia só com o jogador, sem o clube, e ele chega de graça na próxima temporada */
 const preOk = (d, p) => p.cy===1 && (d.w.date||0) >= dayIdx(6,1);
-function buySheet(d, p){
-  let pct = 100, pay = 'vista', mode = preOk(d,p) ? 'pre' : 'buy', loanType = 'opt', tries = 0;
+function preSign(d, p){
+  const w = d.w;
+  if(banned(d)){ toast('Transferban: o clube não pode registrar jogadores com caixa negativo'); return; }
+  if((w.precon||[]).length >= 5){ toast('Limite de 5 pré-contratos por temporada'); return; }
+  if(Math.random() < .2 - diffOf(d).market){ p.cy = 0; refresh(); toast(`${p.name.split(' ')[0]} preferiu ouvir outras propostas.`); return; }
+  negotiate(d, p, {pre:true, onDone: ()=>{
+    const from = p.from; delete p.ask; p.joinFrom = from; delete p.from;
+    (w.precon = w.precon || []).push(p); w.market = w.market.filter(x=>x.id!==p.id);
+    logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from, to:myTeam(d).name, fee:0, kind:'pré-contrato'});
+    news(d,'file-signature',`Pré-contrato assinado: ${p.name} (${p.pos}, ${p.ovr}) chega do ${from} na próxima temporada.`);
+    save(); refresh(); presentPlayer(d, p, {from, pre:true});
+  }, onFail: ()=>{ save(); refresh(); }});
+}
+/* tocar num jogador do mercado: com menos de 6 meses de contrato, escolhe entre pré-contrato (só com ele) ou compra agora */
+function marketPick(d, p){
+  if(!preOk(d, p)) return buySheet(d, p);
+  sheet(`<h3>${icon('file-signature')} ${esc(p.name.toUpperCase())}</h3>
+    <p class="muted" style="margin:-4px 0 12px">O contrato com o ${esc(p.from)} termina em menos de 6 meses. Você pode acertar direto com ele, sem negociar com o clube.</p>
+    <button class="opt" data-k="pre"><b>${icon('file-signature')} Pré-contrato</b><small>Negocia só com o jogador • chega sem custo de transferência em ${d.w.season+1}</small></button>
+    <button class="opt" data-k="buy" style="margin-top:8px"><b>${icon('coins')} Contratar agora</b><small>Negocia com o ${esc(p.from)} (compra ou empréstimo)</small></button>`,
+    (bg, close)=>{ bg.querySelector('[data-k="pre"]').onclick = ()=>{ close(); setTimeout(()=>preSign(d, p), 280); };
+      bg.querySelector('[data-k="buy"]').onclick = ()=>{ close(); setTimeout(()=>buySheet(d, p, true), 280); }; });
+}
+function buySheet(d, p, noPre){
+  let pct = 100, pay = 'vista', mode = 'buy', loanType = 'opt', tries = 0;
   const fee = () => Math.round(p.ask*pct)/100;
   const loanFee = () => p.ask*({simple:.09, opt:.06, mand:.03})[loanType];
   const loanBuy = () => p.ask*({simple:0, opt:1.05, mand:.95})[loanType];
@@ -203,7 +230,7 @@ function buySheet(d, p){
       <p class="hint">Pode ser assinado mesmo com a janela fechada.</p>`
     : mode==='buy' ? `
       <div class="fi-sec">Valor da proposta</div>
-      <div class="stepper"><button data-m>−</button><div class="val">${moneyM(fee())}</div><button data-p>+</button></div>
+      ${moneyInput('fee', fee())}
 
       <div class="fi-sec">Forma de pagamento</div>
       <div class="chips" id="pay" data-title="Forma de pagamento">
@@ -220,8 +247,8 @@ function buySheet(d, p){
       <div class="fi-row f3">${ff('Taxa agora', moneyM(loanFee()))}${ff('Compra no fim', loanType==='simple'?'—':moneyM(loanBuy()))}${ff('Duração', '1 temporada')}</div>
       <p class="hint">${loanType==='simple'?'Ele volta ao clube de origem no fim da temporada.':loanType==='opt'?'No fim da temporada você decide se compra.':'A compra é automática no fim da temporada.'} Você paga o salário.</p>`;
     bg.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('sel', b.dataset.mode===mode));
-    const m = bg.querySelector('[data-m]'), pl = bg.querySelector('[data-p]');
-    if(m){ m.onclick=()=>{ pct=Math.max(60,pct-5); draw(bg); }; pl.onclick=()=>{ pct=Math.min(140,pct+5); draw(bg); }; }
+    bindMoneyInputs(bg.querySelector('.bsx'), (k, vM)=>{ if(vM!=null){ const raw = vM/p.ask*100; pct = clamp(raw, 60, 140); if(raw<60) toast('Proposta muito baixa: o clube nem responde'); } draw(bg); },
+      (k, dir)=>{ pct = clamp(Math.round(pct/5)*5 + dir*5, 60, 140); draw(bg); });
     bg.querySelectorAll('#pay .chip').forEach(b=>b.onclick=()=>{ pay=b.dataset.v; draw(bg); });
     bg.querySelectorAll('#lt .chip').forEach(b=>b.onclick=()=>{ loanType=b.dataset.v; draw(bg); });
   };
@@ -233,9 +260,9 @@ function buySheet(d, p){
       <div class="fi-row f4">${ff('Idade', p.age)}${ff('Geral', p.ovr)}${ff('Contrato até', p.cy ? d.w.season + p.cy - 1 : '—')}${ff('Valor pedido', moneyM(p.ask))}</div>
       <div class="fi-row">${ff('Salário pretendido', moneyM(pWage(p)*1.15))}${ff('Caixa do clube', moneyM(d.w.money))}</div>
       ${banned(d)?`<p class="fi-warn">${icon('ban')} Transferban: caixa negativo. Equilibre as contas para contratar.</p>`:''}
-      ${p.cy===1?`<p class="fi-note">${icon('clock')} Contrato termina no fim da temporada${preOk(d,p)?' • pré-contrato liberado':' • pré-contrato a partir de 1º de julho'}</p>`:''}
+      ${p.cy===1?`<p class="fi-note">${icon('clock')} Contrato termina no fim da temporada${preOk(d,p)?' • pré-contrato direto com o jogador':' • pré-contrato a partir de 1º de julho'}</p>`:''}
       <div class="fi-sec">Modelo de transferência</div>
-      <div class="seg ${preOk(d,p)?'s3':''}"><button data-mode="buy">${icon('coins')} Compra</button><button data-mode="loan">${icon('repeat')} Empréstimo</button>${preOk(d,p)?`<button data-mode="pre">${icon('file-signature')} Pré-contrato</button>`:''}</div>
+      <div class="seg"><button data-mode="buy">${icon('coins')} Compra</button><button data-mode="loan">${icon('repeat')} Empréstimo</button></div>
       <div class="bsx"></div>
       <div class="fi-reply cl" hidden>${icon('message-square')}<p></p></div>
       ${sigRow(`Pelo ${esc(me.name)}`, `Pelo ${esc(p.from)}`)}
@@ -309,7 +336,7 @@ function buySheet(d, p){
 /* ---------- vender, lista de transferências, emprestar ---------- */
 function removeFromSquad(d, p){
   const w = d.w; w.squad = w.squad.filter(x=>x.id!==p.id);
-  w.lineup.slots = w.lineup.slots.map(id=>id===p.id?null:id); fixLineup(d);
+  w.lineup.slots = w.lineup.slots.map(id=>id===p.id?null:id);
   w.presets.forEach(pr=>{ if(pr) pr.slots = pr.slots.map(id=>id===p.id?null:id); });
 }
 function buyerClub(d, p){
@@ -330,13 +357,12 @@ function sellNow(d, p){
 function listSheet(d, p){
   let pct = p.listed ? Math.round(p.listed/pValue(p)*100) : 110;
   sheet(`<h3>LISTA DE TRANSFERÊNCIAS</h3><p class="muted">Defina o preço de ${esc(p.name)}. Clubes interessados mandam propostas para suas mensagens enquanto a janela estiver aberta.</p>
-    <div class="stepper" style="margin-top:12px"><button data-m>−</button><div class="val" id="lv"></div><button data-p>+</button></div><p class="hint" id="lh"></p>
+    <div id="lvw" style="margin-top:12px"></div><p class="hint" id="lh"></p>
     <div style="display:flex;gap:12px;margin-top:14px">${p.listed?'<button class="btn-ghost" style="flex:1" data-off>Tirar da lista</button>':'<button class="btn-ghost" style="flex:1" data-close>Cancelar</button>'}<button class="btn-next" style="flex:1;min-width:0" data-ok>Anunciar</button></div>`,
   (bg,close)=>{
-    const upd=()=>{ bg.querySelector('#lv').textContent = moneyM(pValue(p)*pct/100); bg.querySelector('#lh').textContent = `${pct}% do valor de mercado • ${pct<=100?'propostas rápidas':pct<=125?'algumas propostas':'poucos interessados'}`; };
+    const upd=()=>{ bg.querySelector('#lvw').innerHTML = moneyInput('price', pValue(p)*pct/100); bg.querySelector('#lh').textContent = `${Math.round(pct)}% do valor de mercado • ${pct<=100?'propostas rápidas':pct<=125?'algumas propostas':'poucos interessados'}`;
+      bindMoneyInputs(bg.querySelector('#lvw'), (k, vM)=>{ if(vM!=null) pct = clamp(vM/pValue(p)*100, 60, 200); upd(); }, (k, dir)=>{ pct = clamp(Math.round(pct/5)*5 + dir*5, 60, 200); upd(); }); };
     upd();
-    bg.querySelector('[data-m]').onclick=()=>{ pct=Math.max(60,pct-5); upd(); };
-    bg.querySelector('[data-p]').onclick=()=>{ pct=Math.min(200,pct+5); upd(); };
     const c = bg.querySelector('[data-close]'); if(c) c.onclick=close;
     const off = bg.querySelector('[data-off]'); if(off) off.onclick=()=>{ delete p.listed; close(); save(); refresh(); toast('Retirado da lista'); };
     bg.querySelector('[data-ok]').onclick=()=>{ p.listed = Math.round(pValue(p)*pct)/100; close(); news(d,'tag',`${p.name} está na lista de transferências por ${moneyM(p.listed)}.`); save(); refresh(); toast('Jogador anunciado'); };
@@ -496,7 +522,7 @@ function playerMessages(d){
     } else if(at>=0 && f[at][0]!==p.pos && !POS_RELATED[f[at][0]].includes(p.pos) && !p.promisePos && Math.random() < .45){
       p.lastMsg = today; addMsg(d,{kind:'position', pid:p.id, icon:'message-square', from:p.name, tag:'Posição',
         text:`Estou jogando como <b>${f[at][0]}</b>, mas rendo mais como <b>${p.pos}</b>. Posso voltar para a minha posição?`, opts:[`Vou te usar de ${p.pos}`,'Preciso de você aí']});
-    } else if((p.mor??70) < 32 && Math.random() < .6){
+    } else if((p.mor??70) < 40 && Math.random() < .65){
       p.lastMsg = today; addMsg(d,{kind:'sale', pid:p.id, icon:'frown', from:p.name, tag:'Quer sair',
         text:'Não estou feliz no clube. Gostaria de ser negociado na próxima janela.', opts:['Vou te colocar na lista','Você fica']});
     }

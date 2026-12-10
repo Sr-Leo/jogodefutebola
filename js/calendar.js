@@ -18,7 +18,7 @@ const monthKey = d => d.w.season + '-' + dateOf(d.w.season, d.w.date||0).getMont
 const cupOf = (d, id) => (d.w.cups||[]).find(c=>c.id===id);
 function compName(d, comp){ return comp==='liga' ? d.w.league.name : comp==='est' ? (d.w.est||{}).name : (cupOf(d,comp)||{name:comp}).name; }
 function compIcon(c){ return !c ? 'trophy' : c.kind==='cont' ? 'globe' : c.kind==='super' ? 'star' : c.kind==='quad' ? 'shield' : 'award'; }
-function compCls(c){ return !c ? '' : c.kind==='cont' ? 'c-cont' : c.kind==='super' ? 'c-super' : c.kind==='quad' ? 'c-liga' : 'c-copa'; }
+function compCls(c){ return !c ? '' : c.kind==='cont' ? (['sula','uel'].includes(c.id) ? 'c-sula' : 'c-cont') : c.kind==='super' ? 'c-super' : c.kind==='quad' ? 'c-quad' : 'c-copa'; }
 const evCls = (d, e) => e.comp==='liga' ? 'c-liga' : e.comp==='est' ? 'c-est' : e.comp ? compCls(cupOf(d,e.comp)) : 'c-'+e.type;
 function cupResult(sa, sb){
   const [a,b] = quickSim(sa, sb); let pen = null;
@@ -119,7 +119,7 @@ function stepDate(d, day){
   const w = d.w, m0 = dateOf(w.season, w.date||0).getMonth(), m1 = dateOf(w.season, day).getMonth();
   for(let m=m0+1; m<=m1; m++) monthTick(d);
   const days = Math.max(0, day - (w.date||0));
-  if(days && d.mode==='treinador' && w.squad){ const nutri = staffLvl(d,'nutri'); w.squad.forEach(p=>{ p.energy = clamp((p.energy??100) + days*(5 + nutri*1.2), 0, 100); }); }
+  if(days && d.mode==='treinador' && w.squad){ const nutri = staffLvl(d,'nutri'); w.squad.forEach(p=>{ p.energy = clamp((p.energy??100) + days*(3.2 + nutri*.7), 0, 100); }); }   // recuperação por dia: sequência de jogos desgasta
   w.date = Math.max(w.date||0, day); syncLeagues(d);
 }
 function compSubtitle(c){
@@ -155,6 +155,14 @@ function advanceEvent(d, e){
 let ADVANCING = false;
 function doAdvance(d){
   if(ADVANCING) return;
+  // dia de jogo com vaga aberta na escalação: avisa e leva até a Escalação
+  const nx = nextStop(d);
+  if(d.mode==='treinador' && nx && nx.type==='match' && eventMine(d, nx) && lineupHoles(d).length){
+    const H = lineupHoles(d);
+    announce({icon:'user-x', tone:'danger', kicker:'Antes do jogo', title:'Escalação incompleta', sub: H.map(h=>h.name ? `<b>${esc(h.name)}</b> (${h.role}) está ${esc(h.why)}.` : `Vaga de <b>${h.role}</b> aberta.`).join('<br>') + '<br>Escolha quem entra.', ms:3600})
+      .then(()=>go('lineup'));
+    return;
+  }
   const from = d.w.date||0;
   const a = advance(d);
   if(d.mode==='treinador' && d.w && d.w.window) transferOffers(d);
@@ -281,6 +289,13 @@ function flipDate(d, from, to){
 }
 
 /* mês em grade (agenda) com marcas nos dias com eventos */
+function calLegend(d){
+  const items = [['c-liga', d.w.league.name.replace('Brasileirão ','')]];
+  if(d.w.est) items.push(['c-est', 'Estadual']);
+  myComps(d).forEach(c=>{ const k = compCls(c); if(!items.some(x=>x[1]===c.name)) items.push([k, c.name.replace(/^Copa (Libertadores|Sul-Americana|Intercontinental)$/,'$1').replace('Série C • Quadrangulares de acesso','Quadrangular')]); });
+  items.push(['c-window','Janela'], ['c-awards','Prêmios']);
+  return items.map(([k,n])=>`<span><i class="${k}"></i>${esc(n)}</span>`).join('');
+}
 function monthGrid(d, m){
   const w = d.w, first = new Date(dateOf(w.season, 0).getFullYear(), m, 1), dim = new Date(first.getFullYear(), m+1, 0).getDate();
   const today = dateOf(w.season, w.date||0), byDay = {};
@@ -289,12 +304,14 @@ function monthGrid(d, m){
   for(let i=0;i<first.getDay();i++) cells += '<span class="mg-x"></span>';
   for(let dd=1; dd<=dim; dd++){
     const ev = byDay[dd] || [], isT = today.getMonth()===m && today.getDate()===dd, past = new Date(first.getFullYear(), m, dd) < new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const marks = ev.slice(0,3).map(e=>`<i class="${evCls(d,e)} ${e.type==='match' && eventMine(d,e)?'mine':''}"></i>`).join('');
-    cells += `<button class="mg-d ${isT?'today':''} ${past?'past':''} ${ev.length?'has':''}" ${ev.length?`data-ev="${ev[0].id}"`:''}><b>${dd}</b><span>${marks}</span></button>`;
+    // o dia é pintado com a cor da competição (jogo seu = cor cheia; dois eventos = dia dividido)
+    const main = ev.find(e=>e.type==='match' && eventMine(d,e)) || ev[0], second = ev.find(e=>e!==main && evCls(d,e)!==evCls(d,main));
+    const mine = main && main.type==='match' && eventMine(d,main);
+    cells += `<button class="mg-d ${isT?'today':''} ${past?'past':''} ${ev.length?'has '+evCls(d,main):''} ${mine?'mine':''} ${second?'two':''}" ${second?`style="--cc2:var(--${evCls(d,second)})"`:''} ${ev.length?`data-ev="${ev[0].id}"`:''}><b>${dd}</b></button>`;
   }
   return `<div class="mgrid card"><div class="mg-h"><button class="mini" id="mgp" ${m<=0?'disabled':''}>${icon('chevron-left')}</button><b>${MONTHS_FULL[m]} ${first.getFullYear()}</b><button class="mini" id="mgn" ${m>=11?'disabled':''}>${icon('chevron-right')}</button></div>
     <div class="mg-w">${['D','S','T','Q','Q','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="mg-g">${cells}</div>
-    <div class="mg-l"><span><i class="c-liga"></i>Liga</span><span><i class="c-copa"></i>Copa</span>${cupOf(d,'cont')?'<span><i class="c-cont"></i>Continental</span>':''}${w.est?'<span><i class="c-est"></i>Estadual</span>':''}<span><i class="c-window"></i>Janela</span><span><i class="c-awards"></i>Prêmios</span></div></div>`;
+    <div class="mg-l">${calLegend(d)}</div></div>`;
 }
 
 /* sorteio e rodadas de copa */

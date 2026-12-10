@@ -27,8 +27,9 @@ function shade(hex, k){
 }
 const MAXSP = {GOL:6.2,ZAG:7.3,LD:8.3,LE:8.3,VOL:7.5,MC:7.7,MD:8.1,ME:8.1,MEI:7.9,PD:8.7,PE:8.7,SA:8.3,ATA:8.4};
 // quanto cada setor puxa para o lado da bola (com e sem a bola)
-const PULL_ATT = {gk:0, def:.16, mid:.32, att:.18};
-const PULL_DEF = {gk:0, def:.38, mid:.45, att:.3};
+// quanto cada setor desliza para o lado da bola (menos = time mais aberto e espaçado)
+const PULL_ATT = {gk:0, def:.12, mid:.22, att:.12};
+const PULL_DEF = {gk:0, def:.26, mid:.32, att:.16};
 const segD2 = (px,pz, ax,az, bx,bz) => { const dx=bx-ax, dz=bz-az, L=dx*dx+dz*dz||1; const t = clamp(((px-ax)*dx+(pz-az)*dz)/L,0,1); return Math.hypot(px-(ax+dx*t), pz-(az+dz*t)); };
 
 class View2D {
@@ -166,19 +167,20 @@ class View2D {
 
   /* ---------- forma do time ---------- */
   shapeAtt(p, bax, baz){
-    let ax = -PL + 10 + p.d*80 + bax*.55;
-    if(p.grp==='def') ax = Math.min(ax, p.role==='ZAG' ? 8 : 22);
+    let ax = -PL + 10 + p.d*78 + bax*.42;
+    if(p.grp==='def') ax = Math.min(ax, p.role==='ZAG' ? 4 : 18);
     if(p.isGK) ax = -PL + 3;
     ax = clamp(ax, -PL+3, PL-9);
-    const w = p.lat*(p.grp==='att' ? 27 : p.grp==='def' ? 25 : 22);
+    const w = p.lat*(p.grp==='att' ? 31 : p.grp==='def' ? 29 : 27);   // com a bola o time abre o campo
     const az = w + (baz - w)*PULL_ATT[p.grp];
     return [ax, clamp(az, -PW+2, PW-2)];
   }
   shapeDef(p, bax, baz){
-    let ax = -PL + 5 + p.d*56 + (bax + PL*.2)*.34;
+    let ax = -PL + 5 + p.d*58 + (bax + PL*.2)*.30;
+    if(p.grp==='att') ax = Math.max(ax, -6);   // atacantes ficam adiantados esperando o contra-ataque
     if(p.isGK) ax = -PL + 2;
     ax = clamp(ax, -PL+3, PL-12);
-    const w = p.lat*(p.grp==='def' ? 19 : 17);
+    const w = p.lat*(p.grp==='def' ? 22 : p.grp==='att' ? 24 : 20);
     const az = w + (baz - w)*PULL_DEF[p.grp];
     return [ax, clamp(az, -PW+3, PW-3)];
   }
@@ -214,28 +216,32 @@ class View2D {
         // dois apoios perto de quem tem a bola, buscando espaço livre
         if(c){
           const [cax, caz] = this.A(c, side);
-          const spots = [[cax+10, caz+9],[cax+10, caz-9],[cax-7, caz+(caz>0?-7:7)],[cax+16, caz*.6]]
+          const spots = [[cax+13, caz+12],[cax+13, caz-12],[cax-10, caz+(caz>0?-11:11)],[cax+20, caz*.5]]
             .map(([x,z])=>[clamp(x,-PL+6,PL-6), clamp(z,-PW+3,PW-3)])
             .map(([x,z])=>({x, z, free: Math.min(...opp.map(q=>{ const [qx,qz]=this.A(q,side); return Math.hypot(qx-x,qz-z); }))}))
             .sort((a,q)=>q.free-a.free);
           out.filter(p=>p!==c && !p.job).map(p=>{ const [x,z]=this.A(p,side); return {p, dd:Math.hypot(x-cax,z-caz)}; })
-            .sort((a,q)=>a.dd-q.dd).slice(0,2).forEach((s,i)=>{ const sp = spots[i]; s.p.job = {ax:sp.x, az:sp.z, urg:.8}; });
+            .filter(s=>s.dd < 24).sort((a,q)=>a.dd-q.dd).slice(0,2).forEach((s,i)=>{ const sp = spots[i]; s.p.job = {ax:sp.x, az:sp.z, urg:.6}; });
         }
       } else {
         // sem a bola: quem está mais perto pressiona, o segundo cobre, os outros marcam
         const tgt = own || b;
         const [tx, tz] = this.A(tgt, side);
         const byDist = out.map(p=>{ const [x,z]=this.A(p,side); return {p, dd:Math.hypot(x-tx,z-tz)}; }).sort((a,q)=>a.dd-q.dd);
-        if(byDist[0]){ const toGoal = Math.atan2(0 - tz, -PL - tx); byDist[0].p.job = {ax: tx + Math.cos(toGoal)*1.1, az: tz + Math.sin(toGoal)*1.1, urg:1, press:true}; }
-        if(byDist[1]){ const k = 9/Math.max(9, Math.hypot(-PL-tx, -tz)); byDist[1].p.job = {ax: tx + (-PL-tx)*k, az: tz + (0-tz)*k, urg:.85}; }
+        // pressiona quem está perto e é do setor da bola (o atacante não volta até a própria área)
+        const presser = byDist.find(o=>o.dd < 16 && !(o.p.grp==='att' && tx < -15)) || (byDist[0] && byDist[0].dd < 8 ? byDist[0] : null);
+        if(presser){ const toGoal = Math.atan2(0 - tz, -PL - tx); presser.p.job = {ax: tx + Math.cos(toGoal)*1.3, az: tz + Math.sin(toGoal)*1.3, urg: presser.dd < 6 ? .95 : .8, press:true}; }
+        const cover = byDist.find(o=>o!==presser && o.p.grp!=='att' && o.dd < 20);
+        if(cover){ const k = 11/Math.max(11, Math.hypot(-PL-tx, -tz)); cover.p.job = {ax: tx + (-PL-tx)*k, az: tz + (0-tz)*k, urg:.65}; }
         const attackers = opp.filter(q=>!q.isGK).map(q=>{ const [x,z] = this.A(q,side); return {q,x,z}; });
+        const taken = new Set();
         out.forEach(p=>{
-          if(p.job) return;
+          if(p.job || p.grp==='att') return;
           const [sx, sz] = this.shapeDef(p, tx, tz);
-          // marca quem entrou na zona dele (ficando entre o atacante e o gol)
-          let near = null, nd = 9;
-          attackers.forEach(a=>{ const dd = Math.hypot(a.x-sx, a.z-sz); if(dd<nd){ nd = dd; near = a; } });
-          if(near) p.job = {ax: lerp(sx, near.x-2.2, .6), az: lerp(sz, near.z*.92, .6), urg:.75};
+          // marca por zona: só quem entrou na zona dele, e cada atacante tem um marcador só
+          let near = null, nd = p.grp==='def' ? 7 : 5.5;
+          attackers.forEach(a=>{ if(taken.has(a.q)) return; const dd = Math.hypot(a.x-sx, a.z-sz); if(dd<nd){ nd = dd; near = a; } });
+          if(near){ taken.add(near.q); p.job = {ax: lerp(sx, near.x-2.2, .45), az: lerp(sz, near.z*.92, .45), urg:.6}; }
         });
       }
       // goleiro: no caminho entre a bola e o centro do gol
@@ -251,16 +257,17 @@ class View2D {
         if(p.waitBall && b.mode==='pass' && b.to===p){ p.tx = b.tx; p.tz = b.tz; p.urg = 1; return; }
         let ax, az, urg;
         if(p.job){ ax = p.job.ax; az = p.job.az; urg = p.job.urg; }
-        else { [ax, az] = att ? this.shapeAtt(p, bax, baz) : this.shapeDef(p, bax, baz); urg = att ? .55 : .62;
-          const wob = p.grp==='def' ? .6 : p.grp==='mid' ? 1.3 : 1.8; ax += Math.sin(t*p.f1 + p.ph1)*wob; az += Math.cos(t*p.f2 + p.ph2)*wob; }
+        else { [ax, az] = att ? this.shapeAtt(p, bax, baz) : this.shapeDef(p, bax, baz); urg = att ? .42 : .5;
+          const wob = p.grp==='def' ? .4 : p.grp==='mid' ? .8 : 1.1; ax += Math.sin(t*p.f1 + p.ph1)*wob; az += Math.cos(t*p.f2 + p.ph2)*wob; }
         [p.tx, p.tz] = this.Wd(side, clamp(ax, -PL+.8, PL-.8), clamp(az, -PW+1, PW-1)); p.urg = urg;
       });
     });
     // bola solta: os mais próximos de cada time vão nela
     if(b.mode==='loose'){
       [0,1].forEach(side=>{
-        this.teams[side].filter(p=>!p.isGK || Math.abs(b.x - p.dir*-PL) < 16).map(p=>({p, dd:Math.hypot(p.x-b.x,p.z-b.z)})).sort((a,q)=>a.dd-q.dd).slice(0,2)
-          .forEach(s=>{ s.p.tx = b.x + (b.vx||0)*.4; s.p.tz = b.z + (b.vz||0)*.4; s.p.urg = 1; });
+        this.teams[side].filter(p=>!p.off && (!p.isGK || Math.abs(b.x - p.dir*-PL) < 16)).map(p=>({p, dd:Math.hypot(p.x-b.x,p.z-b.z)})).sort((a,q)=>a.dd-q.dd)
+          .filter((s,i)=>i===0 || (i===1 && s.dd < 5))
+          .forEach(s=>{ s.p.tx = b.x + (b.vx||0)*.4; s.p.tz = b.z + (b.vz||0)*.4; s.p.urg = s.dd < 12 ? 1 : .8; });
       });
     }
     // árbitro acompanha de lado (ou vai até quem levou cartão)
@@ -381,7 +388,7 @@ class View2D {
     else if(S && c===S.shooter){ const [x,z] = this.Wd(side, S.boxAx, S.boxAz); c.tx = x; c.tz = z; c.urg = .95; }
     else { const g = this.Wd(side, Math.min(cax+9, PL-4), caz*.85); c.tx = g[0]; c.tz = g[1]; c.urg = pr < 3 ? .95 : .78; }
     c.dec -= dt; if(c.dec > 0) return;
-    c.dec = rnd(.3, .75);
+    c.dec = rnd(.45, 1.0);
     // devolve a tabela
     if(c.ret && c.ret.run && !c.ret.off){ const mate = c.ret; c.ret = null;
       const P = this.bestPass(c, {prefer:mate, lead:.9, maxL:26}); if(P && P.r===mate && P.open > 1.2){ this.pass(c, P, {oneTwo:0}); return; } }

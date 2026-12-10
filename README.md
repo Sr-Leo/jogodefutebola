@@ -53,6 +53,15 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Partida cadenciada, indisponíveis, satisfação e negociação digitável (v0.18.0)
+- **Partida mais espaçada**: cada jogador cumpre a função da posição. Só quem está perto pressiona; a cobertura é de um meio-campista; a marcação é por zona (um marcador por atacante); os atacantes ficam adiantados esperando o contra-ataque; o time abre o campo com a bola; quem conduz segura um pouco mais antes de decidir.
+- **Mais cansaço**: desgaste maior em campo e recuperação de ~3% por dia (mais com nutricionista). Jogos na quarta e no domingo derrubam a energia e pedem rodízio.
+- **Jogador indisponível** (lesão, suspensão, venda, empréstimo): aviso animado em vermelho, a vaga fica vazia (não é preenchida sozinha) e o bloco Escalação pisca em vermelho até você escolher quem entra. O jogo não começa com vaga aberta.
+- **Calendário**: borda de cada evento na cor do campeonato e, na grade do mês, o dia pintado com a cor (jogo seu = cor cheia; dois eventos = dia dividido). Cores bem diferentes para liga, copas, Libertadores, Sul-Americana, supercopas e estadual.
+- **Pré-contrato direto com o jogador** quando o contrato dele termina em menos de 6 meses (sem negociar com o clube). Dá para escolher entre pré-contrato e contratar agora.
+- **Satisfação**: quem tem status de importante ou titular e fica no banco perde satisfação a cada jogo (mais rápido com jogos seguidos). Insatisfeito rende menos, pede para sair e resiste a renovar. Selo INSATISFEITO no elenco.
+- **Negociação digitável**: salário, base, por jogo, por gol, valor da proposta e preço na lista viram campos em que você escreve o valor (formatado enquanto digita, R$ 1.250.000); os botões − e + continuam funcionando.
+
 ### Atualizações automáticas e backup da carreira (v0.17.1)
 - O jogo agora fica no GitHub Pages (https://sr-leo.github.io/jogodefutebola/). O APK virou uma "casca" que abre o site: cada versão nova chega sozinha quando o app abre com internet (aviso "Atualizado para a versão…").
 - Funciona sem internet: o site guarda uma cópia no aparelho (service worker) e abre a última versão baixada.

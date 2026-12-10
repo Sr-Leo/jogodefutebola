@@ -92,7 +92,7 @@ function energyFactor(E){ E = E ?? 100; return clamp(1 - .0025*(100-E) - .00012*
 function effOvr(p, role){
   if(!p) return 30;
   const pen = p.pos===role ? 0 : (role==='GOL'||p.pos==='GOL') ? 35 : POS_RELATED[role].includes(p.pos) ? 4 : 12;
-  return (p.ovr - pen) * energyFactor(p.energy) + ((p.mor ?? 70) - 70)/15;
+  return (p.ovr - pen) * energyFactor(p.energy) + ((p.mor ?? 70) - 70)/11;   // insatisfeito rende menos
 }
 /* ordem do elenco em qualquer tela: goleiro → atacante, e o melhor primeiro */
 const bySquadOrder = (a,b) => (POS_ORDER[a.pos]??99)-(POS_ORDER[b.pos]??99) || b.ovr-a.ovr || a.name.localeCompare(b.name);
@@ -107,19 +107,36 @@ function autoLineup(d, formation){
   });
   return res;
 }
-/* garante escalação válida (sem lesionados / vendidos) */
+/* tira da escalação quem não pode jogar (lesão, suspensão, vendido, emprestado).
+   A vaga fica VAZIA: quem escolhe o substituto é o treinador. */
+const unavailReason = p => !p ? 'saiu do clube' : p.inj ? `lesionado (${p.inj} jogo${p.inj>1?'s':''})` : p.susp ? `suspenso (${p.susp} jogo${p.susp>1?'s':''})` : p.loanOut ? 'emprestado' : null;
 function fixLineup(d){
   const L = d.w.lineup, slots = FORMATIONS[L.formation]; let changed = false;
   L.slots = L.slots.slice(0, slots.length);
+  while(L.slots.length < slots.length) L.slots.push(null);
+  L.out = L.out || {};
   slots.forEach((s,i)=>{
-    const p = pById(d, L.slots[i]);
-    if(!p || p.inj || p.susp){
-      const used = new Set(L.slots.filter(Boolean));
-      const best = d.w.squad.filter(x=>!used.has(x.id) && !x.inj && !x.susp).sort((a,b)=>effOvr(b,s[0])-effOvr(a,s[0]))[0];
-      L.slots[i] = best ? best.id : null; changed = true;
-    }
+    const id = L.slots[i]; if(!id) return;
+    const p = pById(d, id), why = unavailReason(p);
+    if(why){ L.out[i] = {id, name: p ? p.name : (L.names||{})[id] || 'Jogador', why, role:s[0]}; L.slots[i] = null; changed = true; }
   });
   return changed;
+}
+/* vagas abertas na escalação (para o aviso e o bloco piscando) */
+function lineupHoles(d){
+  if(d.mode!=='treinador' || !d.w || !d.w.lineup) return [];
+  fixLineup(d);
+  const L = d.w.lineup; return FORMATIONS[L.formation].map((s,i)=>L.slots[i] ? null : {i, role:s[0], ...(L.out||{})[i]}).filter(Boolean);
+}
+/* aviso animado de jogador indisponível (uma vez por jogador e motivo) */
+function warnUnavailable(d){
+  const holes = lineupHoles(d); if(!holes.length) return Promise.resolve(false);
+  const L = d.w.lineup; L.warned = L.warned || {};
+  const fresh = holes.filter(h=>h.id && L.warned[h.id+h.why]!==true);
+  if(!fresh.length) return Promise.resolve(false);
+  fresh.forEach(h=>L.warned[h.id+h.why] = true); save();
+  return announce({icon:'user-x', tone:'danger', kicker:'Escalação • jogador indisponível', title: fresh.length===1 ? fresh[0].name : `${fresh.length} jogadores fora`,
+    sub: fresh.map(h=>`<b>${esc(h.name)}</b> (${h.role}) está ${esc(h.why)}.`).join('<br>') + '<br>Escolha quem entra no lugar na Escalação.', ms:4200}).then(()=>true);
 }
 function lineupRating(d, slots = d.w.lineup.slots, formation = d.w.lineup.formation){
   const f = FORMATIONS[formation];
@@ -285,10 +302,18 @@ function postMatch(d, outcome, home, extra={}, gf, ga){
       if(p.inj) p.inj--;
       if(p.susp) p.susp--;
       if(played.has(p.id)){
-        p.mApps = (p.mApps||0) + 1; p.mor = clamp((p.mor ?? 70) + 1.5, 0, 100);
+        p.mApps = (p.mApps||0) + 1; p.mor = clamp((p.mor ?? 70) + 1.5 + (p.bench>=3 ? 3 : 0), 0, 100); p.bench = 0;
         if(d.mode==='treinador'){ if(p.injMatch){ p.inj = p.injMatch; delete p.injMatch; news(d,'bandage',`${p.name} se lesionou na partida e desfalca o time por ${p.inj} jogo(s).`); } }
         else if(Math.random() < 0.025*(1-nutri*0.12)){ p.inj = randi(1,4); news(d,'bandage',`${p.name} se lesionou e desfalca o time por ${p.inj} jogo(s).`); }
       }
+    });
+    // satisfação: quem tem status de titular/importante e não joga fica insatisfeito (pior a cada jogo seguido no banco)
+    if(d.mode==='treinador') w.squad.forEach(p=>{
+      if(played.has(p.id) || p.inj || p.susp || p.loanIn) return;
+      const role = p.ctr ? p.ctr.role : 'rod'; p.bench = (p.bench||0) + 1;
+      const base = {imp:3, tit:2.2, rod: p.bench>=4 ? .5 : 0, res:0, pro:0, jov:0}[role] ?? 0;
+      const before = p.mor ?? 70; p.mor = clamp(before - base*Math.min(2, 1 + Math.max(0, p.bench-2)*.25), 0, 100);
+      if(before >= 40 && p.mor < 40 && ['imp','tit'].includes(role)) news(d,'frown',`${p.name} está insatisfeito: tem status de ${roleName(role).toLowerCase()}, mas está há ${p.bench} jogo(s) sem entrar.`);
     });
     w.press = {pending:false, ctx:outcome};   // coletivas desativadas por enquanto
     w.mGames = (w.mGames||0) + 1;

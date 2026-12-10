@@ -1909,3 +1909,51 @@ b.neg,.kpis b.neg,.react .dn,.hnota.b b{color:#f08a7f}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row2 .btn-next,.row2 .btn-ghost{height:46px;display:flex;align-items:center;justify-content:center;gap:6px}
 #bkgo[hidden],#bki[hidden]{display:none!important}
+/* jogador indisponível: Escalação pisca em vermelho até a vaga ser preenchida */
+@keyframes redBlink{0%,100%{box-shadow:5px 5px 0 var(--edge),inset 0 0 0 2px rgba(224,86,74,.25);background:var(--face)}50%{box-shadow:5px 5px 0 #4a0d08,inset 0 0 0 2px #e0564a;background:#4a1712}}
+.hc.alert{animation:redBlink 1.1s ease-in-out infinite;border-color:#7a1a12!important}
+.hc.alert .hci{color:#ff8a7d}
+.badge.red{background:#d62828!important;color:#fff!important}
+.tok.hole .tc{background:#d62828!important;color:#fff;animation:holeBlink 1s ease-in-out infinite}
+.tok.hole .tn{background:#5a1410!important;color:#ffd0ca}
+@keyframes holeBlink{0%,100%{transform:scale(1);box-shadow:3px 3px 0 #05110a}50%{transform:scale(1.12);box-shadow:3px 3px 0 #05110a,0 0 0 6px rgba(214,40,40,.35)}}
+.holewarn{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;margin-bottom:10px;background:#3d110d;border:2px solid #0a1d13;border-radius:5px;box-shadow:4px 4px 0 #020805,inset 0 0 0 1px #e0564a;color:#ffd0ca;font-size:13.5px;line-height:1.35}
+.holewarn .ic{color:#ff8a7d;flex:0 0 auto;width:20px;height:20px}
+.ann.danger .ann-card{border-color:#e0564a!important;box-shadow:6px 6px 0 #2a0805,inset 0 0 0 1px #e0564a}
+.ann.danger .ann-ic{background:#d62828!important;color:#fff!important;animation:holeBlink 1s ease-in-out infinite}
+.ann.danger .ann-k{color:#ff8a7d}
+.ann.danger .ann-s b{color:#fff}
+/* cores das competições (bem diferentes entre si) */
+:root{--c-liga:#4a8cff;--c-copa:#3fbf7f;--c-cont:#e9b949;--c-sula:#f08a3c;--c-super:#b07cff;--c-est:#e05a6a;--c-quad:#2fc4b2;--c-window:#8fa89a;--c-awards:#ff7fb8;--c-gala:#ff7fb8;--c-nt:#2fb3c9;--c-end:#7f988a;--c-draw:#8fa89a}
+.c-liga{--cc:var(--c-liga)}.c-copa{--cc:var(--c-copa)}.c-cont{--cc:var(--c-cont)}.c-sula{--cc:var(--c-sula)}.c-super{--cc:var(--c-super)}.c-est{--cc:var(--c-est)}.c-quad{--cc:var(--c-quad)}
+.c-window{--cc:var(--c-window)}.c-awards,.c-gala{--cc:var(--c-awards)}.c-nt{--cc:var(--c-nt)}.c-end{--cc:var(--c-end)}.c-draw{--cc:var(--c-draw)}
+/* agenda e próximo evento: borda inteira na cor do campeonato */
+.agrow[class*="c-"]{border:2px solid var(--cc)!important;box-shadow:4px 4px 0 var(--edge),inset 4px 0 0 var(--cc)!important}
+.agrow.done{opacity:.5}
+.nextev[class*="c-"]{border:2px solid var(--cc)!important;box-shadow:5px 5px 0 var(--edge),inset 0 0 0 1px var(--cc)!important}
+/* grade do mês: dia pintado com a cor da competição */
+.mg-d.has{background:color-mix(in srgb, var(--cc) 34%, #0d2618)!important;border:1.5px solid var(--cc)!important;color:#fff}
+.mg-d.has.mine{background:var(--cc)!important;color:#0a1d13}
+.mg-d.has.mine b{font-weight:800}
+.mg-d.has.two{background:linear-gradient(135deg, color-mix(in srgb, var(--cc) 75%, #0d2618) 50%, var(--cc2) 50%)!important}
+.mg-d.today{outline:2.5px solid #fff;outline-offset:1px}
+.mg-d.past.has{opacity:.45}
+.mg-l{display:flex;flex-wrap:wrap;gap:6px 12px}
+.mg-l span{display:flex;align-items:center;gap:5px;font-size:11.5px}
+.mg-l i{width:12px;height:12px;border-radius:3px;background:var(--cc);display:inline-block}
+.deskcal .dpage .dcomp,.nextev .ne-c{color:var(--cc)}
+.st.sad{background:#5a1410!important;color:#ffb3a8!important;display:inline-flex;align-items:center;gap:3px}
+.st.sad .ic,.st.happy .ic{width:12px;height:12px}
+.st.happy{background:#1f5a3a!important;color:#9fe3bd!important;display:inline-flex;align-items:center}
+/* campo de valor digitável (negociações) */
+.mfield{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;height:48px;border:2px solid #0a1d13;border-radius:6px;box-shadow:4px 4px 0 var(--edge);overflow:hidden;background:#0d2618}
+.mfield.sm{height:42px;grid-template-columns:38px minmax(0,1fr) 38px;min-width:0;flex:1;max-width:240px}
+.mfield button{background:var(--face2);color:var(--gold2);font:700 22px 'Barlow Condensed',sans-serif;border:0}
+.mfield button:first-child{border-right:2px solid #0a1d13}.mfield button:last-child{border-left:2px solid #0a1d13}
+.mfield button:active{background:#0f2a1a}
+.mfield label{display:flex;align-items:center;gap:6px;padding:0 10px;background:#f3ead2;min-width:0}
+.mfield label span{font:700 15px 'Barlow Condensed',sans-serif;color:#5e4815}
+.mfield input{flex:1;min-width:0;width:100%;border:0;background:transparent;font:700 19px 'Barlow Condensed',sans-serif;color:#14100a;letter-spacing:.5px;text-align:right;outline:none}
+.mfield.sm input{font-size:17px}
+.mfield label:focus-within{background:#fff7dd;box-shadow:inset 0 0 0 2px #d4af37}
+.ficha .nrow .mfield.sm{margin-left:auto}

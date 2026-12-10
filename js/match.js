@@ -243,7 +243,7 @@ function step(d, M){
   let myR = myRatingNow(d,M) + (M.home?2:0) - (isCoach ? 0 : 4.5*M.myRed), opR = M.opp.str*energyFactor(M.oppE) + (M.home?0:2) - 4.5*M.oppRed;
   if(isCoach){
     const prep = staffLvl(d,'prep');
-    M.slots.forEach(id=>{ if(id) M.E[id] = Math.max(15, M.E[id] - (0.24 + (M.E[id]<60 ? .06 : 0))*(1-prep*0.08)); });
+    M.slots.forEach(id=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32 + (M.E[id]<60 ? .06 : 0))*(1-prep*0.07)); });
     M.oppE = Math.max(30, (M.oppE ?? 100) - 0.25);
     // em campo, o cansaço deixa o botão mais lento
     if(M.view && !M.view.dead && M.min % 3 === 0){ const ms = M.home?0:1; M.slots.forEach((id,i)=>{ if(id) M.view.setEnergy(ms, i, M.E[id]); }); M.view.setEnergy(1-ms, -1, M.oppE); }

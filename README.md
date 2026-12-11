@@ -53,6 +53,9 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Troca na escalação (v0.27.1)
+- Ao tocar numa vaga para trocar, a lista mostra só quem não está em campo.
+
 ### Sorteio no telão, chaveamento, escalação padrão e idade (v0.27.0)
 - Sorteios animados: um telão mostra cada bola sorteada e o clube vai para o seu grupo ou confronto. Dá para pular e ver o resultado na hora.
 - Chaveamento: depois do primeiro mata-mata sem potes, as fases seguintes seguem a chave (vencedor do jogo 1 x vencedor do jogo 2) e não têm mais sorteio, inclusive a final.

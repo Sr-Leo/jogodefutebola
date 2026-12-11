@@ -1,6 +1,6 @@
 /* Cache offline do Futebol Carreira: com internet busca sempre a versão nova;
    sem internet abre a última versão baixada. */
-const CACHE = 'fc-cache-v12';
+const CACHE = 'fc-cache-v13';
 const CORE = ['./','index.html','manifest.json','icon.svg','css/fonts.css','css/style.css',
   'js/icons.js','js/data.js','js/core.js','js/theme.js','js/attrs.js','js/scout.js','js/world.js','js/comps.js','js/calendar.js','js/awards.js','js/screens-start.js',
   'js/screens-coach.js','js/screens-player.js','js/screens-calendar.js','js/career.js','js/fichas.js','js/negocia.js','js/perfil.js','js/sorteio.js','js/match.js','js/match2d.js','js/match-extra.js',

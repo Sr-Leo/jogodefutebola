@@ -215,12 +215,13 @@ SCREENS.training = () => {
 };
 function pickForSlot(d, i, all){
   const L = d.w.lineup, role = FORMATIONS[L.formation][i][0];
-  const fit = d.w.squad.filter(p=>playsAt(p, role)), others = d.w.squad.filter(p=>!playsAt(p, role));
+  const off = d.w.squad.filter(p=>!L.slots.includes(p.id));   // só quem não está em campo
+  const fit = off.filter(p=>playsAt(p, role)), others = off.filter(p=>!playsAt(p, role));
   const list = (all ? others : fit).slice().sort(bySquadOrder);   // ordem de sempre: goleiro → atacante
   const curP = pById(d, L.slots[i]);
   sheet(`${curP && !all ? instrChips(d, curP, role) : ''}<h3>ESCOLHER • ${role}</h3><p class="muted" style="margin:-6px 0 10px">${all ? 'Improvisando: jogadores de outras posições (rendem menos aqui).' : `Jogadores que atuam como ${role}.`}</p>
-    ${!list.length ? `<p class="empty">Ninguém do elenco joga como ${role}. Treine alguém na posição ou improvise.</p>` : ''}${list.map(p=>{ const at = L.slots.indexOf(p.id);
-      return `<button class="row prow-s" data-id="${p.id}" ${p.inj||p.susp?'disabled':''}>${posBadge(p.pos)}<span style="flex:1;text-align:left">${esc(p.name)} ${pos2Tags(p)}${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}<small class="muted"> ${at>=0?'• em campo':''}</small><span class="rowe"><i style="width:${Math.round(p.energy??100)}%"></i></span></span><b>${Math.round(effOvr(p,role))}</b></button>`; }).join('')}
+    ${!list.length ? `<p class="empty">${all ? 'Ninguém fora do time para improvisar.' : `Ninguém fora do time joga como ${role}. Treine alguém na posição ou improvise.`}</p>` : ''}${list.map(p=>{
+      return `<button class="row prow-s" data-id="${p.id}" ${p.inj||p.susp?'disabled':''}>${posBadge(p.pos)}<span style="flex:1;text-align:left">${esc(p.name)} ${pos2Tags(p)}${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}<span class="rowe"><i style="width:${Math.round(p.energy??100)}%"></i></span></span><b>${Math.round(effOvr(p,role))}</b></button>`; }).join('')}
     <button class="btn-ghost" style="width:100%;margin-top:10px" data-imp>${all ? `${icon('arrow-left')} Só quem joga de ${role}` : `${icon('shuffle')} Improvisar outro jogador`}</button>`,
     (bg,close)=>{ bg.querySelector('[data-imp]').onclick = ()=>{ close(); setTimeout(()=>pickForSlot(d, i, !all), 260); };
       bg.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{ setInstr(d, curP.id, b.dataset.ins); save(); bg.querySelectorAll('[data-ins]').forEach(x=>x.classList.toggle('sel', x===b)); refresh(); toast(`${curP.name.split(' ').slice(-1)[0]}: ${INSTR[b.dataset.ins].n.toLowerCase()}`); });

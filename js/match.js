@@ -123,7 +123,7 @@ function preMatchHTML(d, fx){
 function newMatch(d){
   const fx = curFixture(d), isCoach = d.mode==='treinador';
   const M = {goalLog:[], evId:d.w.ci, comp:fx.comp, compName:fx.compName, label:fx.label, cup:!!fx.cup, k:fx.k, i:fx.i, stI:fx.st, md:fx.md, gk:fx.gk, gi:fx.gi, penRule:fx.penRule, round:d.w.round, season:d.w.season, home:fx.home, opp:fx.opp, min:0, sc:[0,0], shots:[0,0], events:[], started:false, over:false,
-    speed: SPEEDS[d.speed] ? d.speed : 1, oppE: randi(78,100), oppAt:null, paused:false, extra:randi(1,5), oppFormation:pick(['4-4-2','4-3-3','4-2-3-1','4-5-1']), oppStyle:pick(COACH_STYLES).id, possSum:0, possN:0, tipBonus:0, ratings:{}, decisions:[], half:false};
+    speed: SPEEDS[d.speed] ? d.speed : 1, oppE: randi(78,100), oppAt:null, paused:false, extra:randi(1,5), oppFormation:pick(['4-4-2','4-3-3','4-2-3-1','4-5-1','4-1-4-1','4-4-1-1','4-3-1-2','3-5-2','3-4-3','5-3-2','4-2-2-2']), oppStyle:pick(COACH_STYLES).id, possSum:0, possN:0, tipBonus:0, ratings:{}, decisions:[], half:false};
   if(isCoach){
     fixLineup(d);
     M.oppAt = oppAttrs(fx.opp.str, M.oppFormation);   // atributos dos 11 adversários

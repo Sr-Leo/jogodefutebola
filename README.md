@@ -53,6 +53,9 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Mais formações (v0.30.1)
+- 10 esquemas novos: 4-1-4-1, 4-4-1-1, 4-3-2-1, 4-2-2-2, 4-3-1-2, 4-2-4, 3-4-3, 3-4-2-1, 3-4-1-2 e 5-4-1 (17 no total). Os adversários também variam mais de esquema.
+
 ### Substituição no arrasto e placar em telão (v0.30.0)
 - Na partida (Comandar e intervalo), as substituições são no arrasto: o banco fica logo abaixo do campo; arraste um reserva sobre quem sai. Arrastar um jogador sobre outro troca as posições (não gasta substituição). Quem já entrou ou saiu aparece marcado no banco.
 - Placar em telão de estádio: escudos, sigla, placar e cronômetro em LED, um pouco abaixo do topo para não ficar embaixo da câmera.

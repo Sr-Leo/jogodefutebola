@@ -7,7 +7,7 @@ const SCORER_W = {ATA:6,SA:5,PD:4,PE:4,MEI:3.5,MD:2.5,ME:2.5,MC:2,VOL:1.2,LD:.8,
 /* quem finaliza: a posição pesa, e quem finaliza melhor aparece mais */
 function scorerPick(d, ids){
   const ps = ids.map(id=>pById(d,id)).filter(Boolean).map(p=>ensureAttrs(p));
-  const w = p => SCORER_W[p.pos] * Math.pow(Math.max(20, Math.max(p.at.fin, p.at.chu*.9, p.at.cab*.85))/70, 1.5);
+  const w = p => (instrFx(d, p.id).sc||1) * SCORER_W[p.pos] * Math.pow(Math.max(20, Math.max(p.at.fin, p.at.chu*.9, p.at.cab*.85))/70, 1.5);
   const tot = ps.reduce((s,p)=>s+w(p),0); let r = Math.random()*tot;
   for(const p of ps){ r -= w(p); if(r<=0) return p; } return ps[0];
 }
@@ -29,8 +29,8 @@ SCREENS.match = () => {
   const H = fx.home ? me : fx.opp, A = fx.home ? fx.opp : me;
   const is2d = isCoach && M.started;
   if(is2d) return {
-    title:'Ao vivo', noBack: !M.over, cls:'m3dscr', full:true, land:true,
-    html:`<div class="m3d m2d" id="m3d">
+    title:'Ao vivo', noBack: !M.over, cls:'m3dscr', full:true, land: !fieldVert(),
+    html:`<div class="m3d m2d ${fieldVert()?'vert':''}" id="m3d">
         <div class="hud"><div class="mb"><span class="tm" style="--tc:${H.c1}">${esc(H.short)}</span><b id="sc">${M.sc[0]} - ${M.sc[1]}</b><span class="tm" style="--tc:${A.c1}">${esc(A.short)}</span><i id="mn">${M.min}'</i></div>
           <div class="mcomp">${esc(M.compName)} • ${esc(M.label)}</div>
           <div class="carrier" id="carrier"></div></div>
@@ -47,9 +47,9 @@ SCREENS.match = () => {
       const ost = teamStars(d, M.opp); let oi2 = 0;
       const oppNames = FORMATIONS[M.oppFormation].map(r=>['ATA','SA','PD','PE','MEI'].includes(r[0]) ? ost[oi2++ % 4] : genName(M.opp.cc||'br').name);
       M.oppNames = oppNames;
-      const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
+      const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, instr:M.slots.map((id,i)=>instrOf(d, id, FORMATIONS[M.formation][i][0])), attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
       try {
-        VIEW = new View2D($('#m3d'), { home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, title:`${M.compName} • ${M.label}`,
+        VIEW = new View2D($('#m3d'), { vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, title:`${M.compName} • ${M.label}`,
           idOf: p => p.side===mySide ? M.slots[p.idx] : null,
           onCarrier: p => { const el=$('#carrier'); if(el) el.innerHTML = `<span class="dot" style="background:${p.side===mySide?me.c1:M.opp.c1}"></span>${esc(p.name)}`; },
           onGoal: (side, name) => { const el=$('#gban'); if(!el) return; const mine = side===mySide;
@@ -185,7 +185,7 @@ function flushSubBanners(d, M, now){
   // com a bola parada: o reinício espera todas as trocas (uma por vez, com destaque)
   const show = ()=>{
     if(V && !V.dead) V.hold = Math.max(V.hold||0, L.length*1.45 + .25);
-    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ V.setName(ms, o.idx, o.inn); const ip = pById(d, o.inId); if(ip) V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
+    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ V.setName(ms, o.idx, o.inn); const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); } V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
         addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'); };
       if(V) setTimeout(go, i*1450); else go(); });
   };
@@ -251,12 +251,14 @@ function step(d, M){
   let myR = myRatingNow(d,M) + (M.home?2:0) - (isCoach ? 0 : 4.5*M.myRed), opR = M.opp.str*energyFactor(M.oppE) + (M.home?0:2) - 4.5*M.oppRed;
   if(isCoach){
     const prep = staffLvl(d,'prep');
-    M.slots.forEach(id=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32 + (M.E[id]<60 ? .06 : 0))*(1-prep*0.07)); });
+    const FF = FORMATIONS[M.formation] || [];
+    M.slots.forEach((id,i)=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32 + (M.E[id]<60 ? .06 : 0) + (instrFx(d, id, FF[i] && FF[i][0]).en||0))*(1-prep*0.07)); });
     M.oppE = Math.max(30, (M.oppE ?? 100) - 0.25);
     // em campo, o cansaço deixa o botão mais lento
     if(M.view && !M.view.dead && M.min % 3 === 0){ const ms = M.home?0:1; M.slots.forEach((id,i)=>{ if(id) M.view.setEnergy(ms, i, M.E[id]); }); M.view.setEnergy(1-ms, -1, M.oppE); }
   }
   const p = chanceProbs(myR, opR, M.style, M.oppStyle);
+  if(isCoach){ const IM = instrTeam(d, M.slots, M.formation); p.pA *= 1 + IM.att*1.3; p.pB *= 1 - IM.def*1.3; }   // instruções individuais
   if(!isCoach && M.status==='Titular') p.pA *= .8;
   const poss = clamp(50 + (myR-opR)*0.8 + (M.style==='posse'?8:M.style==='contra'?-6:M.style==='retranca'?-8:0) - (M.oppStyle==='posse'?8:0) + rnd(-5,5), 25, 75);
   M.possSum += poss; M.possN++;

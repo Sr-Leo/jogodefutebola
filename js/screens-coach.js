@@ -13,7 +13,7 @@ function hubCards(list){
 }
 function hubTiles(list){ return hubCards(list); }
 function bindHub(d){
-  $$('[data-go]').forEach(t=>t.onclick=()=>go(t.dataset.go));
+  $$('[data-go]').forEach(t=>t.onclick=()=> t.dataset.go==='visual' ? visualSheet() : go(t.dataset.go));
   bindCarousel(d);
   if(d.mode==='treinador') setTimeout(()=>{ if(stack[stack.length-1]==='hub') warnUnavailable(d).then(sh=>{ if(sh) refresh(); }); }, 450);
 }
@@ -53,7 +53,8 @@ function coachHub(){
           ['training','dumbbell','Treinos','Posições em treino'],
           ['comps','trophy','Competições','Tabelas e estatísticas'],
           ['awardsHist','medal','Premiações','Vencedores ano a ano'],
-          ['news','newspaper','Notícias', `${w.news.length} manchetes`]
+          ['news','newspaper','Notícias', `${w.news.length} manchetes`],
+          ['visual','sparkles','Visual','Cores e campo da partida']
         ])}
       </div>
       <button class="link-danger" id="del">Apagar esta carreira</button>`,
@@ -139,8 +140,9 @@ SCREENS.lineup = () => {
         <div class="pl-line"></div><div class="pl-circle"></div><div class="pl-box top"></div><div class="pl-box bot"></div>
         ${f.map(([role,x,y],i)=>{ const p = pById(d,L.slots[i]); const off = p && p.pos!==role;
           return `<button class="tok pr-${role} ${off?"off":""} ${p?'':'hole'}" data-i="${i}" style="left:${tokX(x)}%;top:${tokY(y)}%">
-            <span class="tc">${p?Math.round(effOvr(p,role)):'!'}</span><span class="tn"><i class="trp">${role}</i>${p?esc(p.name.split(' ').slice(-1)[0]):'Escolher'}</span></button>`; }).join('')}
+            <span class="tc">${p?Math.round(effOvr(p,role)):'!'}</span>${p && instrOf(d,p.id,role)!=='pad' ? `<span class="tins">${icon(INSTR[instrOf(d,p.id,role)].ic)}</span>` : ''}<span class="tn"><i class="trp">${role}</i>${p?esc(p.name.split(' ').slice(-1)[0]):'Escolher'}</span>${p ? `<span class="teb"><i style="width:${Math.round(p.energy??100)}%;background:${(p.energy??100)>=75?'#4caf78':(p.energy??100)>=50?'#e2b33c':'#e0564a'}"></i></span>` : ''}</button>`; }).join('')}
       </div>
+      <p class="hint" style="margin:8px 0 0">Toque num jogador para trocar ou dar uma instrução (ir ao ataque, armar o jogo, marcar…). A barrinha mostra a energia.</p>
       <div class="sec-title">ESTILO DE JOGO</div>
       <div class="chips" id="sty">${COACH_STYLES.map(s=>`<button class="chip ${L.style===s.id?'sel':''}" data-v="${s.id}">${icon(s.icon)} ${s.name}</button>`).join('')}</div>
       <div class="sec-title">ESCALAÇÕES SALVAS</div>
@@ -190,11 +192,13 @@ function pickForSlot(d, i, all){
   const L = d.w.lineup, role = FORMATIONS[L.formation][i][0];
   const fit = d.w.squad.filter(p=>playsAt(p, role)), others = d.w.squad.filter(p=>!playsAt(p, role));
   const list = (all ? others : fit).slice().sort((a,b)=>roleOvr(b,role)-roleOvr(a,role));
-  sheet(`<h3>ESCOLHER • ${role}</h3><p class="muted" style="margin:-6px 0 10px">${all ? 'Improvisando: jogadores de outras posições (rendem menos aqui).' : `Jogadores que atuam como ${role}.`}</p>
+  const curP = pById(d, L.slots[i]);
+  sheet(`${curP && !all ? instrChips(d, curP, role) : ''}<h3>ESCOLHER • ${role}</h3><p class="muted" style="margin:-6px 0 10px">${all ? 'Improvisando: jogadores de outras posições (rendem menos aqui).' : `Jogadores que atuam como ${role}.`}</p>
     ${!list.length ? `<p class="empty">Ninguém do elenco joga como ${role}. Treine alguém na posição ou improvise.</p>` : ''}${list.map(p=>{ const at = L.slots.indexOf(p.id);
-      return `<button class="row prow-s" data-id="${p.id}" ${p.inj||p.susp?'disabled':''}>${posBadge(p.pos)}<span style="flex:1;text-align:left">${esc(p.name)} ${pos2Tags(p)}${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}<small class="muted"> ${at>=0?'• em campo':''}</small></span><b>${Math.round(effOvr(p,role))}</b></button>`; }).join('')}
+      return `<button class="row prow-s" data-id="${p.id}" ${p.inj||p.susp?'disabled':''}>${posBadge(p.pos)}<span style="flex:1;text-align:left">${esc(p.name)} ${pos2Tags(p)}${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}<small class="muted"> ${at>=0?'• em campo':''}</small><span class="rowe"><i style="width:${Math.round(p.energy??100)}%"></i></span></span><b>${Math.round(effOvr(p,role))}</b></button>`; }).join('')}
     <button class="btn-ghost" style="width:100%;margin-top:10px" data-imp>${all ? `${icon('arrow-left')} Só quem joga de ${role}` : `${icon('shuffle')} Improvisar outro jogador`}</button>`,
     (bg,close)=>{ bg.querySelector('[data-imp]').onclick = ()=>{ close(); setTimeout(()=>pickForSlot(d, i, !all), 260); };
+      bg.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{ setInstr(d, curP.id, b.dataset.ins); save(); bg.querySelectorAll('[data-ins]').forEach(x=>x.classList.toggle('sel', x===b)); refresh(); toast(`${curP.name.split(' ').slice(-1)[0]}: ${INSTR[b.dataset.ins].n.toLowerCase()}`); });
       bg.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>{
       const id = r.dataset.id, from = L.slots.indexOf(id);
       if(from>=0) L.slots[from] = L.slots[i];

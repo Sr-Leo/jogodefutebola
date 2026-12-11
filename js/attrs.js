@@ -118,3 +118,42 @@ function stepTraining(d, days){
     (w.trainDone = w.trainDone || []).push({name:p.name, role:t.role}); });
   w.train = w.train.filter(t=>t.left > 0 && pById(d, t.pid));
 }
+
+/* ---------- instruções individuais em campo ----------
+   fa/fd: quantos metros o jogador sobe (ou recua) com e sem a bola • pull: quanto ele cola na jogada
+   att/def: peso no time (mais chances criadas / menos chances sofridas) • sc/as: chance de finalizar / dar assistência
+   en: cansaço extra por minuto • pass: risco de errar passe • tk: força no desarme */
+const INSTR = {
+  pad:{n:'Padrão', ic:'circle-dashed', d:'Joga como pede a posição.'},
+  seg:{n:'Segurar atrás', ic:'shield', fa:-9, fd:-3, att:-.02, def:.035, d:'Não sobe; protege a defesa.'},
+  sai:{n:'Sair jogando', ic:'repeat', fa:4, att:.015, def:-.005, pass:.8, d:'Começa as jogadas com passe curto.'},
+  apo:{n:'Apoiar o ataque', ic:'trending-up', fa:12, fd:2, att:.03, def:-.025, sc:1.6, as:1.4, en:.05, d:'Sobe pelo lado e chega para cruzar.'},
+  mar:{n:'Focar em marcar', ic:'brick-wall', fa:-7, fd:-2, att:-.02, def:.035, pull:1.5, tk:1.15, d:'Cola no adversário e protege a zaga.'},
+  arm:{n:'Armar o jogo', ic:'brain', fa:-2, att:.03, def:-.01, pass:.75, as:1.7, d:'Vem buscar a bola e distribui o jogo.'},
+  che:{n:'Chegar na área', ic:'crosshair', fa:10, fd:1, att:.03, def:-.02, sc:1.8, en:.04, d:'Entra na área para finalizar.'},
+  ata:{n:'Ir ao ataque', ic:'zap', fa:6, fd:8, att:.03, def:-.02, sc:1.4, en:.03, d:'Fica sempre à frente esperando a bola.'},
+  rec:{n:'Voltar para marcar', ic:'arrow-down', fa:-3, fd:-10, att:-.015, def:.03, pull:1.3, tk:1.08, en:.05, d:'Ajuda a defesa quando o time perde a bola.'},
+  pre:{n:'Pressionar a saída', ic:'flame', fd:9, att:.01, def:.015, pull:1.2, en:.09, d:'Aperta o zagueiro e o goleiro deles. Cansa mais.'},
+};
+const INSTR_BY = {GOL:[], ZAG:['seg','sai'], LD:['seg','apo'], LE:['seg','apo'], VOL:['mar','arm','che'], MC:['mar','arm','che'],
+  MD:['arm','che','rec'], ME:['arm','che','rec'], MEI:['arm','che','rec'], PD:['ata','rec','pre'], PE:['ata','rec','pre'], SA:['ata','arm','pre'], ATA:['ata','rec','pre']};
+function instrOf(d, pid, role){
+  const k = ((d.w && d.w.lineup && d.w.lineup.instr) || {})[pid];
+  if(!INSTR[k]) return 'pad';
+  if(role && !(INSTR_BY[role]||[]).includes(k)) return 'pad';
+  return k;
+}
+function setInstr(d, pid, k){ const L = d.w.lineup; L.instr = L.instr || {}; if(!k || k==='pad') delete L.instr[pid]; else L.instr[pid] = k; }
+const instrFx = (d, pid, role) => INSTR[instrOf(d, pid, role)];
+/* soma do time (limitada) */
+function instrTeam(d, slots, formation){
+  const f = FORMATIONS[formation] || []; let att = 0, def = 0;
+  slots.forEach((id,i)=>{ if(!id || !f[i]) return; const x = instrFx(d, id, f[i][0]); att += x.att||0; def += x.def||0; });
+  return {att: clamp(att, -.15, .18), def: clamp(def, -.15, .18)};
+}
+function instrChips(d, p, role){
+  const opts = INSTR_BY[role] || []; if(!opts.length) return '';
+  const cur = instrOf(d, p.id, role);
+  return `<div class="ins"><small>INSTRUÇÃO PARA ${esc(p.name.split(' ').slice(-1)[0].toUpperCase())} (${role})</small>
+    <div class="insg">${['pad', ...opts].map(k=>`<button class="insb ${cur===k?'sel':''}" data-ins="${k}">${icon(INSTR[k].ic)}<b>${INSTR[k].n}</b><small>${INSTR[k].d}</small></button>`).join('')}</div></div>`;
+}

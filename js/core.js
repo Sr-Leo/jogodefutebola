@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.20.0';
+const APP_VERSION = '0.21.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -290,6 +290,8 @@ function avatar(look, mode, clubObj){
 }
 
 /* ---------- orientação ---------- */
+/* campo da partida: em pé (padrão, de baixo para cima) ou deitado */
+const fieldVert = () => { try { return localStorage.getItem('fc_field') !== 'h'; } catch(e){ return true; } };
 const horiz = () => window.matchMedia('(orientation: landscape) and (min-width: 600px)').matches;
 /* o app fica em pé; só a partida com o campo vira para a horizontal.
    No APK a ponte AndroidApp gira a tela; no navegador em pé, o app é girado por CSS. */
@@ -325,6 +327,7 @@ function render(){
   if(name!=='match' && typeof VIEW!=='undefined' && VIEW){ VIEW.destroy(); VIEW = null; if(MATCH) MATCH.view = null; }
   const s = SCREENS[name]();
   setOrient(s.land ? 'landscape' : 'portrait');
+  document.body.classList.toggle('vmatch', name==='match' && !!s.full && fieldVert());
   const ht = $('#htp'); if(ht && name!=='match') ht.remove();
   $('#app').classList.toggle('full', !!s.full);
   $('#title').textContent = s.title || ''; fitTitle();

@@ -53,6 +53,13 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Campo em pé, instruções e paletas (v0.21.0)
+- **Partida com o campo em pé**: o jogo acontece de baixo para cima, com placar, lances e controles no mesmo lugar. Dá para voltar ao campo deitado em **Visual**.
+- **Troca de lado no intervalo**: no 2º tempo os times atacam para o lado oposto.
+- **Energia na escalação**: barrinha embaixo de cada jogador e na lista de troca.
+- **Instruções individuais** (Escalação e intervalo/Comandar), conforme a posição: segurar atrás, sair jogando, apoiar o ataque, focar em marcar, armar o jogo, chegar na área, ir ao ataque, voltar para marcar, pressionar a saída. Mudam o posicionamento em campo, quem finaliza e dá assistência, as chances criadas e sofridas e o cansaço.
+- **Visual** (tela inicial e hub): 5 paletas para testar — Gramado e Ouro (atual), Noite Azul, Vinho e Ouro, Grafite e Lima, Petróleo e Coral.
+
 ### Olheiro e compra de qualquer clube (v0.20.0)
 - **Ficha antes da proposta**: no mercado, tocar num jogador abre a ficha com estatísticas da temporada (jogos, gols, assistências, nota média, desarmes; para goleiros, jogos sem sofrer gol e defesas), posições e atributos. Só ao tocar em "Fazer proposta" abre o pedido de transferência de sempre.
 - **Filtro por atributo**: escolha um atributo (ex.: Finalização, Velocidade, Reflexos) e o mínimo (60+, 70+, 80+, 85+); dá para ordenar pelo maior valor nele.

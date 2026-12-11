@@ -25,6 +25,7 @@
 <script src="js/icons.js"></script>
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>
+<script src="js/theme.js"></script>
 <script src="js/attrs.js"></script>
 <script src="js/scout.js"></script>
 <script src="js/world.js"></script>
@@ -43,6 +44,7 @@
   $('#backBtn').onclick = ()=> history.back();
   if(window.AndroidApp) document.body.classList.add('native');
   lastHoriz = horiz();
+  try { applyPalette(); } catch(e){}
   stack=['home']; history.replaceState({d:1},''); render();
   // versão nova instalada / carreira trazida do app antigo
   try { const v0 = localStorage.getItem('fc_ver'); if(v0 && v0!==APP_VERSION) setTimeout(()=>toast(`Atualizado para a versão ${APP_VERSION}`), 600); localStorage.setItem('fc_ver', APP_VERSION); } catch(e){}

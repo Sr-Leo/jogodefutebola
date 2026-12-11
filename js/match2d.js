@@ -30,7 +30,7 @@ const MAXSP = {GOL:6.2,ZAG:7.3,LD:8.3,LE:8.3,VOL:7.5,MC:7.7,MD:8.1,ME:8.1,MEI:7.
 // quanto cada setor desliza para o lado da bola (menos = time mais aberto e espaçado)
 /* velocidade em campo pela Velocidade do jogador (e o duelo drible × desarme) */
 function spOf(role, at){ const b = MAXSP[role] || 7; if(!at) return b + rnd(-.35,.35); return role==='GOL' ? b : b * (.8 + at.vel/100*.36) + rnd(-.15,.15); }
-function duel(tackler, carrier){ const t = tackler && tackler.at, c = carrier && carrier.at; if(!t || !c) return 1; return clamp(1 + ((t.des*.6 + t.mar*.2 + t.for*.2) - (c.dri*.75 + c.for*.25))/45, .45, 1.9); }
+function duel(tackler, carrier){ const t = tackler && tackler.at, c = carrier && carrier.at; if(!t || !c) return 1; return clamp((1 + ((t.des*.6 + t.mar*.2 + t.for*.2) - (c.dri*.75 + c.for*.25))/45) * ((tackler.ins && tackler.ins.tk) || 1), .45, 2); }
 const PULL_ATT = {gk:0, def:.12, mid:.22, att:.12};
 const PULL_DEF = {gk:0, def:.26, mid:.32, att:.16};
 const segD2 = (px,pz, ax,az, bx,bz) => { const dx=bx-ax, dz=bz-az, L=dx*dx+dz*dz||1; const t = clamp(((px-ax)*dx+(pz-az)*dz)/L,0,1); return Math.hypot(px-(ax+dx*t), pz-(az+dz*t)); };
@@ -45,6 +45,7 @@ class View2D {
     this.cv = document.createElement('canvas'); this.cv.className = 'm2dcv';
     container.prepend(this.cv); this.g = this.cv.getContext('2d');
     this.zoom = 1; this.cx = 0; this.cz = 0;
+    this.vert = !!o.vert; this.flip = o.flip || 1;   // campo em pé (de baixo para cima) e lado do campo (troca no intervalo)
     this.buildTeams(); this.buildRef();
     this.b = {x:0, z:0, y:0, mode:'held', owner:null};
     this.kickoff(0);
@@ -60,8 +61,9 @@ class View2D {
     this.cv.width = Math.round(w*dpr); this.cv.height = Math.round(h*dpr);
     this.cv.style.width = w+'px'; this.cv.style.height = h+'px';
     this.W = w; this.H = h; this.dpr = dpr;
-    const padX = 8, padTop = 30, padBot = 34;
-    this.s = Math.min((w - padX*2)/(2*PL + 7), (h - padTop - padBot)/(2*PW + 4));
+    const V = this.vert, padX = 8, padTop = V ? 66 : 30, padBot = V ? 104 : 34;
+    const LW = V ? 2*PW + 4 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 4;
+    this.s = Math.min((w - padX*2)/LW, (h - padTop - padBot)/LH);
     this.ox = w/2; this.oy = padTop + (h - padTop - padBot)/2;
   }
   buildTeams(){
@@ -75,7 +77,7 @@ class View2D {
         const isGK = role==='GOL', c1 = isGK ? gk : shirt, c2 = isGK ? '#111827' : ring;
         this.players.push({c1, c2, num: isGK?1:i+1, numC: isLight(c1)?'#111111':'#ffffff',
           side, dir, role, idx:i, isGK, grp:POS_GROUP[role]||'mid', name:(T.names&&T.names[i])||role,
-          d:(100-fy)/100, lat:(fx-50)/50, at:(T.attrs||[])[i] || null, maxSp: spOf(role, (T.attrs||[])[i]),
+          d:(100-fy)/100, lat:(fx-50)/50, ins: INSTR[(T.instr||[])[i]] || INSTR.pad, at:(T.attrs||[])[i] || null, maxSp: spOf(role, (T.attrs||[])[i]),
           ph1:Math.random()*6, ph2:Math.random()*6, f1:rnd(.25,.5), f2:rnd(.2,.45),
           x:0, z:0, vx:0, vz:0, tx:0, tz:0, urg:.5, rot:0, anim:'run', at:0, stun:0, job:null});
       });
@@ -92,6 +94,7 @@ class View2D {
   setName(side, idx, name){ const p = this.teams[side].find(q=>q.idx===idx); if(p){ p.name = name;
     if(p.med){ p.med = false; p.off = false; p.stun = 0; p.urg = .8; p.anim = null; }
     if(this.b.owner===p && this.o.onCarrier) this.o.onCarrier(p); } }
+  setInstr(side, idx, k){ const p = this.teams[side].find(q=>q.idx===idx); if(p) p.ins = INSTR[k] || INSTR.pad; }
   setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.at = at; p.maxSp = spOf(p.role, at); } }
   setEnergy(side, idx, E){ const f = .72 + .28*energyFactor(E); this.teams[side].forEach(p=>{ if(idx<0 || p.idx===idx) p.ef = f; }); }
   setPossession(share){ this.posShare = clamp(share, .25, .75); }
@@ -173,6 +176,7 @@ class View2D {
   shapeAtt(p, bax, baz){
     let ax = -PL + 10 + p.d*78 + bax*.42;
     if(p.grp==='def') ax = Math.min(ax, p.role==='ZAG' ? 4 : 18);
+    if(p.ins && p.ins.fa) ax += p.ins.fa;   // instrução: sobe ou segura
     if(p.isGK) ax = -PL + 3;
     ax = clamp(ax, -PL+3, PL-9);
     const w = p.lat*(p.grp==='att' ? 31 : p.grp==='def' ? 29 : 27);   // com a bola o time abre o campo
@@ -182,10 +186,11 @@ class View2D {
   shapeDef(p, bax, baz){
     let ax = -PL + 5 + p.d*58 + (bax + PL*.2)*.30;
     if(p.grp==='att') ax = Math.max(ax, -6);   // atacantes ficam adiantados esperando o contra-ataque
+    if(p.ins && p.ins.fd) ax += p.ins.fd;
     if(p.isGK) ax = -PL + 2;
     ax = clamp(ax, -PL+3, PL-12);
     const w = p.lat*(p.grp==='def' ? 22 : p.grp==='att' ? 24 : 20);
-    const az = w + (baz - w)*PULL_DEF[p.grp];
+    const az = w + (baz - w)*clamp(PULL_DEF[p.grp]*((p.ins && p.ins.pull) || 1), 0, .7);
     return [ax, clamp(az, -PW+3, PW-3)];
   }
 
@@ -360,7 +365,7 @@ class View2D {
   turnoverBias(side){ return clamp((1-this.shareOf(side))*2, .55, 1.6); }
   pass(c, P, opts={}){
     const b = this.b, side = c.side, ev = this.seq && this.seq.side===side && this.seq.stage===1;
-    let risk = clamp(.03 + Math.max(0, 3.2-P.open)*.11 + (P.lofted?.06:0), 0, .55) * this.turnoverBias(side) * (c.at ? clamp(1 + (66 - (P.lofted ? (c.at.cru*.6+c.at.pas*.4) : c.at.pas))/55, .55, 1.6) : 1);
+    let risk = clamp(.03 + Math.max(0, 3.2-P.open)*.11 + (P.lofted?.06:0), 0, .55) * this.turnoverBias(side) * ((c.ins && c.ins.pass) || 1) * (c.at ? clamp(1 + (66 - (P.lofted ? (c.at.cru*.6+c.at.pas*.4) : c.at.pas))/55, .55, 1.6) : 1);
     if(ev) risk *= .15; if(opts.safe) risk *= .5;
     if(this.seq && this.seq.type==='shot' && this.seq.stage===0 && this.seq.side!==side && this.seq.t > 1.2) risk = Math.max(risk, .55);
     if(opts.clear) risk = .8;
@@ -861,39 +866,43 @@ class View2D {
   }
 
   /* ---------- desenho ---------- */
-  X(x){ return this.ox + (x - this.cx)*this.s*this.zoom; }
-  Y(z){ return this.oy + (z - this.cz)*this.s*this.zoom; }
+  /* mundo → tela. Em pé: quem começa no lado 0 ataca para cima; no 2º tempo (flip) tudo gira 180° */
+  mat(){ const k = this.s*this.zoom*this.flip; return this.vert ? [0,-k,k,0] : [k,0,0,k]; }
+  S(x, z){ const [a,b,c,d] = this.mat(), dx = x - this.cx, dz = z - this.cz; return [this.ox + a*dx + c*dz, this.oy + b*dx + d*dz]; }
+  Dv(fx, fz){ const [a,b,c,d] = this.mat(), k = Math.abs(this.s*this.zoom) || 1; return [(a*fx + c*fz)/k, (b*fx + d*fz)/k]; }
   drawPitch(g){
-    const s = this.s*this.zoom, X = v=>this.X(v), Y = v=>this.Y(v);
-    g.fillStyle = '#0b2015'; g.fillRect(0,0,this.W,this.H);
+    g.fillStyle = this.bgC || (this.bgC = typeof palHex==='function' ? palHex('#0b2015') : '#0b2015'); g.fillRect(0,0,this.W,this.H);
+    const [a,b,c,d] = this.mat(), k = this.s*this.zoom, px = 1/k, dp = this.dpr;
+    g.save(); g.setTransform(dp*a, dp*b, dp*c, dp*d, dp*(this.ox - a*this.cx - c*this.cz), dp*(this.oy - b*this.cx - d*this.cz));
     const n = 14, wv = 2*(PL+3.5)/n;
-    for(let i=0;i<n;i++){ g.fillStyle = i%2 ? '#1f6b38' : '#237541'; g.fillRect(X(-PL-3.5+i*wv), Y(-PW-2), wv*s+1, (2*PW+4)*s); }
-    g.strokeStyle = 'rgba(212,175,55,.45)'; g.lineWidth = 1; g.strokeRect(X(-PL-3.5), Y(-PW-2), 2*(PL+3.5)*s, (2*PW+4)*s);
-    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1.5, .14*s); g.lineJoin = 'round';
-    const rect = (x0,z0,x1,z1)=>g.strokeRect(X(x0), Y(z0), (x1-x0)*s, (z1-z0)*s);
+    for(let i=0;i<n;i++){ g.fillStyle = i%2 ? '#1f6b38' : '#237541'; g.fillRect(-PL-3.5+i*wv, -PW-2, wv + px, 2*PW+4); }
+    g.strokeStyle = 'rgba(212,175,55,.45)'; g.lineWidth = px; g.strokeRect(-PL-3.5, -PW-2, 2*(PL+3.5), 2*PW+4);
+    const LWm = Math.max(1.5*px, .14); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = LWm; g.lineJoin = 'round';
+    const rect = (x0,z0,x1,z1)=>g.strokeRect(x0, z0, x1-x0, z1-z0);
     rect(-PL,-PW,PL,PW);
-    g.beginPath(); g.moveTo(X(0),Y(-PW)); g.lineTo(X(0),Y(PW)); g.stroke();
-    g.beginPath(); g.arc(X(0),Y(0),9.15*s,0,Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(0,-PW); g.lineTo(0,PW); g.stroke();
+    g.beginPath(); g.arc(0,0,9.15,0,Math.PI*2); g.stroke();
     [-1,1].forEach(sd=>{
       const gx = sd*PL;
       rect(Math.min(gx, gx-sd*16.5), -20.16, Math.max(gx, gx-sd*16.5), 20.16);
       rect(Math.min(gx, gx-sd*5.5), -9.16, Math.max(gx, gx-sd*5.5), 9.16);
-      g.beginPath(); g.arc(X(gx-sd*11), Y(0), 9.15*s, sd>0 ? Math.PI-0.93 : -0.93, sd>0 ? Math.PI+0.93 : 0.93); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(X(gx-sd*11), Y(0), Math.max(1.5,.22*s), 0, Math.PI*2); g.fill();
-      const x0 = X(gx), x1 = X(gx+sd*2.2), z0 = Y(-3.66), z1 = Y(3.66);
-      const rip = this.ripple && this.ripple.s===sd ? Math.sin(this.ripple.t*18)*Math.max(0,1-this.ripple.t/1.4)*.5*s : 0;
-      g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(Math.min(x0,x1+rip*sd), z0, Math.abs(x1+rip*sd-x0), z1-z0);
-      g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1;
-      for(let k=1;k<6;k++){ const zz = z0 + (z1-z0)*k/6; g.beginPath(); g.moveTo(x0,zz); g.lineTo(x1+rip*sd,zz); g.stroke(); }
-      for(let k=1;k<3;k++){ const xx = x0 + (x1+rip*sd-x0)*k/3; g.beginPath(); g.moveTo(xx,z0); g.lineTo(xx,z1); g.stroke(); }
+      g.beginPath(); g.arc(gx-sd*11, 0, 9.15, sd>0 ? Math.PI-0.93 : -0.93, sd>0 ? Math.PI+0.93 : 0.93); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(gx-sd*11, 0, Math.max(1.5*px,.22), 0, Math.PI*2); g.fill();
+      const rip = this.ripple && this.ripple.s===sd ? Math.sin(this.ripple.t*18)*Math.max(0,1-this.ripple.t/1.4)*.5 : 0;
+      const x0 = gx, x1 = gx + sd*2.2 + rip*sd, z0 = -3.66, z1 = 3.66;
+      g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(Math.min(x0,x1), z0, Math.abs(x1-x0), z1-z0);
+      g.save(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = px;
+      for(let q=1;q<6;q++){ const zz = z0 + (z1-z0)*q/6; g.beginPath(); g.moveTo(x0,zz); g.lineTo(x1,zz); g.stroke(); }
+      for(let q=1;q<3;q++){ const xx = x0 + (x1-x0)*q/3; g.beginPath(); g.moveTo(xx,z0); g.lineTo(xx,z1); g.stroke(); }
       g.restore();
-      g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(2,.25*s); g.strokeRect(Math.min(x0,x1), z0, Math.abs(x1-x0), z1-z0);
-      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = Math.max(1.5, .14*s);
+      g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(2*px,.25); g.strokeRect(Math.min(x0, gx+sd*2.2), z0, 2.2, z1-z0);
+      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = LWm;
     });
-    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,c])=>{ g.beginPath(); g.arc(X(a*PL),Y(c*PW),1*s, a>0?(c>0?Math.PI:Math.PI/2):(c>0?-Math.PI/2:0), a>0?(c>0?1.5*Math.PI:Math.PI):(c>0?0:Math.PI/2)); g.stroke(); });
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([u,v])=>{ g.beginPath(); g.arc(u*PL, v*PW, 1, u>0?(v>0?Math.PI:Math.PI/2):(v>0?-Math.PI/2:0), u>0?(v>0?1.5*Math.PI:Math.PI):(v>0?0:Math.PI/2)); g.stroke(); });
+    g.restore();
   }
   drawButton(g, p, r){
-    const x = this.X(p.x), y = this.Y(p.z), A = p.anim, t = p.at;
+    const [x, y] = this.S(p.x, p.z), A = p.anim, t = p.at;
     let sc = 1, lift = 0, alpha = 1;
     if(A==='kick' || A==='shoot' || A==='touch') sc = 1 + (A==='touch'?.08:.18)*Math.sin(Math.min(1,t/.35)*Math.PI);
     if(A==='tackle') sc = 1 + .14*Math.max(0, 1-t/.5);
@@ -911,7 +920,7 @@ class View2D {
     g.strokeStyle = ink; g.lineWidth = Math.max(1.2, R*.13); g.stroke();
     g.strokeStyle = p.c2; g.lineWidth = Math.max(1, R*.14); g.beginPath(); g.arc(x, cy, R*.7, 0, Math.PI*2); g.stroke();
     // para onde ele está virado: um "bico" na borda do botão
-    if(p.face!=null && !p.isRef){ const fa = p.face, fx = Math.sin(fa), fz = Math.cos(fa);
+    if(p.face!=null && !p.isRef){ const fa = p.face, [fx, fz] = this.Dv(Math.sin(fa), Math.cos(fa));
       g.fillStyle = p.c2; g.beginPath(); g.moveTo(x + fx*R*1.4, cy + fz*R*1.4); g.lineTo(x + fx*R*.9 - fz*R*.4, cy + fz*R*.9 + fx*R*.4); g.lineTo(x + fx*R*.9 + fz*R*.4, cy + fz*R*.9 - fx*R*.4); g.closePath(); g.fill();
       g.strokeStyle = ink; g.lineWidth = 1.2; g.stroke(); }
     if(p.num!=='' && R > 6){ g.fillStyle = p.numC; g.font = `800 ${Math.round(R*.95)}px 'Barlow Condensed', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.num), x, cy + R*.06); }
@@ -928,39 +937,40 @@ class View2D {
     this.cz = lerp(this.cz, wantZoom>1 ? clamp(fz, -PW+PW/wantZoom, PW-PW/wantZoom) : 0, k);
     g.setTransform(this.dpr,0,0,this.dpr,0,0);
     this.drawPitch(g);
-    const r = Math.max(8, 1.55*this.s*this.zoom);
+    const r = Math.max(this.vert ? 9.5 : 8, (this.vert ? 1.85 : 1.55)*this.s*this.zoom);
     const own = this.owner();
     // rastro do passe/chute em andamento
     if(b.mode==='pass' || b.mode==='shot'){ g.save(); g.strokeStyle = b.mode==='shot' ? 'rgba(255,214,102,.55)' : 'rgba(255,255,255,.28)'; g.setLineDash([4,5]); g.lineWidth = 1.6;
-      g.beginPath(); g.moveTo(this.X(b.from.x), this.Y(b.from.z)); g.lineTo(this.X(b.x), this.Y(b.z)); g.stroke(); g.restore(); }
+      g.beginPath(); g.moveTo(...this.S(b.from.x, b.from.z)); g.lineTo(...this.S(b.x, b.z)); g.stroke(); g.restore(); }
     // choque da falta
     if(this.bump){ this.bump.t += dt; const k = this.bump.t/.6; if(k >= 1) this.bump = null; else { g.save(); g.globalAlpha = 1-k; g.strokeStyle = '#fff'; g.lineWidth = 2;
-      g.beginPath(); g.arc(this.X(this.bump.x), this.Y(this.bump.z), r*(1.2 + k*2.2), 0, Math.PI*2); g.stroke(); g.restore(); } }
+      g.beginPath(); g.arc(...this.S(this.bump.x, this.bump.z), r*(1.2 + k*2.2), 0, Math.PI*2); g.stroke(); g.restore(); } }
     // falta se armando: linha de quem vai no bote
-    if(this.pfoul){ const P = this.pfoul; g.save(); g.strokeStyle = 'rgba(255,120,90,.55)'; g.setLineDash([3,4]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(this.X(P.F.x), this.Y(P.F.z)); g.lineTo(this.X(P.V.x), this.Y(P.V.z)); g.stroke(); g.restore(); }
-    if(own){ g.save(); g.strokeStyle = 'rgba(212,175,55,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(this.X(own.x), this.Y(own.z), r*1.45, 0, Math.PI*2); g.stroke(); g.restore(); }
-    [...this.players, this.ref].filter(p=>!(this.intro && p.hidden)).sort((a,c)=>a.z-c.z).forEach(p=>this.drawButton(g, p, p.isRef ? r*.72 : r));
+    if(this.pfoul){ const P = this.pfoul; g.save(); g.strokeStyle = 'rgba(255,120,90,.55)'; g.setLineDash([3,4]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(...this.S(P.F.x, P.F.z)); g.lineTo(...this.S(P.V.x, P.V.z)); g.stroke(); g.restore(); }
+    if(own){ g.save(); g.strokeStyle = 'rgba(212,175,55,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(...this.S(own.x, own.z), r*1.45, 0, Math.PI*2); g.stroke(); g.restore(); }
+    [...this.players, this.ref].filter(p=>!(this.intro && p.hidden)).map(p=>[p, this.S(p.x, p.z)[1]]).sort((a,c)=>a[1]-c[1]).map(q=>q[0]).forEach(p=>this.drawButton(g, p, p.isRef ? r*.72 : r));
     if(this.intro) this.drawIntro(g, r);
     if(b.mode!=='dead' || this.restart){
       const bh = Math.max(0, b.y||0), br = Math.max(4.5, .55*this.s*this.zoom)*(1+bh*.06);
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(this.X(b.x)+bh*1.2*this.zoom, this.Y(b.z)+bh*1.6*this.zoom, br*.9, br*.8, 0, 0, Math.PI*2); g.fill();
-      const bx = this.X(b.x), by = this.Y(b.z) - bh*2.2*this.zoom;
+      const [bsx, bsy] = this.S(b.x, b.z);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(bsx+bh*1.2*this.zoom, bsy+bh*1.6*this.zoom, br*.9, br*.8, 0, 0, Math.PI*2); g.fill();
+      const bx = bsx, by = bsy - bh*2.2*this.zoom;
       g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, br, 0, Math.PI*2); g.fill();
       g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1; g.stroke();
       g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(bx + br*.12, by - br*.08, br*.3, 0, Math.PI*2); g.fill();
     }
     // cartões levantados pelo árbitro
-    this.players.forEach(p=>{ if(!p.med) return; const x = this.X(p.x), y = this.Y(p.z) - r*1.9, s = r*.7;
+    this.players.forEach(p=>{ if(!p.med) return; const [x, y0] = this.S(p.x, p.z), y = y0 - r*1.9, s = r*.7;
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, s, 0, Math.PI*2); g.fill(); g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1; g.stroke();
       g.fillStyle = '#d62828'; g.fillRect(x - s*.18, y - s*.6, s*.36, s*1.2); g.fillRect(x - s*.6, y - s*.18, s*1.2, s*.36); });
-    this.cards.forEach(c=>{ if(c.p.off && c.t > 2.2) return; const x = this.X(c.p.x) + r*.9, y = this.Y(c.p.z) - r*1.9, k = Math.min(1, c.t*5);
+    this.cards.forEach(c=>{ if(c.p.off && c.t > 2.2) return; const [x0c, y0c] = this.S(c.p.x, c.p.z), x = x0c + r*.9, y = y0c - r*1.9, k = Math.min(1, c.t*5);
       g.save(); g.translate(x, y); g.rotate(-.18); g.scale(k, k);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(-r*.42+2, -r*.6+2, r*.84, r*1.2);
       g.fillStyle = c.c==='r' ? '#d62828' : '#f2c230'; g.fillRect(-r*.42, -r*.6, r*.84, r*1.2); g.restore(); });
     // aviso da bola parada
     if(this.whistle && !R){ const w = this.whistle, a = Math.min(1, w.t*6, (1.8-w.t)*3);
       g.globalAlpha = Math.max(0,a); g.font = `700 13px 'Barlow Condensed', sans-serif`; const tw = g.measureText(w.text).width + 22;
-      const x = clamp(this.X(w.x), tw/2+6, this.W-tw/2-6), y = clamp(this.Y(w.z) - r*3, 40, this.H-60);
+      const [wx, wy] = this.S(w.x, w.z), x = clamp(wx, tw/2+6, this.W-tw/2-6), y = clamp(wy - r*3, this.vert ? 70 : 40, this.H-60);
       g.fillStyle = 'rgba(6,18,11,.9)'; g.beginPath(); g.roundRect ? g.roundRect(x-tw/2, y-12, tw, 24, 4) : g.rect(x-tw/2, y-12, tw, 24); g.fill();
       g.strokeStyle = '#d4af37'; g.lineWidth = 1; g.stroke();
       g.fillStyle = '#e9cd6b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(w.text, x, y+1); g.globalAlpha = 1; }
@@ -969,13 +979,14 @@ class View2D {
   drawIntro(g, r){
     const I = this.intro, H = this.o.home, A = this.o.away;
     // boca do túnel
-    const tx = this.X(0), ty = this.Y(PW + 1.2);
-    g.fillStyle = 'rgba(5,16,10,.92)'; g.fillRect(tx - r*2.4, ty, r*4.8, r*1.6);
-    g.strokeStyle = '#d4af37'; g.lineWidth = 1.5; g.strokeRect(tx - r*2.4, ty, r*4.8, r*1.6);
+    const [tx, ty] = this.S(0, PW + 1.2), [tdx, tdy] = this.Dv(0, 1);
+    const tr = Math.abs(tdx) > .5 ? [tdx>0 ? tx : tx - r*1.6, ty - r*2.4, r*1.6, r*4.8] : [tx - r*2.4, tdy>0 ? ty : ty - r*1.6, r*4.8, r*1.6];
+    g.fillStyle = 'rgba(5,16,10,.92)'; g.fillRect(...tr);
+    g.strokeStyle = '#d4af37'; g.lineWidth = 1.5; g.strokeRect(...tr);
     const a = Math.min(1, I.t*1.5) * (I.t > 8.2 ? Math.max(0, 1-(I.t-8.2)*1.6) : 1); if(a <= 0) return;
     g.globalAlpha = a;
-    const cx = this.W/2, cy = this.oy - (2*PW*this.s)*.2;
-    const w = Math.min(this.W*.7, 420), h = 80;
+    const cx = this.W/2, cy = this.oy - (2*(this.vert ? PL : PW)*this.s)*.2;
+    const w = Math.min(this.W*(this.vert ? .92 : .7), 420), h = 80;
     g.fillStyle = 'rgba(8,24,15,.92)'; g.beginPath(); g.roundRect ? g.roundRect(cx-w/2, cy-h/2, w, h, 8) : g.rect(cx-w/2, cy-h/2, w, h); g.fill();
     g.strokeStyle = 'rgba(212,175,55,.55)'; g.lineWidth = 1; g.stroke();
     const nail = (nx, ny)=>{ const gr = g.createRadialGradient(nx-1.2, ny-1.4, .5, nx, ny, 4.5); gr.addColorStop(0,'#fff6cf'); gr.addColorStop(.4,'#d4af37'); gr.addColorStop(1,'#7a5c17'); g.fillStyle = gr; g.beginPath(); g.arc(nx, ny, 4.5, 0, Math.PI*2); g.fill(); };

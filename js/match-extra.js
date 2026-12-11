@@ -80,7 +80,7 @@ function spread(M, table, mean, fn){
   ids.forEach((id,i)=>{ const lam = mean*(table[roles[i]]||0)/sum; let n = Math.floor(lam) + (Math.random() < lam%1 ? 1 : 0); while(n-- > 0) fn(id, roles[i]); });
 }
 function weightedSlot(M, table, except){
-  const ids = M.slots.filter(id=>id && id!==except), w = ids.map(id=>table[slotRole(M,id)]||0), tot = w.reduce((a,b)=>a+b,0);
+  const ids = M.slots.filter(id=>id && id!==except), w = ids.map(id=>(table[slotRole(M,id)]||0) * (table===STAT_W.kp ? (instrFx(draft, id, slotRole(M,id)).as||1) : 1)), tot = w.reduce((a,b)=>a+b,0);
   let r = Math.random()*tot; for(let i=0;i<ids.length;i++){ r -= w[i]; if(r<=0) return ids[i]; } return ids[0];
 }
 function playerMinute(d, M, ps){
@@ -174,6 +174,7 @@ function managePanel(title){
             <div class="hnota ${nota>=6.5?'g':nota<4.5?'b':''}"><small>Nota</small><b>${nota!=null?nota.toFixed(1).replace('.',','):'—'}</b></div></div>
           <div class="hen"><small>Energia</small><span class="enbig ${enCls(M.E[sel])}"><i style="width:${Math.round(M.E[sel])}%"></i></span><b class="enpct ${enCls(M.E[sel])}">${Math.round(M.E[sel])}%</b></div>
           <div class="hstats">${statRows(st, selRole).map(([l,v,x])=>`<div><small>${l}</small><b>${v}</b>${x!=null?`<em>${x}</em>`:''}</div>`).join('')}</div>
+          ${instrChips(d, selP, selRole)}
           <p class="hint">${icon('flame')} Mapa de calor no campo • escolha um reserva para trocar</p>`
         : `<div class="hempty">${icon('pointer')}<b>Toque num jogador</b><p>Veja os números dele no jogo e o mapa de calor no campo.</p></div>`}
       </div>
@@ -194,6 +195,8 @@ function managePanel(title){
     const T = (M.htTips||[]).find(t=>t.kind==='style' && !t.used); if(T && T.style===v){ T.used = true; M.tipBonus += T.right ? 2.5 : -1; } addEv(M,'clipboard-list',`Mudança tática: ${COACH_STYLES.find(x=>x.id===v).name}.`,'tipev'); toast(`Estilo: ${COACH_STYLES.find(x=>x.id===v).name}`); managePanel(title); };
   box.querySelectorAll('[data-sty]').forEach(b=>b.onclick=()=>setStyle(b.dataset.sty));
 
+  box.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{ setInstr(d, sel, b.dataset.ins); if(M.view && !M.view.dead) M.view.setInstr(M.home?0:1, selI, instrOf(d, sel, selRole));
+    addEv(M,'clipboard-list',`Instrução para ${esc(selP.name.split(' ').slice(-1)[0])}: ${INSTR[b.dataset.ins].n.toLowerCase()}.`,'tipev'); managePanel(title); });
   const hx = box.querySelector('#hbx'); if(hx) hx.onclick=()=>{ M.htSel = null; managePanel(title); };
   box.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>{
     if(!sel){ toast('Toque no campo em quem vai sair'); return; }
@@ -206,7 +209,7 @@ function managePanel(title){
     M.htSel = null; toast(`Entra ${inn.name.split(' ').slice(-1)[0]}`); managePanel(title);
   });
   const imp = $('#htimp'); if(imp) imp.onclick = ()=>{ M.htAll = !M.htAll; managePanel(title); };
-  $('#htgo').onclick = ()=>{ M.htAll = false; if(M.forceSub && M.slots.includes(M.forceSub)){ const fp = pById(d, M.forceSub); toast(`Substitua ${fp.name.split(' ').slice(-1)[0]}: ele não tem condições de jogo`); M.htSel = M.forceSub; managePanel(title); return; } M.forceSub = null; box.remove(); M.cmd = false; M.htSel = null; M.htTips = null; flushSubBanners(d, M, !!title); M.paused = false; if(title){ M.resumed = true; if(M.view) M.view.kickoff(1); } if(M.view) M.view.paused = false; $('#tip') && ($('#tip').innerHTML=''); drawControls(); loop(); };
+  $('#htgo').onclick = ()=>{ M.htAll = false; if(M.forceSub && M.slots.includes(M.forceSub)){ const fp = pById(d, M.forceSub); toast(`Substitua ${fp.name.split(' ').slice(-1)[0]}: ele não tem condições de jogo`); M.htSel = M.forceSub; managePanel(title); return; } M.forceSub = null; box.remove(); M.cmd = false; M.htSel = null; M.htTips = null; flushSubBanners(d, M, !!title); M.paused = false; if(title){ M.resumed = true; if(M.view){ M.view.flip = -1; M.view.kickoff(1); } } if(M.view) M.view.paused = false; $('#tip') && ($('#tip').innerHTML=''); drawControls(); loop(); };
   if(sel) requestAnimationFrame(()=>drawHeat(M, sel, selI));
 }
 /* mapa de calor no campo vertical (próprio gol embaixo) */

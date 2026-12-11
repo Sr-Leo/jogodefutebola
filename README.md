@@ -53,6 +53,10 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Telão completo e nome de quem está com a bola (v0.30.3)
+- O nome de quem está com a bola aparece numa plaquinha logo acima dele no campo.
+- Telão: competição e rodada/fase no topo; placar e tempo no meio; embaixo, os placares dos outros jogos passando um por vez. Quando sai gol em outro jogo, a linha de baixo mostra "GOL", minuto, placar e autor.
+
 ### Gols dos outros jogos no telão (v0.30.2)
 - Na partida ao vivo, os gols dos outros jogos passam na faixa de LED logo abaixo do telão (minuto, placar e autor), em vez de aparecer por cima do campo e dos nomes dos jogadores.
 

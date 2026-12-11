@@ -33,13 +33,14 @@ SCREENS.match = () => {
     html:`<div class="m3d m2d ${fieldVert()?'vert':''}" id="m3d">
         <div class="hud"><div class="telao">
             <div class="tl-frame">
+              <div class="tl-top">${esc(M.compName)} • ${esc(M.label)}</div>
               <div class="tl-t"><span class="tl-c">${crest(H, 26)}</span><b>${esc(H.short)}</b></div>
               <div class="tl-m"><div class="tl-sc" id="sc">${M.sc[0]} - ${M.sc[1]}</div><div class="tl-mn" id="mn">${M.min}'</div></div>
               <div class="tl-t"><span class="tl-c">${crest(A, 26)}</span><b>${esc(A.short)}</b></div>
+              <div class="tl-alt" id="tlAlt"></div>
             </div>
-            <div class="tl-comp">${esc(M.compName)} • ${esc(M.label)}</div>
           </div>
-          <div class="carrier" id="carrier"></div></div>
+          </div>
         <div class="gban" id="gban"></div><div class="rpl" id="rpl">${icon('rotate-ccw')} REPLAY <small>toque para pular</small></div>
         <div class="ticker" id="feed"></div>
         <div id="tip" class="tipwrap"></div>
@@ -54,10 +55,11 @@ SCREENS.match = () => {
       const oppNames = FORMATIONS[M.oppFormation].map(r=>['ATA','SA','PD','PE','MEI'].includes(r[0]) ? ost[oi2++ % 4] : genName(M.opp.cc||'br').name);
       M.oppNames = oppNames;
       const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, instr:M.slots.map((id,i)=>instrOf(d, id, FORMATIONS[M.formation][i][0])), attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
+      altTicker(M);
       try {
         VIEW = new View2D($('#m3d'), { vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, title:`${M.compName} • ${M.label}`,
           idOf: p => p.side===mySide ? M.slots[p.idx] : null,
-          onCarrier: p => { const el=$('#carrier'); if(el) el.innerHTML = `<span class="dot" style="background:${p.side===mySide?me.c1:M.opp.c1}"></span>${esc(p.name)}`; },
+          onCarrier: p => {},
           onGoal: (side, name) => { const el=$('#gban'); if(!el) return; const mine = side===mySide;
             el.className = 'gban show '+(mine?'mine':'opp'); el.innerHTML = `<b>GOOOL!</b><span>${esc(name)} • ${esc(mine?me.name:M.opp.name)}</span>`;
             clearTimeout(el._t); el._t = setTimeout(()=>el.className='gban', 2600); },

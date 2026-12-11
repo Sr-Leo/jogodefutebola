@@ -54,12 +54,11 @@ function pumpAlerts(M){
 }
 function showOtherAlert(M, o, g, cur){
   const d = draft, H = teamOf(d,o.pair[0]), A = teamOf(d,o.pair[1]), sc = g.s===0 ? H : A;
-  // partida ao vivo: o gol dos outros jogos passa na faixa de LED do telão (não cobre o campo)
-  const tl = $('.telao .tl-comp');
-  if(tl){ if(tl.dataset.base==null) tl.dataset.base = tl.innerHTML;
-    tl.classList.remove('gol'); void tl.offsetWidth; tl.classList.add('gol');
-    tl.innerHTML = `<span class="tl-g">${icon('ball')} GOL ${g.min}'</span><span class="tl-gs"><i style="background:${H.c1}"></i>${esc(H.short)} <em>${cur[0]} x ${cur[1]}</em> ${esc(A.short)}<i style="background:${A.c1}"></i></span><span class="tl-gn">${esc(g.n.split(' ').slice(-1)[0])} (${esc(sc.short)})</span>`;
-    clearTimeout(tl._t); tl._t = setTimeout(()=>{ tl.classList.remove('gol'); tl.innerHTML = tl.dataset.base; }, 3800);
+  // partida ao vivo: o gol dos outros jogos aparece na linha de baixo do telão
+  const tl = $('#tlAlt');
+  if(tl){ M.altHold = Date.now() + 4200;
+    tl.className = 'tl-alt gol'; void tl.offsetWidth;
+    tl.innerHTML = `<span class="tl-g">${icon('ball')} GOL ${g.min}'</span>${altScore(H, A, cur)}<span class="tl-gn">${esc(g.n.split(' ').slice(-1)[0])}</span>`;
     return; }
   const box = $('#oth'); if(!box) return;
   const el = document.createElement('div'); el.className = 'oa';
@@ -479,3 +478,19 @@ function enCls(e){ return e>60 ? 'en-ok' : e>40 ? 'en-mid' : 'en-low'; }
 /* posições dos botões no campinho com margem: o goleiro e os pontas não ficam cortados na borda */
 const tokY = y => Math.round((4 + y*0.86)*10)/10;
 const tokX = x => Math.round((6 + x*0.88)*10)/10;
+
+/* telão: linha de baixo com os placares dos outros jogos (passa um por vez) */
+function altScore(H, A, cur){ return `<span class="tl-gs"><i style="background:${H.c1}"></i>${esc(H.short)} <em>${cur[0]} x ${cur[1]}</em> ${esc(A.short)}<i style="background:${A.c1}"></i></span>`; }
+function altTicker(M){
+  clearInterval(M._altIv); let k = 0;
+  const show = () => {
+    const tl = $('#tlAlt'); if(!tl || MATCH!==M){ clearInterval(M._altIv); return; }
+    if(M.altHold && Date.now() < M.altHold) return;
+    const L = (M.others||[]).filter(o=>o.pair && teamOf(draft, o.pair[0]) && teamOf(draft, o.pair[1]));
+    if(!L.length){ tl.className = 'tl-alt none'; tl.innerHTML = ''; return; }
+    const o = L[k++ % L.length], H = teamOf(draft, o.pair[0]), A = teamOf(draft, o.pair[1]);
+    tl.className = 'tl-alt'; void tl.offsetWidth; tl.classList.add('in');
+    tl.innerHTML = `<span class="tl-ol">Outros jogos</span>${altScore(H, A, o.cur || [0,0])}<span class="tl-on">${(k-1) % L.length + 1}/${L.length}</span>`;
+  };
+  show(); M._altIv = setInterval(show, 3200);
+}

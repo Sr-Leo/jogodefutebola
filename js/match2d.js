@@ -61,7 +61,7 @@ class View2D {
     this.cv.width = Math.round(w*dpr); this.cv.height = Math.round(h*dpr);
     this.cv.style.width = w+'px'; this.cv.style.height = h+'px';
     this.W = w; this.H = h; this.dpr = dpr;
-    const V = this.vert, padX = 8, padTop = V ? 122 : 30, padBot = V ? 104 : 34;
+    const V = this.vert, padX = 8, padTop = V ? 146 : 30, padBot = V ? 104 : 34;
     const LW = V ? 2*PW + 4 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 4;
     this.s = Math.min((w - padX*2)/LW, (h - padTop - padBot)/LH);
     this.ox = w/2; this.oy = padTop + (h - padTop - padBot)/2;
@@ -986,6 +986,15 @@ class View2D {
       g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1; g.stroke();
       g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(bx + br*.12, by - br*.08, br*.3, 0, Math.PI*2); g.fill();
     }
+    // nome de quem está com a bola, logo acima dele
+    if(own && !this.intro && !own.isRef && own.name){ const [ox, oy] = this.S(own.x, own.z), nm = String(own.name).split(' ').slice(-1)[0];
+      g.save(); g.font = `700 ${this.vert ? 12 : 11}px 'Barlow Condensed', sans-serif`; const tw = g.measureText(nm).width + 16, h = 17;
+      const x = clamp(ox, tw/2 + 4, this.W - tw/2 - 4), y = Math.max(h, oy - r*1.75 - h/2 - 3);
+      g.fillStyle = 'rgba(6,14,10,.88)'; g.beginPath(); g.roundRect ? g.roundRect(x - tw/2, y - h/2, tw, h, 4) : g.rect(x - tw/2, y - h/2, tw, h); g.fill();
+      g.fillStyle = own.c1; g.fillRect(x - tw/2 + 4, y - 3, 4, 6);
+      g.strokeStyle = 'rgba(212,175,55,.6)'; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(nm, x + 3, y + 1);
+      g.beginPath(); g.moveTo(x - 4, y + h/2); g.lineTo(x + 4, y + h/2); g.lineTo(x, y + h/2 + 4); g.closePath(); g.fillStyle = 'rgba(6,14,10,.88)'; g.fill(); g.restore(); }
     // cartões levantados pelo árbitro
     this.players.forEach(p=>{ if(!p.med) return; const [x, y0] = this.S(p.x, p.z), y = y0 - r*1.9, s = r*.7;
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, s, 0, Math.PI*2); g.fill(); g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1; g.stroke();

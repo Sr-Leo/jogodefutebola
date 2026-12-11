@@ -116,11 +116,16 @@ SCREENS.lineup = () => {
       <div class="chips" id="sty">${COACH_STYLES.map(s=>`<button class="chip ${L.style===s.id?'sel':''}" data-v="${s.id}">${icon(s.icon)} ${s.name} • desgaste ${s.tl}</button>`).join('')}</div>
       <div class="sec-title">ESCALAÇÕES SALVAS</div>
       <div class="presets">${w.presets.map((p,i)=>`<button class="preset ${p?'':'empty'}" data-p="${i}"><b>${i+1}</b><small>${p?`${p.formation}<br>${COACH_STYLES.find(s=>s.id===p.style).name}`:'Vazia'}</small></button>`).join('')}</div>
-      <p class="hint">Toque numa escalação salva para carregar na hora.</p>`,
+      <p class="hint">Toque numa escalação salva para carregar na hora.</p>
+      <div class="apre"><button class="tgl ${(w.autoPre||{}).on?'on':''}" id="apOn"><i></i></button><span><b>Escalação padrão automática</b><small>Quando um titular volta de lesão ou suspensão e todos da escalação estão disponíveis, ela volta a ser a titular (você recebe um aviso).</small></span></div>
+      ${(w.autoPre||{}).on ? `<div class="chips keep apre-i" id="apI"><span>Padrão:</span>${w.presets.map((p,i)=>`<button class="chip ${w.autoPre.i===i?'sel':''} ${p?'':'dis'}" data-v="${i}" ${p?'':'disabled'}>${i+1}${p?` • ${p.formation}`:''}</button>`).join('')}</div>` : ''}`,
     footer:`<button class="btn-ghost" id="auto">${icon('zap')} Auto</button><button class="btn-next" id="savep">Salvar ›</button>`,
     mount(){
       bindChips('#fm', v=>{ L.formation=v; L.slots = autoLineup(d, v); save(); refresh(); });
       bindChips('#sty', v=>{ L.style=v; save(); });
+      $('#apOn').onclick=()=>{ w.autoPre = w.autoPre || {on:false, i:w.presets.findIndex(Boolean)}; w.autoPre.on = !w.autoPre.on; if(w.autoPre.i<0) w.autoPre.i = null; save(); refresh();
+        toast(w.autoPre.on ? (w.autoPre.i==null ? 'Salve uma escalação para usar como padrão' : `Escalação ${w.autoPre.i+1} é a padrão`) : 'Escalação padrão automática desligada'); };
+      $$('#apI .chip').forEach(b=>b.onclick=()=>{ w.autoPre.i = +b.dataset.v; save(); refresh(); toast(`Escalação ${w.autoPre.i+1} é a padrão`); });
       $('#auto').onclick=()=>{ L.slots = autoLineup(d, L.formation); save(); refresh(); toast('Melhor escalação montada'); };
       $$('.tok').forEach(t=>t.onclick=()=>pickForSlot(d, +t.dataset.i));
       $$('.preset').forEach(b=>b.onclick=()=>{
@@ -128,7 +133,7 @@ SCREENS.lineup = () => {
         L.formation=p.formation; L.style=p.style; L.slots=p.slots.slice(); fixLineup(d); save(); refresh(); toast(`Escalação ${+b.dataset.p+1} carregada`);
       });
       $('#savep').onclick=()=>sheet(`<h3>SALVAR EM QUAL ESPAÇO?</h3>${w.presets.map((p,i)=>`<button class="row" data-s="${i}"><b>${i+1}</b>&nbsp; ${p?`Substituir (${p.formation})`:'Espaço vazio'}</button>`).join('')}`,
-        (bg,close)=>bg.querySelectorAll('[data-s]').forEach(r=>r.onclick=()=>{ w.presets[+r.dataset.s]={formation:L.formation,style:L.style,slots:L.slots.slice()}; save(); close(); refresh(); toast('Escalação salva'); }));
+        (bg,close)=>bg.querySelectorAll('[data-s]').forEach(r=>r.onclick=()=>{ w.presets[+r.dataset.s]={formation:L.formation,style:L.style,slots:L.slots.slice()}; if(w.autoPre && w.autoPre.i==null) w.autoPre.i = +r.dataset.s; save(); close(); refresh(); toast('Escalação salva'); }));
     }
   };
 };

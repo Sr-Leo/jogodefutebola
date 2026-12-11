@@ -119,7 +119,7 @@ function stepDate(d, day){
   const w = d.w, m0 = dateOf(w.season, w.date||0).getMonth(), m1 = dateOf(w.season, day).getMonth();
   for(let m=m0+1; m<=m1; m++) monthTick(d);
   const days = Math.max(0, day - (w.date||0));
-  if(days && d.mode==='treinador' && w.squad){ const nutri = staffLvl(d,'nutri'); w.squad.forEach(p=>{ p.energy = clamp((p.energy??100) + days*(8 + nutri*1.2), 0, 100); }); }   // descanso: ~3 dias recuperam um jogo; sequência de jogos ainda desgasta
+  if(days && d.mode==='treinador' && w.squad){ const nutri = staffLvl(d,'nutri'); w.squad.forEach(p=>{ p.energy = clamp((p.energy??100) + days*(8 + nutri*1.2)*ageRecF(p.age), 0, 100); }); }   // descanso: ~3 dias recuperam um jogo; sequência de jogos ainda desgasta
   if(days) stepTraining(d, days);
   if(days && d.mode==='treinador'){ const w0 = Math.floor((w.date||0)/7), w1 = Math.floor(day/7); for(let k=0; k<Math.min(4, w1-w0); k++) staffWeek(d); }
   w.date = Math.max(w.date||0, day); syncLeagues(d);
@@ -141,7 +141,7 @@ function advanceEvent(d, e){
     const c = cupOf(d,e.comp); prepStageFromLeague(d, c, e.st); drawStage(d, c, e.st); closeEvent(d);
     const g = myGame(d, c, e.st, 0), st = c.stages[e.st];
     if(g){ const o = teamOf(d, g.h===d.clubId ? g.a : g.h); news(d,'dices', st.type==='ko' ? `Sorteio da ${c.name}: ${myTeam(d).name} enfrenta o ${o.name} (${st.name.toLowerCase()}).` : `Sorteio da ${c.name}: ${myTeam(d).name} conhece seus adversários na ${st.name.toLowerCase()}.`); }
-    save(); return {sheet: drawHTML(d,c,e.st)};
+    save(); return {drawShow: {c: c.id, s: e.st}};
   }
   if(e.type==='window'){
     w.window = e.open; closeEvent(d);
@@ -175,6 +175,7 @@ function doAdvance(d){
     if(a.go){ if(a.go==='match' && d._sim){ d._sim = false; d._autoSim = true; } go(a.go); return; }
     refresh();
     if(a.awards) awardShow(d, a.awards);
+    if(a.drawShow) drawShow(d, cupOf(d, a.drawShow.c), a.drawShow.s);
     if(a.sheet) sheet(a.sheet, (bg,close)=>{ const b = bg.querySelector('[data-close]'); if(b) b.onclick = close; });
     if(a.toast) toast(a.toast);
   });

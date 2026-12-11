@@ -79,6 +79,27 @@ function setOvr(p, target){
   Object.keys(p.at).forEach(k=>{ if(gk !== isGKAttr(k)) return; p.at[k] += diff * (W[k] ? 1 : .45) + rnd(-.8, .8); });
   fitAttrs(p.at, p.pos, target); p.ovr = Math.round(attrOvr(p.at, p.pos));
 }
+/* cansaço individual: veteranos cansam mais rápido; resistência alta segura o fôlego */
+function ageTireF(age){ return age<=21 ? .9 : age<=24 ? .95 : age<=28 ? 1 : age<=30 ? 1.07 : age<=32 ? 1.15 : age<=34 ? 1.24 : 1.32; }
+function playerTire(p){
+  if(!p) return 1; const res = p.pos==='GOL' ? 75 : ((p.at||{}).res ?? 70);
+  return ageTireF(p.age) * (p.pos==='GOL' ? .45 : clamp(1.28 - res/250, .85, 1.12));
+}
+/* recuperação: os mais velhos demoram mais para voltar a 100% */
+const ageRecF = age => age<=24 ? 1.08 : age<=28 ? 1 : age<=31 ? .9 : age<=33 ? .8 : .7;
+/* envelhecimento (uma vez por temporada): a partir dos 29 o físico cai rápido; técnica, ataque e defesa caem bem mais devagar */
+const AGE_FAST = new Set(['vel','res','for','ref','ela']);
+function ageAttrs(p){
+  ensureAttrs(p); const a = p.age; if(a < 29) return 0;
+  const fast = a<=30 ? [1,2.5] : a<=32 ? [2,4] : a<=34 ? [3,5.5] : [4,7];
+  const slow = a<=30 ? [0,.6] : a<=32 ? [.3,1.2] : a<=34 ? [.8,2] : [1.2,2.8];
+  const gk = p.pos==='GOL', before = p.ovr;
+  Object.keys(p.at).forEach(k=>{ if(gk !== isGKAttr(k) && !['vel','res','for'].includes(k)) return;
+    const r = AGE_FAST.has(k) ? fast : slow, v = k==='vel' ? 1.2 : 1;
+    p.at[k] = clamp(Math.round(p.at[k] - rnd(r[0], r[1])*v), 20, 99); });
+  p.ovr = Math.round(attrOvr(p.at, p.pos));
+  return before - p.ovr;
+}
 /* atributos do adversário (gerados pela força do time e pela posição) */
 function oppAttrs(str, formation){ return FORMATIONS[formation].map(([role])=>genAttrs(role, clamp(str + rnd(-5,4), 35, 92))); }
 /* barra de atributo */

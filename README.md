@@ -53,6 +53,14 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Sorteio no telão, chaveamento, escalação padrão e idade (v0.27.0)
+- Sorteios animados: um telão mostra cada bola sorteada e o clube vai para o seu grupo ou confronto. Dá para pular e ver o resultado na hora.
+- Chaveamento: depois do primeiro mata-mata sem potes, as fases seguintes seguem a chave (vencedor do jogo 1 x vencedor do jogo 2) e não têm mais sorteio, inclusive a final.
+- Aviso quando um jogador se recupera de lesão.
+- Escalação padrão automática (pode ligar ou desligar): quando um titular volta de lesão ou suspensão e todos da escalação salva escolhida estão disponíveis, ela volta a ser a titular, com aviso.
+- Cansaço individual: veteranos cansam mais rápido e recuperam mais devagar; resistência alta ajuda.
+- Envelhecimento: a partir dos 29 anos os atributos caem todo ano. Os físicos (velocidade, resistência, força; reflexos e elasticidade no goleiro) caem rápido, os demais bem devagar, e o geral cai junto.
+
 ### Ficha do atleta, descanso e geral pelos atributos (v0.26.0)
 - No elenco, tocar num jogador abre a ficha do atleta com foto e quatro abas: Resumo (contrato, números da temporada em todas as competições, energia e moral), Atributos, Carreira (temporada a temporada, clubes por onde passou e categoria de base) e Títulos (títulos coletivos e prêmios individuais).
 - Os jogadores descansam nos dias sem jogo: cerca de 3 dias recuperam uma partida. O desgaste por jogo depende do estilo (Ofensivo cansa mais, Retranca menos), e o nutricionista acelera a recuperação.

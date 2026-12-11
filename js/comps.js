@@ -189,13 +189,22 @@ function swissTable(d, st){
 }
 /* sorteio de uma fase */
 function entrantsOf(st){ return (st.direct||[]).concat(...(st.fed||[])); }
+/* chaveamento: fase de mata-mata que só recebe os vencedores da fase anterior (sem sorteio, segue a chave) */
+function isBracket(c, si){
+  const st = c.stages[si], pv = c.stages[si-1];
+  return !!(st && pv && st.type==='ko' && pv.type==='ko' && !(st.direct||[]).length && (st.feeds||[]).length===1
+    && st.feeds[0].take==='w' && st.feeds[0].c===c.id && st.feeds[0].s===si-1 && st.feeds[0].pot==null);
+}
 function drawStage(d, c, si){
   const st = c.stages[si]; if(st.drawn) return;
+  if(isBracket(c, si) && !c.stages[si-1].done) return;      // a chave só se define quando a fase anterior termina
   st.drawn = true; st.res = st.res || {}; st.pen = st.pen || {};
   const strOf = id => teamStr(d, teamOf(d,id));
   if(st.type==='ko'){
     if(st.pairs && st.pairs.length) return;
-    if(st.pots && st.pots[0].length && st.pots[1].length){
+    if(isBracket(c, si)){ const ids = entrantsOf(st); st.pairs = []; st.bracket = true;   // vencedor do jogo 1 x vencedor do jogo 2, e assim por diante
+      for(let i=0;i+1<ids.length;i+=2) st.pairs.push([ids[i], ids[i+1]]); }
+    else if(st.pots && st.pots[0].length && st.pots[1].length){
       const A = shuffle(st.pots[0].slice()), B = shuffle(st.pots[1].slice());
       st.pairs = A.map((s,i)=>[s, B[i]]);                       // o cabeça de chave (pote 1) decide em casa
     } else { const ids = shuffle(entrantsOf(st)); st.pairs = []; for(let i=0;i+1<ids.length;i+=2) st.pairs.push([ids[i], ids[i+1]]); }
@@ -263,6 +272,10 @@ function closeStage(d, c, si){
     s2.fed = s2.fed || []; s2.fed[fi] = ids.slice();
     if(f.pot!=null){ s2.pots = s2.pots || [[],[]]; s2.pots[f.pot] = s2.pots[f.pot].concat(ids); }
   })));
+  // fase seguinte pelo chaveamento: já sai definida, sem sorteio
+  if(isBracket(c, si+1)){ const nx = c.stages[si+1]; drawStage(d, c, si+1);
+    const g = myGame(d, c, si+1, 0);
+    if(g){ const o = teamOf(d, g.h===mine ? g.a : g.h); news(d,'git-merge',`Pelo chaveamento da ${c.name}, ${myTeam(d).name} pega o ${o.name} ${/^(oitavas|quartas|semis)/i.test(nx.name) ? 'nas' : 'na'} ${nx.name.toLowerCase()}.`); } }
   if(si === c.stages.length-1){
     const T = st.type==='ko' ? tieOf(st, 0) : null;
     c.champion = T ? T.w : (out.rank||[])[0]; c.runnerUp = T ? T.l : (out.rank||[])[1];
@@ -497,7 +510,7 @@ function worldNewSeason(d){
 function compEvents(d){
   const ev = [];
   (d.w.cups||[]).forEach(c=>c.stages.forEach((st,si)=>{
-    if(!st.drawn && st.drawDay!=null) ev.push({type:'draw', comp:c.id, st:si, day:st.drawDay});
+    if(!st.drawn && st.drawDay!=null && !isBracket(c, si)) ev.push({type:'draw', comp:c.id, st:si, day:st.drawDay});
     for(let md=0; md<stageMDs(st); md++) ev.push({type:'match', comp:c.id, st:si, md, day:st.dates[md]});
   }));
   return ev;
@@ -506,7 +519,7 @@ function compEvents(d){
 function isStop(d, e){
   if(!e) return true;
   if(e.type==='match'){ if(e.comp==='liga' || e.comp==='est') return true; return eventMine(d, e); }
-  if(e.type==='draw'){ const c = cupOf(d,e.comp); if(!c) return false; const st = c.stages[e.st];
+  if(e.type==='draw'){ const c = cupOf(d,e.comp); if(!c || isBracket(c, e.st)) return false; const st = c.stages[e.st];
     return entrantsOf(st).includes(d.clubId) || (st.pots||[]).some(p=>p.includes(d.clubId)); }
   return true;
 }

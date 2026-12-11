@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.26.0';
+const APP_VERSION = '0.27.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -75,6 +75,7 @@ function migrateCareer(d){
   if(d.mode!=='treinador' || !d.w) return;
   if(!d.cfg) d.cfg = {cur:'EUR', diff:'normal', ban:false, nt:false, est:false};
   if(d.w.squad) initContracts(d);
+  if(!d.w.autoPre && d.w.presets){ const i = d.w.presets.findIndex(Boolean); d.w.autoPre = {on:true, i: i<0 ? null : i}; }
   if(!d.w.goals) makeObjectives(d);
   // salários antigos da comissão técnica eram irreais: ajusta para o mercado
   if(d.w.staff && !d.w.staffSalV2){ const rep = (myTeam(d)||{rep:2}).rep; Object.values(d.w.staff).forEach(s=>{ if(s && s.sal > staffFair(s.lvl, rep)*1.6) s.sal = Math.round(staffFair(s.lvl, rep)*1000)/1000; }); d.w.staffSalV2 = true; }
@@ -348,6 +349,7 @@ function render(){
   $('#footer').innerHTML = s.footer || '';
   if(dir!=='none') staggerBlocks(el);
   s.mount && s.mount();
+  if(name!=='match' && typeof draft!=='undefined' && draft && draft.w && draft.w.presetNote){ const n = draft.w.presetNote; delete draft.w.presetNote; setTimeout(()=>toast(n), 450); }
 }
 function screenGhost(el, way){
   const r = el.getBoundingClientRect(), app = $('#app').getBoundingClientRect();

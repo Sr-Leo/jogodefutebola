@@ -286,7 +286,7 @@ function initWorld(d){
     const formation = d.profile.style==='retranca' ? '5-3-2' : d.profile.style==='ofensivo' ? '4-3-3' : d.profile.style==='posse' ? '4-2-3-1' : '4-4-2';
     d.w.lineup = {formation, style:d.profile.style, slots:[]};
     d.w.lineup.slots = autoLineup(d, formation);
-    d.w.presets = [null,null,null];
+    d.w.presets = [null,null,null]; d.w.autoPre = {on:true, i:null};
     d.w.staff = {prep:null, aux:null, nutri:null};
     d.w.meters = {elenco:60, torcida:55, diretoria:60};
     const wages = d.w.squad.reduce((s,p)=>s+pWage(p),0);
@@ -340,6 +340,18 @@ function finishRound(d, myScore, extra={}){
   closeEvent(d);
   save();
 }
+/* escalação padrão: quando quem estava fora volta e todos da escalação salva estão disponíveis, ela reassume (com aviso) */
+function presetAvail(d, pr){ return pr && pr.slots.every(id=>{ const p = id && pById(d, id); return p && !p.inj && !p.susp && d.w.squad.includes(p); }); }
+function autoPreset(d, back){
+  const w = d.w, A = w.autoPre; if(!A || !A.on || A.i==null) return;
+  const pr = w.presets[A.i]; if(!presetAvail(d, pr)) return;
+  if(!back.some(p=>pr.slots.includes(p.id))) return;
+  const L = w.lineup; if(L.formation===pr.formation && L.slots.join()===pr.slots.join()) return;
+  L.formation = pr.formation; L.style = pr.style; L.slots = pr.slots.slice();
+  const who = back.filter(p=>pr.slots.includes(p.id)).map(p=>p.name.split(' ').slice(-1)[0]).join(', ');
+  news(d,'users',`Escalação padrão (${A.i+1}) de volta: ${who} ${back.filter(p=>pr.slots.includes(p.id)).length>1?'voltaram':'voltou'} e o time titular está completo.`);
+  w.presetNote = `Escalação padrão ${A.i+1} de volta: ${who} à disposição.`;
+}
 /* efeitos comuns depois de qualquer partida nossa (liga ou copa) */
 function postMatch(d, outcome, home, extra={}, gf, ga){
   const w = d.w;
@@ -350,15 +362,17 @@ function postMatch(d, outcome, home, extra={}, gf, ga){
     if(home){ const tk = (0.08+myTeam(d).rep*0.06)*(0.6+M.torcida/125)*(d.level==='base'?.15:1); w.money += tk; w.lastTicket = tk; } else w.lastTicket = 0;
     const prep = staffLvl(d,'prep'), nutri = staffLvl(d,'nutri');
     const played = new Set(extra.played || w.lineup.slots);
+    const back = [];
     w.squad.forEach(p=>{
-      if(p.inj) p.inj--;
-      if(p.susp) p.susp--;
+      if(p.inj){ p.inj--; if(!p.inj && d.mode==='treinador'){ back.push(p); news(d,'heart-pulse',`${p.name} está recuperado da lesão e volta a ficar à disposição.`); } }
+      if(p.susp){ p.susp--; if(!p.susp && d.mode==='treinador') back.push(p); }
       if(played.has(p.id)){
         p.mApps = (p.mApps||0) + 1; p.mor = clamp((p.mor ?? 70) + 1.5 + (p.bench>=3 ? 3 : 0), 0, 100); p.bench = 0;
         if(d.mode==='treinador'){ if(p.injMatch){ p.inj = p.injMatch; delete p.injMatch; news(d,'bandage',`${p.name} se lesionou na partida e desfalca o time por ${p.inj} jogo(s).`); } }
         else if(Math.random() < 0.025*(1-nutri*0.12)*(1-staffLvl(d,'med')*.1)){ p.inj = randi(1,4); news(d,'bandage',`${p.name} se lesionou e desfalca o time por ${p.inj} jogo(s).`); }
       }
     });
+    if(back.length) autoPreset(d, back);
     // satisfação: quem tem status de titular/importante e não joga fica insatisfeito (pior a cada jogo seguido no banco)
     if(d.mode==='treinador') w.squad.forEach(p=>{
       if(played.has(p.id) || p.inj || p.susp || p.loanIn) return;

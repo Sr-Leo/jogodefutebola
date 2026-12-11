@@ -285,7 +285,7 @@ function step(d, M){
   if(isCoach){
     const prep = staffLvl(d,'prep');
     const FF = FORMATIONS[M.formation] || [];
-    M.slots.forEach((id,i)=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32*styleTire(M.style) + (M.E[id]<60 ? .06 : 0) + (instrFx(d, id, FF[i] && FF[i][0]).en||0))*(1-prep*0.07)); });
+    M.slots.forEach((id,i)=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32*styleTire(M.style)*playerTire(pById(d,id)) + (M.E[id]<60 ? .06 : 0) + (instrFx(d, id, FF[i] && FF[i][0]).en||0))*(1-prep*0.07)); });
     M.oppE = Math.max(30, (M.oppE ?? 100) - 0.25*styleTire(M.oppStyle));
     // em campo, o cansaço deixa o botão mais lento
     if(M.view && !M.view.dead && M.min % 3 === 0){ const ms = M.home?0:1; M.slots.forEach((id,i)=>{ if(id) M.view.setEnergy(ms, i, M.E[id]); }); M.view.setEnergy(1-ms, -1, M.oppE); }
@@ -766,7 +766,7 @@ function newSeason(d){
   if(d.mode==='treinador'){
     w.squad.forEach(p=>{ p.age++;
       if(p.age<=23) setOvr(p, Math.min(p.pot, p.ovr + randi(1,4)));
-      else if(p.age>=31) setOvr(p, Math.max(35, p.ovr - randi(0,3)));
+      else if(p.age>=29){ const drop = ageAttrs(p); if(drop>=3) news(d,'trending-down',`${p.name} (${p.age} anos) sente a idade: perdeu ${drop} de geral, principalmente no físico.`); }
       else setOvr(p, clamp(p.ovr + randi(-1,1), 35, p.pot));
       p.energy = 100; p.inj = 0; });
     const retire = w.squad.filter(p=>p.age>=35 && Math.random()<.6);

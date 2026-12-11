@@ -56,7 +56,7 @@ const CROLES = [
 const roleName = id => (CROLES.find(r=>r.id===id)||CROLES[2]).name;
 const wageOf = p => (p.ctr && p.ctr.wage!=null ? p.ctr.wage : pWage(p)) * (p.loanIn && p.loanIn.share!=null ? p.loanIn.share/100 : 1);   // emprestado: só a parte que nós pagamos
 /* ---------- orçamento: teto salarial (jogadores + comissão + novos) e verba de transferência (compras e empréstimos) ---------- */
-const payroll = d => d.w.squad.reduce((s,p)=>s+wageOf(p),0) + STAFF_ROLES.reduce((s,r)=>s+(d.w.staff[r.id] ? d.w.staff[r.id].sal : 0),0);
+const payroll = d => d.w.squad.reduce((s,p)=>s+wageOf(p),0) + loanedOutWages(d) + STAFF_ROLES.reduce((s,r)=>s+(d.w.staff[r.id] ? d.w.staff[r.id].sal : 0),0);
 function budgetFor(d){
   const w = d.w, pay = payroll(d), cash = Math.max(0, w.money);
   return {tr: Math.round(cash*.6*1000)/1000, sal: Math.round(Math.max(pay*1.05, pay + cash*.4/12)*1000)/1000, s: w.season};
@@ -264,7 +264,7 @@ function buySheet(d, p, noPre){
         <button class="chip ${loanType==='simple'?'sel':''}" data-v="simple">Simples</button>
         <button class="chip ${loanType==='opt'?'sel':''}" data-v="opt">Com opção de compra</button>
         <button class="chip ${loanType==='mand'?'sel':''}" data-v="mand">Com obrigação de compra</button></div>
-      <div class="fi-row f3">${ff('Taxa do empréstimo', loanFree ? 'Sem taxa' : moneyM(loanFee()))}${ff('Compra no fim', loanType==='simple'?'—':moneyM(loanBuy()))}${ff('Duração', '1 temporada')}</div>
+      <div class="fi-row f3">${ff('Taxa', loanFree ? 'Sem taxa' : moneyM(loanFee()))}${ff('Compra no fim', loanType==='simple'?'—':moneyM(loanBuy()))}${ff('Duração', '1 temporada')}</div>
       <p class="hint">${loanFree ? `O ${esc(p.from)} empresta sem cobrar taxa.` : `O ${esc(p.from)} cobra taxa para emprestar.`} ${loanType==='simple'?'Ele volta ao clube de origem no fim da temporada.':loanType==='opt'?'No fim da temporada você decide se compra.':'A compra é automática no fim da temporada.'}</p>
       <div class="fi-sec">Divisão do salário</div>
       <div class="nrow"><span>Seu clube paga</span><div class="stepper sm"><button data-sh="-10">−</button><div class="val">${share}%</div><button data-sh="10">+</button></div></div>
@@ -377,47 +377,11 @@ function sellNow(d, p){
   if(d.w.squad.length<=16){ toast('Elenco mínimo é de 16 jogadores'); return; }
   if(p.loanIn){ toast('Jogador emprestado não pode ser vendido'); return; }
   const buyer = buyerClub(d, p), offer = Math.round(pValue(p)*rnd(.72,1.05)*100)/100;
+  return sellSheet(d, p, buyer.name, offer);
   confirmSheet('VENDA IMEDIATA',`${crest(buyer,40)}<br><b>${esc(buyer.name)}</b> paga <b>${moneyM(offer)}</b> agora por ${esc(p.name)} (valor de mercado ${moneyM(pValue(p))}).<br><small class="muted">Na lista de transferências você pode receber propostas melhores.</small>`,'Vender',()=>{
     d.w.money += offer; addTransfer(d, offer); removeFromSquad(d, p); logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:buyer.name, fee:offer, kind:'venda'});
     news(d,'arrow-left-right',`${p.name} foi vendido ao ${buyer.name} por ${moneyM(offer)}.`); save(); refresh(); toast('Venda concluída');
   }, false);
-}
-function listSheet(d, p){
-  let pct = p.listed ? Math.round(p.listed/pValue(p)*100) : 110;
-  sheet(`<h3>LISTA DE TRANSFERÊNCIAS</h3><p class="muted">Defina o preço de ${esc(p.name)}. Clubes interessados mandam propostas para suas mensagens enquanto a janela estiver aberta.</p>
-    <div id="lvw" style="margin-top:12px"></div><p class="hint" id="lh"></p>
-    <div style="display:flex;gap:12px;margin-top:14px">${p.listed?'<button class="btn-ghost" style="flex:1" data-off>Tirar da lista</button>':'<button class="btn-ghost" style="flex:1" data-close>Cancelar</button>'}<button class="btn-next" style="flex:1;min-width:0" data-ok>Anunciar</button></div>`,
-  (bg,close)=>{
-    const upd=()=>{ bg.querySelector('#lvw').innerHTML = moneyInput('price', pValue(p)*pct/100); bg.querySelector('#lh').textContent = `${Math.round(pct)}% do valor de mercado • ${pct<=100?'propostas rápidas':pct<=125?'algumas propostas':'poucos interessados'}`;
-      bindMoneyInputs(bg.querySelector('#lvw'), (k, vM)=>{ if(vM!=null) pct = clamp(vM/pValue(p)*100, 60, 200); upd(); }, (k, dir)=>{ pct = clamp(Math.round(pct/5)*5 + dir*5, 60, 200); upd(); }); };
-    upd();
-    const c = bg.querySelector('[data-close]'); if(c) c.onclick=close;
-    const off = bg.querySelector('[data-off]'); if(off) off.onclick=()=>{ delete p.listed; close(); save(); refresh(); toast('Retirado da lista'); };
-    bg.querySelector('[data-ok]').onclick=()=>{ p.listed = Math.round(pValue(p)*pct)/100; close(); news(d,'tag',`${p.name} está na lista de transferências por ${moneyM(p.listed)}.`); save(); refresh(); toast('Jogador anunciado'); };
-  });
-}
-function loanOutSheet(d, p){
-  let type = 'simple';
-  const buy = () => Math.round(pValue(p)*({simple:0,opt:1.1,mand:.95})[type]*100)/100;
-  const draw = bg => { bg.querySelector('#lo').innerHTML = `<div class="chips">${[['simple','Simples'],['opt','Com opção de compra'],['mand','Com obrigação de compra']].map(([k,v])=>`<button class="chip ${type===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div>
-      <p class="hint">${type==='simple'?'Volta no fim da temporada.':type==='opt'?`O clube pode comprar por ${moneyM(buy())} no fim da temporada.`:`O clube compra por ${moneyM(buy())} no fim da temporada.`} O clube que recebe paga o salário.</p>`;
-    bg.querySelectorAll('#lo .chip').forEach(b=>b.onclick=()=>{ type=b.dataset.v; draw(bg); }); };
-  sheet(`<h3>EMPRESTAR • ${esc(p.name)}</h3><div id="lo"></div>
-    <div style="display:flex;gap:12px;margin-top:14px"><button class="btn-ghost" style="flex:1" data-close>Cancelar</button><button class="btn-next" style="flex:1;min-width:0" data-ok>Oferecer</button></div>`,
-  (bg,close)=>{ draw(bg);
-    bg.querySelector('[data-close]').onclick=close;
-    bg.querySelector('[data-ok]').onclick=()=>{
-      close(); const w = d.w;
-      if(!w.window){ toast('A janela de transferências está fechada'); return; }
-      if(w.squad.length<=16){ toast('Elenco mínimo é de 16 jogadores'); return; }
-      if(p.loanIn){ toast('Ele já está emprestado ao seu clube'); return; }
-      if(Math.random() > ({simple:.75, opt:.6, mand:.42})[type]){ toast('Nenhum clube topou esse empréstimo agora'); return; }
-      const to = buyerClub(d, p); removeFromSquad(d, p); delete p.listed;
-      (w.loanedOut = w.loanedOut || []).push({p, to:to.name, type, buy:buy()});
-      logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:to.name, fee:0, kind:'empréstimo'});
-      news(d,'repeat',`${p.name} foi emprestado ao ${to.name} até o fim da temporada${type==='opt'?' (com opção de compra)':type==='mand'?' (com obrigação de compra)':''}.`); save(); refresh(); toast('Empréstimo fechado');
-    };
-  });
 }
 
 /* ---------- caixa de mensagens ---------- */
@@ -454,6 +418,8 @@ function answerMsg(d, m, i){
       break;
     case 'offer': {
       if(!p || !w.squad.includes(p)){ done('O jogador não está mais no elenco.'); break; }
+      if(m.opts[i]==='Recusar'){ done('Proposta recusada.'); break; }
+      sellSheet(d, p, m.club, m.amount, {msg:m}); return;
       if(i===0){
         if(!w.window){ toast('A janela está fechada: a venda só pode ser feita com ela aberta'); return; }
         w.money += m.amount; addTransfer(d, m.amount); removeFromSquad(d, p); logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:m.club, fee:m.amount, kind:'venda'}); news(d,'arrow-left-right',`${p.name} vendido ao ${m.club} por ${moneyM(m.amount)}.`); done(`Vendido por ${moneyM(m.amount)}.`); toast('Venda concluída');
@@ -461,8 +427,12 @@ function answerMsg(d, m, i){
       else { const ok = Math.random() < .5; if(ok){ m.amount = Math.round(m.amount*1.15*100)/100; m.text = m.text.replace(/<b>[^<]*<\/b>(?=[^<]*$)/, `<b>${moneyM(m.amount)}</b>`); m.opts = ['Aceitar','Recusar']; m.tag = 'Contraproposta aceita'; save(); refresh(); toast(`${m.club} topou ${moneyM(m.amount)}!`); }
         else done('Eles recusaram a contraproposta.'); }
       break; }
+    case 'cjob':
+      if(i===0){ coachContractSheet(d, d.clubId, {renew:true, msg:m}); return; }
+      done('Você decidiu deixar o contrato acabar.'); break;
     case 'job':
-      if(i===0){ w.nextClub = m.club; done(`Combinado: você assume o ${club(m.club).name} na próxima temporada.`); news(d,'briefcase',`${d.profile.name} acerta com o ${club(m.club).name} para a próxima temporada.`); }
+      if(i===0){ coachContractSheet(d, m.club, {msg:m}); return; }
+      if(false){ w.nextClub = m.club; done(`Combinado: você assume o ${club(m.club).name} na próxima temporada.`); news(d,'briefcase',`${d.profile.name} acerta com o ${club(m.club).name} para a próxima temporada.`); }
       else done('Proposta recusada.');
       break;
     case 'ntjob':
@@ -501,7 +471,7 @@ function loanLimit(d){ const c = club(d.clubId) || {budget:20}; return Math.max(
 const debtOf = d => (d.w.loans||[]).reduce((s,l)=>s+l.pay*l.left,0);
 SCREENS.finance = () => {
   const d = draft, w = d.w, D = diffOf(d);
-  const wages = w.squad.reduce((s,p)=>s+wageOf(p),0), staff = Object.values(w.staff).filter(Boolean).reduce((s,x)=>s+x.sal,0);
+  const wages = w.squad.reduce((s,p)=>s+wageOf(p),0) + loanedOutWages(d), staff = Object.values(w.staff).filter(Boolean).reduce((s,x)=>s+x.sal,0);
   const spons = w.sponsors.reduce((s,x)=>s+x.monthly,0), loansM = (w.loans||[]).reduce((s,l)=>s+l.pay,0);
   const parcelas = (w.pay||[]).filter(x=>x.next===1).reduce((s,x)=>s+x.amount,0);
   const net = w.tv + spons - wages - staff - loansM - parcelas;
@@ -555,6 +525,7 @@ SCREENS.finance = () => {
 /* fechamento do mês: salários pelo contrato, banco, parcelas, transferban, mensagens */
 function careerMonth(d){
   const w = d.w; let out = 0;
+  coachRenewCheck(d);
   (w.loans||[]).forEach(l=>{ w.money -= l.pay; out += l.pay; l.left--; }); w.loans = (w.loans||[]).filter(l=>l.left>0);
   (w.pay||[]).forEach(x=>{ x.next--; if(x.next<=0 && x.left>0){ w.money -= x.amount; out += x.amount; x.left--; x.next = x.every; } }); w.pay = (w.pay||[]).filter(x=>x.left>0);
   if(out) news(d,'landmark',`Banco e parcelas de contratações: −${moneyM(out)}.`);
@@ -597,7 +568,7 @@ function transferOffers(d){
     if(Math.random() >= chance) return;
     const c = buyerClub(d, p), amount = Math.round((listed || pValue(p)*rnd(1.05,1.35))*rnd(.82,1.08)*100)/100;
     addMsg(d,{kind:'offer', pid:p.id, club:c.name, amount, icon:'hand-coins', from:c.name, tag:listed?'Lista':'Sondagem',
-      text:`O ${esc(c.name)} oferece <b>${moneyM(amount)}</b> por ${esc(p.name)} (${p.pos}, ${p.ovr}).`, opts:['Aceitar','Recusar','Contraproposta (+15%)']});
+      text:`O ${esc(c.name)} oferece <b>${moneyM(amount)}</b> por ${esc(p.name)} (${p.pos}, ${p.ovr}). Abra a ficha para aceitar ou negociar.`, opts:['Abrir ficha','Recusar']});
   });
 }
 
@@ -618,6 +589,8 @@ function makeObjectives(d){
   if(w.est) list.push({id:'est', type:'est', n: t.rep>=4 ? 5 : 4, w:1});
   list.push({id:'fin', type:'money', w:1});
   if(t.rep<=3 || Math.random()<.4) list.push({id:'base', type:'youth', n:1, w:1});
+  const C = ensureCoachCtr(d), cy = C ? w.season - C.start : -1;
+  if(C && C.exp[cy]) list.unshift({id:'ctr', type:'ctr', e:C.exp[cy], yr:cy+1, w:2});
   w.goals = list; w.promoted = 0;
 }
 function objText(d, o){
@@ -627,6 +600,7 @@ function objText(d, o){
   if(o.type==='est') return o.n>=5 ? `Vencer o ${d.w.est ? d.w.est.name : 'estadual'}` : `Chegar à final do ${d.w.est ? d.w.est.name : 'estadual'}`;
   if(o.type==='money') return 'Terminar a temporada com caixa positivo';
   if(o.type==='youth') return 'Promover pelo menos 1 jovem da base';
+  if(o.type==='ctr') return `Meta do contrato (${o.yr}º ano): ${o.e.text}`;
   return '';
 }
 function objStatus(d, o){
@@ -636,6 +610,7 @@ function objStatus(d, o){
   if(o.type==='est'){ const E = w.est; const r = !E ? 0 : E.champion===d.clubId ? 5 : E.final && E.final.pair && E.final.pair.includes(d.clubId) ? 4 : 0; return {cur: r===5?'Campeão':r===4?'Finalista':'—', ok: r >= o.n}; }
   if(o.type==='money') return {cur: moneyM(w.money), ok: w.money >= 0};
   if(o.type==='youth') return {cur: String(w.promoted||0), ok: (w.promoted||0) >= o.n};
+  if(o.type==='ctr') return ctrStatus(d, o.e);
   return {cur:'—', ok:false};
 }
 SCREENS.board = () => {
@@ -647,6 +622,8 @@ SCREENS.board = () => {
         <div class="sec-title" style="margin-top:4px">CONFIANÇA DA DIRETORIA</div>
         <div class="bars">${meterBar('Diretoria', conf, 'landmark')}</div>
         <p class="muted">${conf>=65?'A diretoria está satisfeita com o trabalho.':conf>=35?'A diretoria acompanha de perto.':conf>=15?'Seu cargo está ameaçado. Resultados, já!':'Situação crítica: a demissão pode sair a qualquer momento.'}</p></div>
+      ${(C=>C ? `<div class="sec-title">SEU CONTRATO</div><div class="card ctrc"><div class="mh2">${icon('file-signature')}<div><b>${moneyM(C.wage)}/mês • até ${ctrUntil(C)}</b><small>${C.y} ${C.y===1?'ano':'anos'} a partir de ${C.start}</small></div></div>
+        <div class="fi-goals dark">${C.exp.map((e,i)=>`<div class="fg ${C.start+i===w.season?'now':''} ${C.start+i<w.season?'past':''}"><span class="fy">${i+1}º ano<small>${C.start+i}</small></span><b>${e.text}</b></div>`).join('')}</div></div>` : '')(ensureCoachCtr(d))}
       <div class="sec-title">OBJETIVOS DA TEMPORADA ${w.season}</div>
       ${w.goals.map(o=>{ const s = objStatus(d,o); return `<div class="card obj ${s.ok?'ok':''}"><span class="oi">${icon(s.ok?'circle-check':'target')}</span><div style="flex:1"><b>${objText(d,o)}</b><small class="muted">Peso ${'●'.repeat(o.w)} • atual: ${s.cur}</small></div></div>`; }).join('')}
       <p class="hint">Os objetivos são definidos no início de cada temporada conforme a força do elenco, o tamanho do clube e o nível escolhido (${diffOf(d).name}). Cumprir aumenta a confiança; falhar pode custar o cargo.</p>`};
@@ -676,7 +653,7 @@ function aiCoachChanges(d){
 function offerJob(d, id){
   const c = club(id); if(!c || id===d.clubId || d.w.nextClub || inbox(d).some(m=>m.kind==='job' && m.club===id && !m.done)) return;
   addMsg(d,{kind:'job', club:id, icon:'briefcase', from:c.name, tag:'Proposta de emprego',
-    text:`O ${esc(c.name)} (${c.league}, ${stars(c.rep)}) quer você como técnico a partir da próxima temporada. Orçamento: ${moneyM(c.budget/6*diffOf(d).money)}.`, opts:['Aceitar','Recusar']});
+    text:`O ${esc(c.name)} (${c.league}, ${stars(c.rep)}) quer você como técnico a partir da próxima temporada. Orçamento: ${moneyM(c.budget/6*diffOf(d).money)}. Na ficha estão o salário, a duração e as metas de cada ano.`, opts:['Abrir ficha','Recusar']});
 }
 function jobOffers(d){
   const w = d.w, rep = coachRep(d), cur = myTeam(d).rep;
@@ -711,6 +688,7 @@ SCREENS.fired = () => {
 };
 /* troca de clube: monta elenco, liga e calendário novos, mantendo a história do técnico */
 function switchClub(d, id, now){
+  const nc = d.w.nextCtr;
   const w = d.w, ended = !!w.endDone, keep = {history:w.history, trophies:w.trophies, clubTro:w.clubTro, coach:w.coach, news:w.news, nt:w.nt, season:w.season, inbox:w.inbox, tc:w.tc, stars:w.stars};
   const old = myTeam(d).name;
   const oldLeagues = w.leagues && w.level!=='base' && d.level==='principal' ? {leagues:w.leagues, pool:w.pool, qual:w.qual} : null;
@@ -722,6 +700,7 @@ function switchClub(d, id, now){
     if(k){ d.w.leagues = oldLeagues.leagues; d.w.pool = oldLeagues.pool; d.w.qual = oldLeagues.qual; d.w.lk = k; wireWorld(d); } } d.w.inbox = (keep.inbox||[]).filter(m=>m.kind==='info' || m.done);
   if(ended){ d.w.season++; d.profile.age++; }
   d.w.coach.since = d.w.season; d.w.fired = false; d.w.firedOffers = null; d.w.nextClub = null;
+  d.w.cctr = nc ? {...nc, club:id, start:d.w.season} : null; delete d.w.nextCtr;
   news(d,'briefcase',`${d.profile.name} deixa o ${old} e assume o ${club(id).name}.`);
   logCoach(d, {club:club(id).name, team:id, out:'—', inn:d.profile.name, why:'Novo técnico (você)', me:true});
   setupSeason(d);
@@ -872,6 +851,7 @@ function careerSeasonEnd(d, lines){
   const ob = evalObjectives(d, lines);
   w.meters.diretoria = clamp(w.meters.diretoria + ob, 0, 100);
   if(w.meters.diretoria < 15 && !w.nextClub){ w.fired = true; lines.push(['user-x','A diretoria decidiu não renovar com você. Hora de procurar outro clube.']); }
+  else { const C = ensureCoachCtr(d); if(C && ctrUntil(C) <= w.season && !w.nextClub){ w.fired = true; lines.push(['file-x','Seu contrato terminou e não foi renovado. Hora de procurar outro clube.']); } }
   w.squad.filter(p=>p.ctr && !p.loanIn && p.ctr.y<=1 && p.leaving).forEach(p=>lines.push(['file-signature',`${p.name} sai de graça: contrato encerrado.`]));
   return ob;
 }

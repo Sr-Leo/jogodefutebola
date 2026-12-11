@@ -291,7 +291,7 @@ SCREENS.market = () => {
       ${(w.precon||[]).length?`<div class="sec-title">Pré-contratos assinados</div>${w.precon.map(p=>`<div class="prow">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><small>Chega do ${esc(p.joinFrom)} em ${w.season+1}</small></div><div class="ovr">${p.ovr}</div></div>`).join('')}`:''}`;
   } else if(d._tt==='clubes'){
     const lks = Object.keys(w.leagues||{}); d._cl = lks.includes(d._cl) ? d._cl : w.lk;
-    const ct = d._ct && teamOf(d, d._ct);
+    const ct = d._mct && teamOf(d, d._mct);
     if(ct && ct.id!==d.clubId){
       const ps = clubSquad(d, ct).slice().sort(bySquadOrder);
       body = `<button class="mini" id="clback">${icon('arrow-left')} Clubes</button>
@@ -329,9 +329,9 @@ SCREENS.market = () => {
       const c = $('#mfclr'); if(c) c.onclick=()=>{ d._mfx = null; refresh(); };
       $$('.prow[data-id]').forEach(b=>b.onclick=()=>scoutSheet(d, w.market.find(p=>String(p.id)===b.dataset.id)));
       if($('#cll')) bindChips('#cll', v=>{ d._cl = v; refresh(); });
-      $$('.prow[data-tid]').forEach(b=>b.onclick=()=>{ d._ct = b.dataset.tid; refresh(); });
-      const cb = $('#clback'); if(cb) cb.onclick = ()=>{ d._ct = null; refresh(); };
-      $$('.prow[data-cid]').forEach(b=>b.onclick=()=>{ const p = clubSquad(d, teamOf(d, d._ct)).find(x=>String(x.id)===b.dataset.cid); if(p) scoutSheet(d, p); });
+      $$('.prow[data-tid]').forEach(b=>b.onclick=()=>{ d._mct = b.dataset.tid; refresh(); });
+      const cb = $('#clback'); if(cb) cb.onclick = ()=>{ d._mct = null; refresh(); };
+      $$('.prow[data-cid]').forEach(b=>b.onclick=()=>{ const p = clubSquad(d, teamOf(d, d._mct)).find(x=>String(x.id)===b.dataset.cid); if(p) scoutSheet(d, p); });
     }
   };
 };
@@ -386,14 +386,15 @@ SCREENS.staff = () => {
       $$('[data-hire]').forEach(b=>b.onclick=()=>{
         const role = b.dataset.hire, cands = staffCandidates(d, role), rep = myTeam(d).rep; save();
         sheet(`<h3>CONTRATAR • ${STAFF_ROLES.find(r=>r.id===role).name.toUpperCase()}</h3>
-          <p class="muted" style="margin:-4px 0 10px">Lista desta semana. Não gostou? Em ${staffDaysToNew(d)} dia(s) aparecem outros nomes, com outras estrelas e salários. Na assinatura o clube paga <b>luvas de ${STAFF_LUVAS} salários</b>; o salário entra no teto salarial (livre: ${moneyM(Math.max(0, wageRoom(d)))}/mês).</p>
+          <p class="muted" style="margin:-4px 0 10px">Lista desta semana. Não gostou? Em ${staffDaysToNew(d)} dia(s) aparecem outros nomes, com outras estrelas e salários. Na assinatura o clube paga <b>luvas de ${STAFF_LUVAS} salários</b>, tiradas da verba de transferência (${moneyM(bud(d).tr)}); o salário sai todo mês do teto salarial (livre: ${moneyM(Math.max(0, wageRoom(d)))}/mês).</p>
           ${cands.map(c=>{ const fair = staffFair(c.lvl, rep), r = c.sal/fair;
             return `<button class="row" data-c="${c.id}" style="height:auto;padding:12px 14px"><span style="flex:1;text-align:left"><b>${esc(c.name)}</b><br><span class="stars">${stars(c.lvl)}</span> <small class="sfair ${r<.92?'ok':r>1.1?'bad':''}">${r<.92?'abaixo do mercado':r>1.1?'acima do mercado':'preço de mercado'}</small></span><span style="text-align:right"><b>${moneyM(c.sal)}/mês</b><br><small class="muted">luvas ${moneyM(c.sal*STAFF_LUVAS)}</small></span></button>`; }).join('')}`,
           (bg,close)=>bg.querySelectorAll('[data-c]').forEach(r=>r.onclick=()=>{
             const c = cands.find(x=>x.id===r.dataset.c), luvas = Math.round(c.sal*STAFF_LUVAS*1000)/1000;
             if(w.money < luvas){ toast(`Caixa insuficiente para as luvas (${moneyM(luvas)})`); return; }
+            if(!fitsTransfer(d, luvas)) return;
             if(!fitsWage(d, c.sal)) return;
-            w.money -= luvas; w.staff[role] = {...c, mor:72, wk:0};
+            w.money -= luvas; spendTransfer(d, luvas); w.staff[role] = {...c, mor:72, wk:0};
             w.staffPool.by[role] = cands.filter(x=>x!==c);
             news(d,'briefcase',`${c.name} é o novo ${STAFF_ROLES.find(x=>x.id===role).name.toLowerCase()} (luvas de ${moneyM(luvas)}).`); save(); close(); refresh(); toast(`Contratado! Luvas: ${moneyM(luvas)}`);
           }));

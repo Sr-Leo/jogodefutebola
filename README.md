@@ -53,6 +53,13 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Fichas de venda, contrato do técnico e comissão realista (v0.24.0)
+- **Comissão técnica**: salários realistas (de ~R$ 15 mil a ~R$ 180 mil/mês, conforme estrelas e tamanho do clube); as luvas saem da verba de transferência e o salário do teto salarial. Saves antigos têm os salários ajustados.
+- **Fichas revisadas** (compra, empréstimo, contrato, renovação): menus, contadores, interruptores e campos de valor claros sobre o papel, rótulos sem sobreposição, botões alinhados.
+- **Propostas pelos seus jogadores** abrem a ficha "Proposta de compra recebida": aceitar, recusar ou contrapropor (até 3 rodadas; o comprador sobe a oferta ou desiste). Venda imediata também usa a ficha.
+- **Anúncio na lista** e **empréstimo de saída** em ficha: no empréstimo você define a taxa e quanto do salário o outro clube paga.
+- **Contrato do técnico**: propostas de emprego abrem uma ficha com foto, salário, duração (1 a 4 anos) e as expectativas da diretoria para cada ano (ex.: 1º ano fora do rebaixamento, 2º ano um título). A meta do ano vira objetivo da diretoria; a tela Diretoria mostra o contrato. No último ano o clube chama para renovar; contrato vencido sem renovação = procurar outro clube.
+
 ### Treinos em grupo, orçamento e empréstimos (v0.23.0)
 - **Treinos em grupo**: escolha o atributo (ou a posição), marque os jogadores (ou "Marcar todos") e mande treinar de uma vez. Quem já treina mostra o progresso na própria linha, com botão para parar; quem não pode fazer aquele treino aparece apagado com o motivo.
 - **Orçamento dividido** em Finanças: verba de transferência (só compras e empréstimos) e teto salarial (elenco, comissão técnica e novos contratados), com um controle deslizante para mudar a divisão. Vendas voltam para a verba; a diretoria refaz o orçamento a cada temporada. Contratações, renovações e aumentos que estouram o teto são bloqueados.

@@ -147,7 +147,8 @@ function coachRating(d){ return lineupRating(d) + (d.w.meters.elenco-50)/12; }
 
 /* ---------- comissão técnica ---------- */
 const STAFF_FIRST = ['Paulo','Ricardo','Sérgio','Marcos','Fernando','Cláudio','Renato','Adriana','Beatriz','Juliana','Carla','Eduardo','Roberto','Márcia'];
-const staffFair = (lvl, rep) => (0.012*lvl*lvl + 0.01)*(0.6+rep*0.15);
+// salários de comissão técnica realistas: de ~R$ 15 mil (1★, clube pequeno) a ~R$ 180 mil/mês (5★, gigante)
+const staffFair = (lvl, rep) => (0.004 + 0.0024*lvl*lvl)*(0.6+rep*0.15);
 function genStaff(role, lvl, rep){
   return {id:nid(), role, name: pick(STAFF_FIRST)+' '+pick(LAST_BR), lvl, sal: Math.round(staffFair(lvl, rep)*rnd(.78, 1.28)*1000)/1000, mor:70, wk:0};
 }
@@ -155,7 +156,7 @@ function genStaff(role, lvl, rep){
 const weekOf = d => Math.floor((d.w.date||0)/7);
 function staffCandidates(d, role){
   const w = d.w, rep = myTeam(d).rep, wk = weekOf(d);
-  if(!w.staffPool || w.staffPool.wk !== wk || w.staffPool.s !== w.season) w.staffPool = {wk, s:w.season, by:{}};
+  if(!w.staffPool || w.staffPool.wk !== wk || w.staffPool.s !== w.season || w.staffPool.v !== 2) w.staffPool = {wk, s:w.season, by:{}, v:2};
   const P = w.staffPool.by;
   if(!P[role]){ const n = randi(3,4), top = clamp(2 + rep*.6 + rnd(-1, 1.2), 2, 5);
     P[role] = Array.from({length:n}, ()=>genStaff(role, clamp(Math.round(rnd(1, top+.4)), 1, 5), rep)).sort((a,b)=>a.lvl-b.lvl || a.sal-b.sal); }
@@ -373,7 +374,7 @@ function postMatch(d, outcome, home, extra={}, gf, ga){
 function monthTick(d){
   const w = d.w;
   if(d.mode==='treinador'){
-    const wages = w.squad.reduce((s,p)=>s+wageOf(p),0);
+    const wages = w.squad.reduce((s,p)=>s+wageOf(p),0) + loanedOutWages(d);
     const staff = Object.values(w.staff).filter(Boolean).reduce((s,x)=>s+x.sal,0);
     const spons = w.sponsors.reduce((s,x)=>s+x.monthly,0);
     const net = w.tv + spons - wages - staff;

@@ -111,7 +111,8 @@ SCREENS.lineup = () => {
           return `<button class="tok pr-${role} ${off?"off":""} ${p?'':'hole'}" data-i="${i}" style="left:${tokX(x)}%;top:${tokY(y)}%">
             <span class="tc">${p?Math.round(effOvr(p,role)):'!'}</span>${p && instrOf(d,p.id,role)!=='pad' ? `<span class="tins">${icon(INSTR[instrOf(d,p.id,role)].ic)}</span>` : ''}<span class="tn"><i class="trp">${role}</i>${p?esc(p.name.split(' ').slice(-1)[0]):'Escolher'}</span>${p ? `<span class="teb"><i style="width:${Math.round(p.energy??100)}%;background:${(p.energy??100)>=75?'#4caf78':(p.energy??100)>=50?'#e2b33c':'#e0564a'}"></i></span>` : ''}</button>`; }).join('')}
       </div>
-      <p class="hint" style="margin:8px 0 0">Toque num jogador para trocar ou dar uma instrução (ir ao ataque, armar o jogo, marcar…). A barrinha mostra a energia.</p>
+      ${benchStrip(d)}
+      <p class="hint" style="margin:8px 0 0">${icon('move')} Arraste um jogador para outra posição ou para o banco (e do banco para o campo) para trocar. Toque para escolher da lista ou dar uma instrução.</p>
       <div class="sec-title">ESTILO DE JOGO</div>
       <div class="chips" id="sty">${COACH_STYLES.map(s=>`<button class="chip ${L.style===s.id?'sel':''}" data-v="${s.id}">${icon(s.icon)} ${s.name} • desgaste ${s.tl}</button>`).join('')}</div>
       <div class="sec-title">ESCALAÇÕES SALVAS</div>
@@ -127,7 +128,7 @@ SCREENS.lineup = () => {
         toast(w.autoPre.on ? (w.autoPre.i==null ? 'Salve uma escalação para usar como padrão' : `Escalação ${w.autoPre.i+1} é a padrão`) : 'Escalação padrão automática desligada'); };
       $$('#apI .chip').forEach(b=>b.onclick=()=>{ w.autoPre.i = +b.dataset.v; save(); refresh(); toast(`Escalação ${w.autoPre.i+1} é a padrão`); });
       $('#auto').onclick=()=>{ L.slots = autoLineup(d, L.formation); save(); refresh(); toast('Melhor escalação montada'); };
-      $$('.tok').forEach(t=>t.onclick=()=>pickForSlot(d, +t.dataset.i));
+      lineupDnD(d);
       $$('.preset').forEach(b=>b.onclick=()=>{
         const p = w.presets[+b.dataset.p]; if(!p){ toast('Escalação vazia. Use “Salvar”.'); return; }
         L.formation=p.formation; L.style=p.style; L.slots=p.slots.slice(); fixLineup(d); save(); refresh(); toast(`Escalação ${+b.dataset.p+1} carregada`);

@@ -53,6 +53,12 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Escalação no arrasto (v0.28.0)
+- Campo e banco na mesma tela: o banco (todo o elenco fora do time, com geral, posição e energia) fica logo abaixo do campo.
+- Arraste para trocar: campo ⇄ campo troca as posições, banco → campo coloca o reserva no lugar (quem sai vai para o banco), campo → banco troca com aquele reserva.
+- Lesionados e suspensos aparecem apagados no banco e não podem entrar.
+- Toque continua abrindo a lista da posição e as instruções; tocar num reserva abre a ficha do atleta. No banco, deslizar para o lado rola a lista.
+
 ### Troca na escalação (v0.27.1)
 - Ao tocar numa vaga para trocar, a lista mostra só quem não está em campo.
 

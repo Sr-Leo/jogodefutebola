@@ -53,6 +53,11 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Olheiro e compra de qualquer clube (v0.20.0)
+- **Ficha antes da proposta**: no mercado, tocar num jogador abre a ficha com estatísticas da temporada (jogos, gols, assistências, nota média, desarmes; para goleiros, jogos sem sofrer gol e defesas), posições e atributos. Só ao tocar em "Fazer proposta" abre o pedido de transferência de sempre.
+- **Filtro por atributo**: escolha um atributo (ex.: Finalização, Velocidade, Reflexos) e o mínimo (60+, 70+, 80+, 85+); dá para ordenar pelo maior valor nele.
+- **Aba Clubes**: escolha a liga e o clube para ver o elenco inteiro e fazer proposta por qualquer jogador, não só os que estão à venda. Quem não está à venda custa mais. Os destaques de cada clube mostram os números reais da liga.
+
 ### Atributos, posições e treinos (v0.19.0)
 - **Atributos**: 13 para jogadores de linha (Velocidade, Resistência, Força, Drible, Passe, Visão de jogo, Cruzamento, Finalização, Chute de longe, Cabeceio, Marcação, Desarme, Posicionamento) e 6 para goleiros (Reflexos, Elasticidade, Pegada, Saída do gol, Posicionamento, Reposição). O geral é a média ponderada pelo que cada posição pede; cada jogador tem pontos fortes e fracos próprios.
 - **Desempenho pelos atributos**: velocidade do botão em campo, erro de passe e de cruzamento, duelo drible × desarme, quem finaliza mais e a chance de gol (finalização de quem chuta × goleiro), além das estatísticas de passe, desarme e drible na partida.

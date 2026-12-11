@@ -202,7 +202,7 @@ function preSign(d, p){
   if(Math.random() < .2 - diffOf(d).market){ p.cy = 0; refresh(); toast(`${p.name.split(' ')[0]} preferiu ouvir outras propostas.`); return; }
   negotiate(d, p, {pre:true, onDone: ()=>{
     const from = p.from; delete p.ask; p.joinFrom = from; delete p.from;
-    (w.precon = w.precon || []).push(p); w.market = w.market.filter(x=>x.id!==p.id);
+    (w.precon = w.precon || []).push(p); dropFromSources(d, p); delete p.fromId;
     logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from, to:myTeam(d).name, fee:0, kind:'pré-contrato'});
     news(d,'file-signature',`Pré-contrato assinado: ${p.name} (${p.pos}, ${p.ovr}) chega do ${from} na próxima temporada.`);
     save(); refresh(); presentPlayer(d, p, {from, pre:true});
@@ -281,7 +281,7 @@ function buySheet(d, p, noPre){
         if(Math.random() < .25 - diffOf(d).market){ p.cy = 0; refresh(); toast(`${p.name.split(' ')[0]} preferiu ouvir outras propostas.`); return; }   // ele nem senta para conversar
         negotiate(d, p, {pre:true, onDone: ()=>{
           const from = p.from; delete p.ask; p.joinFrom = from; delete p.from;
-          (w.precon = w.precon || []).push(p); w.market = w.market.filter(x=>x.id!==p.id);
+          (w.precon = w.precon || []).push(p); dropFromSources(d, p); delete p.fromId;
           logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from, to:myTeam(d).name, fee:0, kind:'pré-contrato'});
           news(d,'file-signature',`Pré-contrato assinado: ${p.name} (${p.pos}, ${p.ovr}) chega do ${from} na próxima temporada.`);
           save(); refresh(); presentPlayer(d, p, {from, pre:true});
@@ -322,7 +322,7 @@ function buySheet(d, p, noPre){
         else { const n = pay==='mensal' ? 6 : 4, every = pay==='mensal' ? 1 : 3, part = total()/n;
           w.money -= part; (w.pay = w.pay || []).push({id:nid(), label:`${p.name} (${p.from})`, amount:part, every, left:n-1, next:every}); }
         const from = p.from; delete p.ask; delete p.from; delete p.cy;
-        w.squad.push(p); w.market = w.market.filter(x=>x.id!==p.id);
+        w.squad.push(p); dropFromSources(d, p); delete p.fromId;
         logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from, to:myTeam(d).name, fee: mode==='loan' ? loanFee() : fee(), kind: mode==='loan' ? 'empréstimo' : 'compra'});
         news(d, mode==='loan'?'repeat':'pen-line', mode==='loan' ? `${p.name} chega emprestado pelo ${from}${loanType==='opt'?' com opção de compra':loanType==='mand'?' com obrigação de compra':''}.`
           : `Reforço: ${p.name} (${p.pos}, ${p.ovr}) chega do ${from} por ${moneyM(fee())}${pay!=='vista'?' parcelado':''}.`);

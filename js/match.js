@@ -31,8 +31,14 @@ SCREENS.match = () => {
   if(is2d) return {
     title:'Ao vivo', noBack: !M.over, cls:'m3dscr', full:true, land: !fieldVert(),
     html:`<div class="m3d m2d ${fieldVert()?'vert':''}" id="m3d">
-        <div class="hud"><div class="mb"><span class="tm" style="--tc:${H.c1}">${esc(H.short)}</span><b id="sc">${M.sc[0]} - ${M.sc[1]}</b><span class="tm" style="--tc:${A.c1}">${esc(A.short)}</span><i id="mn">${M.min}'</i></div>
-          <div class="mcomp">${esc(M.compName)} • ${esc(M.label)}</div>
+        <div class="hud"><div class="telao">
+            <div class="tl-frame">
+              <div class="tl-t"><span class="tl-c">${crest(H, 26)}</span><b>${esc(H.short)}</b></div>
+              <div class="tl-m"><div class="tl-sc" id="sc">${M.sc[0]} - ${M.sc[1]}</div><div class="tl-mn" id="mn">${M.min}'</div></div>
+              <div class="tl-t"><span class="tl-c">${crest(A, 26)}</span><b>${esc(A.short)}</b></div>
+            </div>
+            <div class="tl-comp">${esc(M.compName)} • ${esc(M.label)}</div>
+          </div>
           <div class="carrier" id="carrier"></div></div>
         <div class="gban" id="gban"></div><div class="rpl" id="rpl">${icon('rotate-ccw')} REPLAY <small>toque para pular</small></div>
         <div class="ticker" id="feed"></div>

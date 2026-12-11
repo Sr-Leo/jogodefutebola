@@ -53,6 +53,11 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Substituição no arrasto e placar em telão (v0.30.0)
+- Na partida (Comandar e intervalo), as substituições são no arrasto: o banco fica logo abaixo do campo; arraste um reserva sobre quem sai. Arrastar um jogador sobre outro troca as posições (não gasta substituição). Quem já entrou ou saiu aparece marcado no banco.
+- Placar em telão de estádio: escudos, sigla, placar e cronômetro em LED, um pouco abaixo do topo para não ficar embaixo da câmera.
+- Escalação: jogadores mais espaçados e enxutos no campo, sem nomes por cima de outros em nenhum esquema.
+
 ### Banco de reservas e elenco (v0.29.0)
 - A escalação agora tem três partes na mesma tela: campo, banco de reservas (9 vagas) e elenco (quem fica fora da lista do jogo).
 - Só os 9 do banco podem entrar durante a partida.

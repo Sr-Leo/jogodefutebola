@@ -167,7 +167,7 @@ function managePanel(title){
         <div class="pl-line"></div><div class="pl-circle"></div><div class="pl-box top"></div><div class="pl-box bot"></div>
         <canvas id="htheat"></canvas>
         ${f.map(([role,x,y],i)=>{ const p = pById(d,M.slots[i]); if(!p) return ''; const r = liveRating(M.pst[p.id], role);
-          return `<button class="tok pr-${role} ${p.id===sel?"on":""}" data-id="${p.id}" style="left:${tokX(x)}%;top:${(1 + y*0.93).toFixed(1)}%">
+          return `<button class="tok pr-${role} ${p.id===sel?"on":""}" data-id="${p.id}" data-i="${i}" style="left:${tokX(x)}%;top:${(1 + y*0.93).toFixed(1)}%">
             <span class="tc">${r.toFixed(1).replace('.',',')}</span><span class="tn"><i class="trp">${role}</i>${esc(p.name.split(' ').slice(-1)[0])}</span>
             <span class="te ${enCls(M.E[p.id])}"><i style="width:${Math.round(M.E[p.id])}%"></i></span></button>`; }).join('')}
       </div>
@@ -177,13 +177,12 @@ function managePanel(title){
           <div class="hen"><small>Energia</small><span class="enbig ${enCls(M.E[sel])}"><i style="width:${Math.round(M.E[sel])}%"></i></span><b class="enpct ${enCls(M.E[sel])}">${Math.round(M.E[sel])}%</b></div>
           <div class="hstats">${statRows(st, selRole).map(([l,v,x])=>`<div><small>${l}</small><b>${v}</b>${x!=null?`<em>${x}</em>`:''}</div>`).join('')}</div>
           ${instrChips(d, selP, selRole)}
-          <p class="hint">${icon('flame')} Mapa de calor no campo • escolha um reserva para trocar</p>`
-        : `<div class="hempty">${icon('pointer')}<b>Toque num jogador</b><p>Veja os números dele no jogo e o mapa de calor no campo.</p></div>`}
+          <p class="hint">${icon('flame')} Mapa de calor no campo • arraste um reserva do banco sobre ele para substituir</p>`
+        : `<div class="hempty">${icon('pointer')}<b>Toque num jogador</b><p>Veja os números dele no jogo e o mapa de calor. Arraste um reserva sobre um jogador para substituir, ou um jogador sobre outro para trocar de posição.</p></div>`}
       </div>
       <div class="htside">
-        ${sel ? `<div class="card htbench htin"><div class="sec">${icon('arrow-left-right')} QUEM ENTRA <small>no lugar de ${esc(selP.name.split(' ').slice(-1)[0])} (${selRole})</small><button class="hx" id="hbx" aria-label="Fechar">${icon('x')}</button></div>
-            <div class="hbl">${M.subs>=5 ? '<p class="muted">Você já fez as 5 substituições.</p>' : (benchSorted.length ? benchSorted.map(p=>`<button class="hb" data-in="${p.id}">${posBadge(p.pos)}<span>${esc(p.name)}</span><span class="hben"><span class="enbig sm ${enCls(M.E[p.id]??p.energy)}"><i style="width:${Math.round(M.E[p.id]??p.energy)}%"></i></span><small>${Math.round(M.E[p.id]??p.energy)}%</small></span><b>${Math.round(effOvr(p,selRole))}</b></button>`).join('') : `<p class="muted">${selRole && !M.htAll ? `Ninguém no banco joga como ${selRole}.` : 'Ninguém disponível no banco.'}</p>`) + (selRole && bench.length > fitBench.length ? `<button class="hb imp" id="htimp">${icon(M.htAll?'arrow-left':'shuffle')}<span>${M.htAll ? `Só quem joga de ${selRole}` : 'Improvisar outro jogador'}</span></button>` : '')}</div></div>`
-        : `<div class="card httip htin"><div class="sec">${icon('brain')} AUXILIAR TÉCNICO${aux?` <small>${esc(aux.name)} <span class="stars">${stars(aux.lvl)}</span></small>`:''}</div>
+        ${matchBench(d, M)}
+        ${`<div class="card httip htin"><div class="sec">${icon('brain')} AUXILIAR TÉCNICO${aux?` <small>${esc(aux.name)} <span class="stars">${stars(aux.lvl)}</span></small>`:''}</div>
             ${!aux ? '<p class="muted">Sem auxiliar técnico. Contrate um na Comissão técnica para receber dicas no intervalo.</p>'
               : !isHT ? '<p class="muted">As dicas do auxiliar ficam para o intervalo.</p>'
               : M.htTips.length ? `<div class="tips">${M.htTips.map(T=>`<div class="tip1">${icon(T.icon)}<p>${T.text}</p></div>`).join('')}</div>`
@@ -192,24 +191,13 @@ function managePanel(title){
             <div class="stygrid">${COACH_STYLES.map(x=>`<button class="stb ${M.style===x.id?'sel':''}" data-sty="${x.id}">${icon(x.icon)}<span>${x.name}<small class="stt">desgaste ${x.tl}</small></span></button>`).join('')}</div></div>`}
       </div>
     </div>`;
-  box.querySelectorAll('.tok').forEach(t=>t.onclick=()=>{ M.htAll = false; M.htSel = M.htSel===t.dataset.id ? null : t.dataset.id; managePanel(title); });
+  matchDnD(d, M, box, title);
   const setStyle = v => { if(v===M.style) return; M.style = v;
     const T = (M.htTips||[]).find(t=>t.kind==='style' && !t.used); if(T && T.style===v){ T.used = true; M.tipBonus += T.right ? 2.5 : -1; } addEv(M,'clipboard-list',`Mudança tática: ${COACH_STYLES.find(x=>x.id===v).name}.`,'tipev'); toast(`Estilo: ${COACH_STYLES.find(x=>x.id===v).name}`); managePanel(title); };
   box.querySelectorAll('[data-sty]').forEach(b=>b.onclick=()=>setStyle(b.dataset.sty));
 
   box.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{ setInstr(d, sel, b.dataset.ins); if(M.view && !M.view.dead) M.view.setInstr(M.home?0:1, selI, instrOf(d, sel, selRole));
     addEv(M,'clipboard-list',`Instrução para ${esc(selP.name.split(' ').slice(-1)[0])}: ${INSTR[b.dataset.ins].n.toLowerCase()}.`,'tipev'); managePanel(title); });
-  const hx = box.querySelector('#hbx'); if(hx) hx.onclick=()=>{ M.htSel = null; managePanel(title); };
-  box.querySelectorAll('[data-in]').forEach(b=>b.onclick=()=>{
-    if(!sel){ toast('Toque no campo em quem vai sair'); return; }
-    if(M.subs>=5){ toast('Você já fez 5 substituições'); return; }
-    const inn = pById(d, b.dataset.in), out = selP;
-    (M.roleOf = M.roleOf || {})[M.slots[selI]] = FORMATIONS[M.formation][selI][0];
-    // a troca entra no campo (nome, aviso e destaque) só quando a bola sair; no intervalo, na volta
-    (M.subBanners = M.subBanners || []).push({out:out.name, inn:inn.name, inId:inn.id, team:myTeam(d).short, idx:selI});
-    M.slots[selI] = inn.id; M.played.add(inn.id); M.subs++;
-    M.htSel = null; toast(`Entra ${inn.name.split(' ').slice(-1)[0]}`); managePanel(title);
-  });
   const imp = $('#htimp'); if(imp) imp.onclick = ()=>{ M.htAll = !M.htAll; managePanel(title); };
   $('#htgo').onclick = ()=>{ M.htAll = false; if(M.forceSub && M.slots.includes(M.forceSub)){ const fp = pById(d, M.forceSub); toast(`Substitua ${fp.name.split(' ').slice(-1)[0]}: ele não tem condições de jogo`); M.htSel = M.forceSub; managePanel(title); return; } M.forceSub = null; box.remove(); M.cmd = false; M.htSel = null; M.htTips = null; flushSubBanners(d, M, !!title); M.paused = false; if(title){ M.resumed = true; if(M.view){ M.view.flip = -1; M.view.kickoff(1); } } if(M.view) M.view.paused = false; $('#tip') && ($('#tip').innerHTML=''); drawControls(); loop(); };
   if(sel) requestAnimationFrame(()=>drawHeat(M, sel, selI));

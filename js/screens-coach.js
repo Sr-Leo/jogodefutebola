@@ -108,7 +108,7 @@ SCREENS.lineup = () => {
       <div class="pitch">
         <div class="pl-line"></div><div class="pl-circle"></div><div class="pl-box top"></div><div class="pl-box bot"></div>
         ${f.map(([role,x,y],i)=>{ const p = pById(d,L.slots[i]); const off = p && p.pos!==role;
-          return `<button class="tok pr-${role} ${off?"off":""} ${p?'':'hole'}" data-i="${i}" style="left:${tokX(x)}%;top:${tokY(y)}%">
+          return `<button class="tok pr-${role} ${off?"off":""} ${p?'':'hole'}" data-i="${i}" style="left:${tokX(x)}%;top:${tokYL(y)}%">
             <span class="tc">${p?Math.round(effOvr(p,role)):'!'}</span>${p && instrOf(d,p.id,role)!=='pad' ? `<span class="tins">${icon(INSTR[instrOf(d,p.id,role)].ic)}</span>` : ''}<span class="tn"><i class="trp">${role}</i>${p?esc(p.name.split(' ').slice(-1)[0]):'Escolher'}</span>${p ? `<span class="teb"><i style="width:${Math.round(p.energy??100)}%;background:${(p.energy??100)>=75?'#4caf78':(p.energy??100)>=50?'#e2b33c':'#e0564a'}"></i></span>` : ''}</button>`; }).join('')}
       </div>
       ${benchStrip(d)}

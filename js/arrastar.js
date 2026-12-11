@@ -8,6 +8,8 @@
 Object.assign(ICONS, {"armchair": "<path d=\"M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3\" /> <path d=\"M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z\" /> <path d=\"M5 18v2\" /> <path d=\"M19 18v2\" />", "move": "<path d=\"M12 2v20\" /> <path d=\"m15 19-3 3-3-3\" /> <path d=\"m19 9 3 3-3 3\" /> <path d=\"M2 12h20\" /> <path d=\"m5 9-3 3 3 3\" /> <path d=\"m9 5 3-3 3 3\" />"});
 
 const BENCH_N = 9;
+/* escalação: espalha as linhas no campo inteiro para os nomes não se encostarem */
+const tokYL = y => Math.round((9 + (clamp(y,14,94) - 16)*82/76)*10)/10;
 /* banco: os 9 que podem entrar durante o jogo (goleiro + um de cada setor, depois os melhores) */
 function autoBench(d){
   const L = d.w.lineup, pool = d.w.squad.filter(p=>!L.slots.includes(p.id) && !p.inj && !p.susp).sort((a,b)=>formOvr(b,b.pos)-formOvr(a,a.pos));
@@ -162,5 +164,94 @@ function playerQuick(d, p, role){
     bg.querySelector('[data-full]').onclick = ()=>{ close(); setTimeout(()=>playerSheet(d, p), 200); };
     bg.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{ setInstr(d, p.id, b.dataset.ins); save();
       bg.querySelectorAll('[data-ins]').forEach(x=>x.classList.toggle('sel', x===b)); refresh(); toast(`${p.name.split(' ').slice(-1)[0]}: ${INSTR[b.dataset.ins].n.toLowerCase()}`); });
+  });
+}
+
+/* ---------- kit de arrasto genérico (usado na partida) ---------- */
+function dragKit(o){
+  // o: {els, sel (alvos), loc(el), canStart(loc), valid(a,b), drop(a,b), tap(el), scroller}
+  let drag = null, justDragged = false;
+  const targetAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(o.sel); };
+  const clearOver = () => { if(drag && drag.over) drag.over.classList.remove('dnd-over','dnd-no'); };
+  const stop = () => { if(!drag) return; drag.g.remove(); drag.el.classList.remove('dnd-src'); clearOver(); document.body.classList.remove('dragging'); drag = null; };
+  function start(st, e){
+    const r = st.el.getBoundingClientRect(), g = st.el.cloneNode(true);
+    g.className += ' dnd-ghost'; g.removeAttribute('style'); g.style.width = r.width + 'px'; document.body.appendChild(g);
+    drag = {...st, g, dx: r.width/2, dy: r.height/2, over: null};
+    st.el.classList.add('dnd-src'); document.body.classList.add('dragging');
+    if(navigator.vibrate) try{ navigator.vibrate(12); }catch(_){}
+    move(e);
+  }
+  function move(e){
+    drag.g.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) scale(1.1)`;
+    const t = targetAt(e.clientX, e.clientY);
+    if(drag.over && drag.over!==t) clearOver();
+    if(t && t!==drag.el){ t.classList.add(o.valid(drag.src, o.loc(t)) ? 'dnd-over' : 'dnd-no'); drag.over = t; } else drag.over = null;
+    const S = o.scroller; if(S){ const R = S.getBoundingClientRect(); if(e.clientY < R.top + 40) S.scrollTop -= 10; else if(e.clientY > R.bottom - 40) S.scrollTop += 10; }
+  }
+  o.els.forEach(el=>{
+    el.addEventListener('pointerdown', e=>{
+      if(e.button && e.button!==0) return;
+      const src = o.loc(el); if(!o.canStart(src)) return;
+      const st = {el, src, x: e.clientX, y: e.clientY, id: e.pointerId};
+      const mv = ev => { if(ev.pointerId!==st.id) return;
+        if(drag){ ev.preventDefault(); move(ev); return; }
+        if(Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 7) return;
+        start(st, ev); try{ el.setPointerCapture(st.id); }catch(_){} };
+      const up = ev => { if(ev.pointerId!==st.id) return;
+        if(drag){ justDragged = true; setTimeout(()=>justDragged = false, 60);
+          const t = targetAt(ev.clientX, ev.clientY), a = drag.src, b = t && t!==drag.el ? o.loc(t) : null; stop();
+          if(b) o.drop(a, b); }
+        cleanup(); };
+      const cancel = () => { stop(); cleanup(); };
+      const cleanup = () => { removeEventListener('pointermove', mv, {passive:false}); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
+      addEventListener('pointermove', mv, {passive:false}); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
+    });
+    el.addEventListener('click', e=>{ if(justDragged){ e.preventDefault(); return; } o.tap && o.tap(el); });
+    el.addEventListener('contextmenu', e=>e.preventDefault());
+  });
+}
+
+/* ---------- banco na partida ---------- */
+function matchBench(d, M){
+  const list = (M.bench || d.w.squad.filter(p=>!M.slots.includes(p.id) || M.played.has(p.id)).map(p=>p.id).slice(0, 9)).map(id=>pById(d, id)).filter(Boolean);
+  const avail = p => !M.slots.includes(p.id) && !M.played.has(p.id) && !p.inj && !p.susp;
+  const left = 5 - M.subs;
+  return `<div class="dug htbn"><div class="dug-h"><b>${icon('armchair')} Banco</b><small>${left>0 ? `${left} troca${left>1?'s':''} restante${left>1?'s':''} • arraste sobre quem sai` : 'Sem trocas restantes'}</small></div>
+    <div class="dug-row">${list.map(p=>{ const ok = avail(p), inField = M.slots.includes(p.id);
+      const card = pCard(Object.assign(Object.create(p), {energy: M.E[p.id] ?? p.energy}), `data-hin="${p.id}"`);
+      return ok ? card : card.replace('class="pc ', `class="pc used ${inField ? 'infield' : ''} `).replace('<span class="pc-n">', `<span class="pc-tag">${inField ? 'entrou' : 'saiu'}</span><span class="pc-n">`); }).join('')}
+      ${Array.from({length: Math.max(0, 9 - list.length)}, ()=>`<span class="pc empty"><span class="pc-o">–</span><span class="pc-p">&nbsp;</span><span class="pc-n">vago</span><span class="pc-e"></span></span>`).join('')}</div></div>`;
+}
+function matchDnD(d, M, box, title){
+  const f = FORMATIONS[M.formation], ms = M.home ? 0 : 1;
+  const loc = el => el.dataset.i != null ? {kind:'slot', i:+el.dataset.i, id: M.slots[+el.dataset.i]} : {kind:'bench', id: el.dataset.hin};
+  const benchOk = id => { const p = pById(d, id); return p && !M.slots.includes(id) && !M.played.has(id) && !p.inj && !p.susp; };
+  const sync = i => { const V = M.view && !M.view.dead ? M.view : null; const p = pById(d, M.slots[i]); if(!V || !p) return;
+    V.setName(ms, i, p.name); V.setAttrs(ms, i, ensureAttrs(p).at); V.setInstr(ms, i, instrOf(d, p.id, f[i][0])); };
+  dragKit({
+    els: [...box.querySelectorAll('.htpitch .tok, .htbn .pc[data-hin]')],
+    sel: '.htpitch .tok, .htbn .pc[data-hin]', loc, scroller: box,
+    canStart: a => a.kind==='slot' ? !!a.id : benchOk(a.id),
+    valid: (a, b) => a.kind==='bench' ? b.kind==='slot' && M.subs < 5 : b.kind==='slot' || (b.kind==='bench' && benchOk(b.id) && M.subs < 5),
+    drop: (a, b) => {
+      if(a.kind==='slot' && b.kind==='slot'){
+        [M.slots[a.i], M.slots[b.i]] = [M.slots[b.i], M.slots[a.i]]; sync(a.i); sync(b.i);
+        const na = pById(d, M.slots[b.i]), nb = pById(d, M.slots[a.i]);
+        addEv(M,'shuffle',`${esc(na.name.split(' ').slice(-1)[0])} vai para ${f[b.i][0]} e ${esc(nb.name.split(' ').slice(-1)[0])} para ${f[a.i][0]}.`,'tipev');
+        toast(`${na.name.split(' ').slice(-1)[0]} ⇄ ${nb.name.split(' ').slice(-1)[0]}`); managePanel(title); return; }
+      const slot = a.kind==='slot' ? a : b, inn = pById(d, a.kind==='bench' ? a.id : b.id);
+      if(M.subs >= 5){ toast('Você já fez as 5 substituições'); return; }
+      if(!benchOk(inn.id)){ toast('Esse reserva não pode entrar'); return; }
+      const out = pById(d, M.slots[slot.i]);
+      (M.roleOf = M.roleOf || {})[out.id] = f[slot.i][0];
+      (M.subBanners = M.subBanners || []).push({out: out.name, inn: inn.name, inId: inn.id, team: myTeam(d).short, idx: slot.i});
+      M.slots[slot.i] = inn.id; M.played.add(inn.id); M.subs++;
+      if(M.forceSub===out.id) M.forceSub = null;
+      M.htSel = null; toast(`Sai ${out.name.split(' ').slice(-1)[0]}, entra ${inn.name.split(' ').slice(-1)[0]}`); managePanel(title);
+    },
+    tap: el => { const a = loc(el);
+      if(a.kind==='slot'){ M.htSel = M.htSel===a.id ? null : a.id; managePanel(title); }
+      else playerQuick(d, pById(d, a.id)); }
   });
 }

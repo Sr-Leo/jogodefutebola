@@ -61,7 +61,7 @@ class View2D {
     this.cv.width = Math.round(w*dpr); this.cv.height = Math.round(h*dpr);
     this.cv.style.width = w+'px'; this.cv.style.height = h+'px';
     this.W = w; this.H = h; this.dpr = dpr;
-    const V = this.vert, padX = 8, padTop = V ? 66 : 30, padBot = V ? 104 : 34;
+    const V = this.vert, padX = 8, padTop = V ? 122 : 30, padBot = V ? 104 : 34;
     const LW = V ? 2*PW + 4 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 4;
     this.s = Math.min((w - padX*2)/LW, (h - padTop - padBot)/LH);
     this.ox = w/2; this.oy = padTop + (h - padTop - padBot)/2;

@@ -53,6 +53,9 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Gols dos outros jogos no telão (v0.30.2)
+- Na partida ao vivo, os gols dos outros jogos passam na faixa de LED logo abaixo do telão (minuto, placar e autor), em vez de aparecer por cima do campo e dos nomes dos jogadores.
+
 ### Mais formações (v0.30.1)
 - 10 esquemas novos: 4-1-4-1, 4-4-1-1, 4-3-2-1, 4-2-2-2, 4-3-1-2, 4-2-4, 3-4-3, 3-4-2-1, 3-4-1-2 e 5-4-1 (17 no total). Os adversários também variam mais de esquema.
 

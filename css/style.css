@@ -2437,3 +2437,15 @@ body.dragging #screen{touch-action:none}
 #screen.lineupgrid .pitch.sm .tok .tc{width:34px;height:34px;font-size:17px}
 #screen.lineupgrid .pitch.sm .tok .tn{font-size:9.5px;max-width:62px}
 body.vmatch .htp{padding-top:max(calc(var(--safeT) + 10px),24px)}
+/* gols dos outros jogos na faixa do telão */
+.tl-comp{min-height:17px;display:flex;align-items:center;gap:6px;transition:background .2s}
+.tl-comp.gol{background:linear-gradient(180deg,#0b0f0d,#040605);border:1.5px solid #2b3330;padding:2px 8px;border-radius:5px;font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:.8px;color:#f4f1e6;
+  box-shadow:0 3px 10px rgba(0,0,0,.5);animation:tlGol .35s ease-out}
+.tl-comp.gol .tl-g{display:flex;align-items:center;gap:3px;color:#ffb547;text-shadow:0 0 6px rgba(255,170,40,.8);animation:tlBlink .5s steps(2) 3}
+.tl-comp.gol .tl-g .ic{width:12px;height:12px}
+.tl-comp.gol .tl-gs{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.tl-comp.gol .tl-gs i{width:7px;height:7px;border-radius:2px;display:inline-block}
+.tl-comp.gol .tl-gs em{font-style:normal;color:#ffb547;text-shadow:0 0 5px rgba(255,170,40,.7)}
+.tl-comp.gol .tl-gn{opacity:.75;font-weight:600;white-space:nowrap}
+@keyframes tlGol{from{transform:scaleY(.2);opacity:0}to{transform:none;opacity:1}}
+@keyframes tlBlink{50%{opacity:.25}}

@@ -53,8 +53,15 @@ function pumpAlerts(M){
   setTimeout(()=>pumpAlerts(M), 4200);
 }
 function showOtherAlert(M, o, g, cur){
-  const box = $('#oth'); if(!box) return; const d = draft;
-  const H = teamOf(d,o.pair[0]), A = teamOf(d,o.pair[1]), sc = g.s===0 ? H : A;
+  const d = draft, H = teamOf(d,o.pair[0]), A = teamOf(d,o.pair[1]), sc = g.s===0 ? H : A;
+  // partida ao vivo: o gol dos outros jogos passa na faixa de LED do telão (não cobre o campo)
+  const tl = $('.telao .tl-comp');
+  if(tl){ if(tl.dataset.base==null) tl.dataset.base = tl.innerHTML;
+    tl.classList.remove('gol'); void tl.offsetWidth; tl.classList.add('gol');
+    tl.innerHTML = `<span class="tl-g">${icon('ball')} GOL ${g.min}'</span><span class="tl-gs"><i style="background:${H.c1}"></i>${esc(H.short)} <em>${cur[0]} x ${cur[1]}</em> ${esc(A.short)}<i style="background:${A.c1}"></i></span><span class="tl-gn">${esc(g.n.split(' ').slice(-1)[0])} (${esc(sc.short)})</span>`;
+    clearTimeout(tl._t); tl._t = setTimeout(()=>{ tl.classList.remove('gol'); tl.innerHTML = tl.dataset.base; }, 3800);
+    return; }
+  const box = $('#oth'); if(!box) return;
   const el = document.createElement('div'); el.className = 'oa';
   el.innerHTML = `<span class="om">${g.min}'</span><div><b><i style="background:${H.c1}"></i>${esc(H.short)} <em>${cur[0]} x ${cur[1]}</em> ${esc(A.short)}<i style="background:${A.c1}"></i></b>
     <small>${icon('ball')} ${esc(g.n)} • ${esc(sc.short)}</small></div>`;

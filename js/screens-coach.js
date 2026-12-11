@@ -192,17 +192,52 @@ function trainSheet(d, p, tab){
     bg.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ if(startAttrTraining(d, p, b.dataset.k)){ save(); close(); refresh(); toast(`Treino de ${attrName(b.dataset.k).toLowerCase()} iniciado`); } });
     bg.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ if(startTraining(d, p, b.dataset.r)){ save(); close(); refresh(); toast(`Treino de ${b.dataset.r} iniciado`); } }); });
 }
+/* Treinos: escolhe o treino (atributo ou posição), marca os jogadores e manda todos de uma vez.
+   Quem já está treinando mostra o progresso na própria linha. */
 SCREENS.training = () => {
   const d = draft, w = d.w, T = w.train || [];
+  const S = d._ts = d._ts || {kind:'attr', key:'fin', sel:[]};
   const list = w.squad.slice().sort(bySquadOrder);
-  return { title:'Treinos',
-    html:`<div class="card"><div class="mh2">${icon('dumbbell')}<div><b>Em treino</b><small>${T.length} jogador(es) • sem limite • um treino por jogador</small></div></div>
-      ${T.length ? T.map(t=>{ const p = pById(d,t.pid); if(!p) return ''; const pc = Math.round((1-t.left/t.total)*100);
-        return `<div class="trw">${posBadge(p.pos)}${icon('arrow-right')}${t.kind==='attr' ? `<span class="tchip">${attrName(t.attr)} +${t.gain}</span>` : posBadge(t.role)}<div class="pi"><b>${esc(p.name)}</b><div class="tbar"><i style="width:${pc}%"></i></div><small>${pc}% • faltam ~${Math.max(1,Math.ceil(t.left/7))} semana(s)</small></div></div>`; }).join('') : '<p class="muted" style="margin:10px 0 0">Nenhum treino em andamento. Toque num jogador abaixo para escolher: melhorar um atributo ou aprender uma posição.</p>'}</div>
-      <div class="sec-title">ELENCO</div>
-      ${list.map(p=>{ const t = T.find(x=>x.pid===p.id), A = ageTrain(p.age);
-        return `<button class="prow" data-id="${p.id}">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)} ${pos2Tags(p)}</b><small>${t ? `Treinando ${trainLabel(t)}` : `${p.age} anos${A.g<1 ? ' • evolui menos' : A.g>1 ? ' • evolui rápido' : ''} • toque para treinar`}</small></div><div class="ovr">${p.ovr}</div></button>`; }).join('')}`,
-    mount(){ $$('.prow[data-id]').forEach(b=>b.onclick=()=>trainSheet(d, pById(d, b.dataset.id))); } };
+  const attrOpts = [...PATTR.map(([k,n])=>[k,n]), ...GATTR.map(([k,n])=>[k,n+' (goleiro)'])];
+  const posOpts = POSITIONS.map(([k,n])=>[k,`${k} • ${n}`]).filter(([k])=>k!=='GOL');
+  if(S.kind==='attr' && !attrOpts.some(o=>o[0]===S.key)) S.key = 'fin';
+  if(S.kind==='pos' && !posOpts.some(o=>o[0]===S.key)) S.key = 'MEI';
+  // quem pode fazer o treino escolhido
+  const why = p => { if(T.some(t=>t.pid===p.id)) return 'busy';
+    if(S.kind==='attr'){ if(isGKAttr(S.key) !== (p.pos==='GOL')) return p.pos==='GOL' ? 'Goleiro treina só atributos de goleiro' : 'Só para goleiros'; return attrPlan(p, S.key) ? '' : 'Já está no máximo'; }
+    if(p.pos==='GOL') return 'Goleiro não muda de posição'; return playsAt(p, S.key) ? `Já joga de ${S.key}` : ''; };
+  const ok = list.filter(p=>!why(p));
+  S.sel = S.sel.filter(id=>ok.some(p=>p.id===id));
+  const W = S.kind==='attr' ? null : null;
+  const row = p => {
+    const t = T.find(x=>x.pid===p.id), r = why(p), on = S.sel.includes(p.id), A = ageTrain(p.age);
+    if(t){ const pc = Math.round((1-t.left/t.total)*100);
+      return `<div class="prow trn2">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><div class="tline">${icon('dumbbell')}<span>${trainLabel(t)}</span><div class="tbar"><i style="width:${pc}%"></i></div><small>${pc}% • ${Math.max(1,Math.ceil(t.left/7))} sem.</small></div></div><button class="mini" data-stop="${p.id}" aria-label="Parar">${icon('x')}</button></div>`; }
+    if(r) return `<div class="prow trx">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><small>${r}</small></div><div class="ovr">${p.ovr}</div></div>`;
+    let info;
+    if(S.kind==='attr'){ const P = attrPlan(p, S.key); info = `<span class="tnow">${P.cur}</span><span class="tag2">+${P.gain}</span><small>${Math.max(1,Math.round(P.days/7))} sem.</small>`; }
+    else { const days = trainDays(p, S.key); info = `<span class="tnow">${Math.round(roleOvr(p,S.key))}</span><span class="tag2">→ ${Math.round(attrOvr(p.at,S.key)-1)}</span><small>${Math.max(1,Math.round(days/7))} sem.</small>`; }
+    return `<button class="prow tsel ${on?'on':''}" data-pick="${p.id}"><span class="tck">${on?icon('check'):''}</span>${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><small>${p.age} anos${A.g<1?' • evolui menos':A.g>1?' • evolui rápido':''}</small></div><div class="tinf">${info}</div></button>`;
+  };
+  return { title:'Treinos', cls:'trscr',
+    html:`<div class="card tpick">
+        <div class="seg" id="tk" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><button data-k="attr" class="${S.kind==='attr'?'sel':''}">${icon('trending-up')} <span>Atributo</span></button><button data-k="pos" class="${S.kind==='pos'?'sel':''}">${icon('shuffle')} <span>Posição</span></button></div>
+        <div class="chips" id="tkey" data-title="${S.kind==='attr'?'Atributo para treinar':'Posição para aprender'}">${(S.kind==='attr'?attrOpts:posOpts).map(([k,n])=>`<button class="chip ${S.key===k?'sel':''}" data-v="${k}">${n}</button>`).join('')}</div>
+        <div class="tacts"><small>${T.length ? `${T.length} em treino • ` : ''}${ok.length} pode(m) fazer este treino</small><button class="mini" id="tall">${S.sel.length===ok.length && ok.length ? 'Limpar' : 'Marcar todos'}</button></div>
+      </div>
+      ${list.map(row).join('')}`,
+    footer:`<button class="btn-next" id="tgo" ${S.sel.length?'':'disabled'}>${icon('dumbbell')} Treinar ${S.sel.length ? `${S.sel.length} jogador${S.sel.length>1?'es':''}` : '(marque os jogadores)'}</button>`,
+    mount(){
+      $$('#tk [data-k]').forEach(b=>b.onclick=()=>{ if(S.kind===b.dataset.k) return; S.kind = b.dataset.k; S.key = S.kind==='attr' ? 'fin' : 'MEI'; S.sel = []; refresh(); });
+      bindChips('#tkey', v=>{ S.key = v; refresh(); });
+      $$('[data-pick]').forEach(b=>b.onclick=()=>{ const id = b.dataset.pick; S.sel = S.sel.includes(id) ? S.sel.filter(x=>x!==id) : S.sel.concat(id); refresh(); });
+      $('#tall').onclick = ()=>{ S.sel = S.sel.length===ok.length ? [] : ok.map(p=>p.id); refresh(); };
+      $$('[data-stop]').forEach(b=>b.onclick=()=>{ const p = pById(d, b.dataset.stop); confirmSheet('PARAR TREINO?', `${esc(p.name)} perde o progresso deste treino.`, 'Parar', ()=>{ w.train = w.train.filter(t=>t.pid!==p.id); save(); refresh(); }); });
+      $('#tgo').onclick = ()=>{ if(!S.sel.length) return; let n = 0;
+        QUIET_NEWS = true; S.sel.forEach(id=>{ const p = pById(d, id); if(!p) return; if(S.kind==='attr' ? startAttrTraining(d, p, S.key) : startTraining(d, p, S.key)) n++; }); QUIET_NEWS = false;
+        if(n) news(d,'dumbbell',`${n} jogador(es) começam a treinar ${S.kind==='attr' ? attrName(S.key).toLowerCase() : 'como '+S.key}.`);
+        S.sel = []; save(); refresh(); toast(`${n} jogador(es) em treino`); };
+    } };
 };
 function pickForSlot(d, i, all){
   const L = d.w.lineup, role = FORMATIONS[L.formation][i][0];
@@ -246,7 +281,7 @@ SCREENS.market = () => {
     const ch = (id, title, arr, v) => `<div class="mfl"><small>${title}</small><div class="chips" id="${id}" data-title="${title}">${arr.map(([k,n])=>`<button class="chip ${v===k?'sel':''}" data-v="${k}">${n}</button>`).join('')}</div></div>`;
     const active = Object.entries(F).filter(([k,v])=>k!=='sort' && v!==({pos:'all',age:'all',ovr:'0',price:'all',ctr:'all',attr:'all',amin:'0'})[k]).length;
     body = `${banned(d)?`<p class="banwarn">${icon('ban')} Transferban: o clube está com caixa negativo e não pode contratar.</p>`:''}
-      <p class="hint" style="margin:0 0 10px">${w.window?'Janela aberta':'Janela fechada (abre em jan e jul)'} • compra à vista, parcelada, empréstimo ou pré-contrato.</p>
+      <p class="hint" style="margin:0 0 10px">${w.window?'Janela aberta':'Janela fechada (abre em jan e jul)'} • verba de transferência <b>${moneyM(bud(d).tr)}</b> • folha livre <b>${moneyM(Math.max(0,wageRoom(d)))}/mês</b></p>
       <div class="card mfilters"><div class="mfh">${icon('sliders-horizontal')} <b>Filtros</b>${active?`<span class="pill">${active} ativo${active>1?'s':''}</span><button class="mini" id="mfclr">Limpar</button>`:''}</div>
         <div class="mfg">${ch('mf_pos','Posição',[['all','Todas'],...POSITIONS.map(([k])=>[k,k])],F.pos)}${ch('mf_age','Idade',MF_AGE,F.age)}${ch('mf_ovr','Geral',MF_OVR,F.ovr)}${ch('mf_price','Preço',MF_PRICE,F.price)}${ch('mf_ctr','Contrato',MF_CTR,F.ctr)}${ch('mf_attr','Atributo',[['all','Qualquer'],...PATTR.map(([k,n])=>[k,n]),...GATTR.map(([k,n])=>[k,n+' (GOL)'])],F.attr)}${ch('mf_amin','Atributo mínimo',[['0','Qualquer'],['60','60+'],['70','70+'],['80','80+'],['85','85+']],F.amin)}${ch('mf_sort','Ordenar',[...MF_SORT,['attr','Maior no atributo']],F.sort)}</div></div>
       <div class="mfc">${list.length} ${list.length===1?'jogador encontrado':'jogadores encontrados'}</div>
@@ -333,6 +368,7 @@ SCREENS.youth = () => {
 };
 
 /* ---------------- COMISSÃO TÉCNICA ---------------- */
+const STAFF_LUVAS = 3;   // luvas na contratação (em salários)
 const staffMood = m => m >= 70 ? ['smile','Satisfeito','ok'] : m >= 45 ? ['circle-dashed','Normal',''] : m >= 25 ? ['frown','Insatisfeito','warn'] : ['frown','Quer sair','bad'];
 SCREENS.staff = () => {
   const d = draft, w = d.w, total = STAFF_ROLES.reduce((a,r)=>a + (w.staff[r.id] ? w.staff[r.id].sal : 0), 0);
@@ -350,13 +386,16 @@ SCREENS.staff = () => {
       $$('[data-hire]').forEach(b=>b.onclick=()=>{
         const role = b.dataset.hire, cands = staffCandidates(d, role), rep = myTeam(d).rep; save();
         sheet(`<h3>CONTRATAR • ${STAFF_ROLES.find(r=>r.id===role).name.toUpperCase()}</h3>
-          <p class="muted" style="margin:-4px 0 10px">Lista desta semana. Não gostou? Em ${staffDaysToNew(d)} dia(s) aparecem outros nomes, com outras estrelas e salários.</p>
+          <p class="muted" style="margin:-4px 0 10px">Lista desta semana. Não gostou? Em ${staffDaysToNew(d)} dia(s) aparecem outros nomes, com outras estrelas e salários. Na assinatura o clube paga <b>luvas de ${STAFF_LUVAS} salários</b>; o salário entra no teto salarial (livre: ${moneyM(Math.max(0, wageRoom(d)))}/mês).</p>
           ${cands.map(c=>{ const fair = staffFair(c.lvl, rep), r = c.sal/fair;
-            return `<button class="row" data-c="${c.id}" style="height:auto;padding:12px 14px"><span style="flex:1;text-align:left"><b>${esc(c.name)}</b><br><span class="stars">${stars(c.lvl)}</span> <small class="sfair ${r<.92?'ok':r>1.1?'bad':''}">${r<.92?'abaixo do mercado':r>1.1?'acima do mercado':'preço de mercado'}</small></span><b>${moneyM(c.sal)}/mês</b></button>`; }).join('')}`,
+            return `<button class="row" data-c="${c.id}" style="height:auto;padding:12px 14px"><span style="flex:1;text-align:left"><b>${esc(c.name)}</b><br><span class="stars">${stars(c.lvl)}</span> <small class="sfair ${r<.92?'ok':r>1.1?'bad':''}">${r<.92?'abaixo do mercado':r>1.1?'acima do mercado':'preço de mercado'}</small></span><span style="text-align:right"><b>${moneyM(c.sal)}/mês</b><br><small class="muted">luvas ${moneyM(c.sal*STAFF_LUVAS)}</small></span></button>`; }).join('')}`,
           (bg,close)=>bg.querySelectorAll('[data-c]').forEach(r=>r.onclick=()=>{
-            const c = cands.find(x=>x.id===r.dataset.c); w.staff[role] = {...c, mor:72, wk:0};
+            const c = cands.find(x=>x.id===r.dataset.c), luvas = Math.round(c.sal*STAFF_LUVAS*1000)/1000;
+            if(w.money < luvas){ toast(`Caixa insuficiente para as luvas (${moneyM(luvas)})`); return; }
+            if(!fitsWage(d, c.sal)) return;
+            w.money -= luvas; w.staff[role] = {...c, mor:72, wk:0};
             w.staffPool.by[role] = cands.filter(x=>x!==c);
-            news(d,'briefcase',`${c.name} é o novo ${STAFF_ROLES.find(x=>x.id===role).name.toLowerCase()}.`); save(); close(); refresh(); toast('Contratado!');
+            news(d,'briefcase',`${c.name} é o novo ${STAFF_ROLES.find(x=>x.id===role).name.toLowerCase()} (luvas de ${moneyM(luvas)}).`); save(); close(); refresh(); toast(`Contratado! Luvas: ${moneyM(luvas)}`);
           }));
       });
       $$('[data-fire]').forEach(b=>b.onclick=()=>{

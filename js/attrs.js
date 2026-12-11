@@ -119,12 +119,13 @@ function attrPlan(p, k){
 const attrName = k => (PATTR.find(a=>a[0]===k) || GATTR.find(a=>a[0]===k) || [k,k])[1];
 function trainOf(d, p){ return (d.w.train||[]).find(t=>t.pid===p.id); }
 function trainLabel(t){ return t.kind==='attr' ? `${attrName(t.attr)} +${t.gain}` : `posição ${t.role}`; }
+let QUIET_NEWS = false;
 function startTraining(d, p, role){
   const w = d.w; w.train = w.train || [];
   if(trainOf(d, p)){ toast(`${p.name.split(' ')[0]} já está em treino`); return false; }
   const days = trainDays(p, role); if(!days) return false;
   w.train.push({pid:p.id, kind:'pos', role, total:days, left:days, start:w.date||0});
-  news(d,'dumbbell',`${p.name} começa a treinar como ${role} (cerca de ${Math.max(1,Math.round(days/7))} semanas).`);
+  if(!QUIET_NEWS) news(d,'dumbbell',`${p.name} começa a treinar como ${role} (cerca de ${Math.max(1,Math.round(days/7))} semanas).`);
   return true;
 }
 function startAttrTraining(d, p, k){
@@ -132,7 +133,7 @@ function startAttrTraining(d, p, k){
   if(trainOf(d, p)){ toast(`${p.name.split(' ')[0]} já está em treino`); return false; }
   const P = attrPlan(p, k); if(!P) return false;
   w.train.push({pid:p.id, kind:'attr', attr:k, gain:P.gain, total:P.days, left:P.days, start:w.date||0});
-  news(d,'dumbbell',`${p.name} começa a treinar ${attrName(k).toLowerCase()} (cerca de ${Math.max(1,Math.round(P.days/7))} semanas).`);
+  if(!QUIET_NEWS) news(d,'dumbbell',`${p.name} começa a treinar ${attrName(k).toLowerCase()} (cerca de ${Math.max(1,Math.round(P.days/7))} semanas).`);
   return true;
 }
 function stepTraining(d, days){

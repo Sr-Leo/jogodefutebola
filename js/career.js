@@ -54,7 +54,22 @@ const CROLES = [
   {id:'jov', name:'Promessa',   desc:'Jovem em formação', rank:2}
 ];
 const roleName = id => (CROLES.find(r=>r.id===id)||CROLES[2]).name;
-const wageOf = p => p.ctr && p.ctr.wage!=null ? p.ctr.wage : pWage(p);
+const wageOf = p => (p.ctr && p.ctr.wage!=null ? p.ctr.wage : pWage(p)) * (p.loanIn && p.loanIn.share!=null ? p.loanIn.share/100 : 1);   // emprestado: só a parte que nós pagamos
+/* ---------- orçamento: teto salarial (jogadores + comissão + novos) e verba de transferência (compras e empréstimos) ---------- */
+const payroll = d => d.w.squad.reduce((s,p)=>s+wageOf(p),0) + STAFF_ROLES.reduce((s,r)=>s+(d.w.staff[r.id] ? d.w.staff[r.id].sal : 0),0);
+function budgetFor(d){
+  const w = d.w, pay = payroll(d), cash = Math.max(0, w.money);
+  return {tr: Math.round(cash*.6*1000)/1000, sal: Math.round(Math.max(pay*1.05, pay + cash*.4/12)*1000)/1000, s: w.season};
+}
+function bud(d){ const w = d.w; if(!w.bud || w.bud.s !== w.season) w.bud = budgetFor(d); return w.bud; }
+const wageRoom = d => bud(d).sal - payroll(d);
+/* cabe na folha? (extra = aumento mensal que a contratação/renovação traz) */
+function fitsWage(d, extra){ if(extra <= .0005) return true; const r = wageRoom(d);
+  if(extra > r + .0005){ toast(`Estoura o teto salarial: sobra ${moneyM(Math.max(0,r))}/mês e isso pede ${moneyM(extra)}/mês. Ajuste o orçamento em Finanças.`); return false; } return true; }
+function fitsTransfer(d, amount){ const b = bud(d);
+  if(amount > b.tr + .0005){ toast(`Verba de transferência insuficiente: ${moneyM(Math.max(0,b.tr))} disponíveis. Ajuste o orçamento em Finanças.`); return false; } return true; }
+const spendTransfer = (d, v) => { const b = bud(d); b.tr = Math.round(Math.max(0, b.tr - v)*1000)/1000; };
+const addTransfer = (d, v) => { const b = bud(d); b.tr = Math.round((b.tr + v)*1000)/1000; };
 function startersAvg(d){ const ids = d.w.lineup.slots.filter(Boolean); return ids.length ? ids.reduce((s,id)=>s+(pById(d,id)||{ovr:60}).ovr,0)/ids.length : myTeam(d).str; }
 function expectedRole(d, p){
   if(p.age <= 20 && p.pot - p.ovr >= 8) return 'jov';
@@ -148,6 +163,8 @@ function negotiate(d, p, opts){
     bg.querySelector('[data-close]').onclick = ()=>{ close(); opts.onCancel && opts.onCancel(); };
     bg.querySelector('[data-send]').onclick = ()=>{
       if(luv() > d.w.money + .0001){ toast('Caixa insuficiente para as luvas'); return; }
+      { const share = opts.loan ? (opts.share ?? 100)/100 : 1, now = d.w.squad.includes(p) ? wageOf(p) : 0;
+        if(!fitsWage(d, monthly()*share - now)) return; }
       const rk = id => (CROLES.find(r=>r.id===id)||{rank:2}).rank;
       const offer = st.type==='prod' ? estProd() : wageFix();
       let s = (offer/demand - 1)*2.4 + [0,.14,.28,.48][[0,3,6,12].indexOf(st.luvas)];
@@ -219,9 +236,12 @@ function marketPick(d, p){
       bg.querySelector('[data-k="buy"]').onclick = ()=>{ close(); setTimeout(()=>buySheet(d, p, true), 280); }; });
 }
 function buySheet(d, p, noPre){
-  let pct = 100, pay = 'vista', mode = 'buy', loanType = 'opt', tries = 0;
+  let pct = 100, pay = 'vista', mode = 'buy', loanType = 'opt', tries = 0, share = 100;
   const fee = () => Math.round(p.ask*pct)/100;
-  const loanFee = () => p.ask*({simple:.09, opt:.06, mand:.03})[loanType];
+  // cada clube decide se cobra pelo empréstimo (e quanto): bem menos que uma venda
+  const lp = hashId(p.id+'loan') % 100, loanFree = lp < 35, loanRate = .02 + (lp % 7)*.006;
+  const loanFee = () => loanFree ? 0 : Math.round(p.ask*loanRate*({simple:1.3, opt:1, mand:.6})[loanType]*1000)/1000;
+  const wNow = pWage(p)*1.15;
   const loanBuy = () => p.ask*({simple:0, opt:1.05, mand:.95})[loanType];
   const total = () => fee()*(pay==='mensal'?1.05:pay==='tri'?1.04:1);
   const draw = bg => {
@@ -244,13 +264,18 @@ function buySheet(d, p, noPre){
         <button class="chip ${loanType==='simple'?'sel':''}" data-v="simple">Simples</button>
         <button class="chip ${loanType==='opt'?'sel':''}" data-v="opt">Com opção de compra</button>
         <button class="chip ${loanType==='mand'?'sel':''}" data-v="mand">Com obrigação de compra</button></div>
-      <div class="fi-row f3">${ff('Taxa agora', moneyM(loanFee()))}${ff('Compra no fim', loanType==='simple'?'—':moneyM(loanBuy()))}${ff('Duração', '1 temporada')}</div>
-      <p class="hint">${loanType==='simple'?'Ele volta ao clube de origem no fim da temporada.':loanType==='opt'?'No fim da temporada você decide se compra.':'A compra é automática no fim da temporada.'} Você paga o salário.</p>`;
+      <div class="fi-row f3">${ff('Taxa do empréstimo', loanFree ? 'Sem taxa' : moneyM(loanFee()))}${ff('Compra no fim', loanType==='simple'?'—':moneyM(loanBuy()))}${ff('Duração', '1 temporada')}</div>
+      <p class="hint">${loanFree ? `O ${esc(p.from)} empresta sem cobrar taxa.` : `O ${esc(p.from)} cobra taxa para emprestar.`} ${loanType==='simple'?'Ele volta ao clube de origem no fim da temporada.':loanType==='opt'?'No fim da temporada você decide se compra.':'A compra é automática no fim da temporada.'}</p>
+      <div class="fi-sec">Divisão do salário</div>
+      <div class="nrow"><span>Seu clube paga</span><div class="stepper sm"><button data-sh="-10">−</button><div class="val">${share}%</div><button data-sh="10">+</button></div></div>
+      <div class="fi-row">${ff(`${esc(me.short||me.name)} paga`, `${moneyM(wNow*share/100)}/mês`)}${ff(`${esc(p.from)} paga`, `${moneyM(wNow*(100-share)/100)}/mês`)}</div>
+      <p class="hint">Salário estimado ${moneyM(wNow)}/mês (o valor final sai na conversa com o jogador). Quanto menos você pagar, mais difícil o clube aceitar.</p>`;
     bg.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('sel', b.dataset.mode===mode));
     bindMoneyInputs(bg.querySelector('.bsx'), (k, vM)=>{ if(vM!=null){ const raw = vM/p.ask*100; pct = clamp(raw, 60, 140); if(raw<60) toast('Proposta muito baixa: o clube nem responde'); } draw(bg); },
       (k, dir)=>{ pct = clamp(Math.round(pct/5)*5 + dir*5, 60, 140); draw(bg); });
     bg.querySelectorAll('#pay .chip').forEach(b=>b.onclick=()=>{ pay=b.dataset.v; draw(bg); });
     bg.querySelectorAll('#lt .chip').forEach(b=>b.onclick=()=>{ loanType=b.dataset.v; draw(bg); });
+    bg.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{ share = clamp(share + +b.dataset.sh, 0, 100); draw(bg); });
   };
   const fc = clubByName(d, p.from), me = myTeam(d);
   sheet(`<div class="ficha">
@@ -258,7 +283,7 @@ function buySheet(d, p, noPre){
       <div class="fi-clubs"><div class="fi-club">${fc?crest(fc,34):''}<div><small>Clube cedente</small><b>${esc(p.from)}</b></div></div>${icon('arrow-right')}<div class="fi-club">${crest(me,34)}<div><small>Clube de destino</small><b>${esc(me.name)}</b></div></div></div>
       <div class="fi-row">${ff('Atleta', esc(p.name), 'wide')}${ff('Posição', posBadge(p.pos))}</div>
       <div class="fi-row f4">${ff('Idade', p.age)}${ff('Geral', p.ovr)}${ff('Contrato até', p.cy ? d.w.season + p.cy - 1 : '—')}${ff('Valor pedido', moneyM(p.ask))}</div>
-      <div class="fi-row">${ff('Salário pretendido', moneyM(pWage(p)*1.15))}${ff('Caixa do clube', moneyM(d.w.money))}</div>
+      <div class="fi-row">${ff('Salário pretendido', moneyM(pWage(p)*1.15))}${ff('Verba de transferência', moneyM(bud(d).tr))}</div>
       ${banned(d)?`<p class="fi-warn">${icon('ban')} Transferban: caixa negativo. Equilibre as contas para contratar.</p>`:''}
       ${p.cy===1?`<p class="fi-note">${icon('clock')} Contrato termina no fim da temporada${preOk(d,p)?' • pré-contrato direto com o jogador':' • pré-contrato a partir de 1º de julho'}</p>`:''}
       <div class="fi-sec">Modelo de transferência</div>
@@ -293,9 +318,10 @@ function buySheet(d, p, noPre){
       if(w.squad.length>=32){ toast('Elenco cheio (máx. 32)'); return; }
       const upfront = mode==='loan' ? loanFee() : pay==='vista' ? fee() : pay==='mensal' ? total()/6 : total()/4;
       if(upfront > w.money){ toast('Caixa insuficiente'); return; }
+      if(!fitsTransfer(d, mode==='loan' ? loanFee() : total())) return;
       if(bg._signing) return;
       const D = diffOf(d);
-      const ok = mode==='loan' ? Math.random() < ({simple:.5, opt:.62, mand:.8})[loanType] + D.market
+      const ok = mode==='loan' ? Math.random() < ({simple:.5, opt:.62, mand:.8})[loanType] + D.market + (share-100)/100*.7
                                : Math.random() < clamp((pct-72)/40 + D.market + (pay==='vista'?0:-.06), 0, 1);
       const rep = bg.querySelector('.fi-reply.cl');
       if(!ok){
@@ -316,15 +342,17 @@ function buySheet(d, p, noPre){
       rep.hidden = true;
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, p.from)]], 'Aprovado').then(()=>{
       close();
-      negotiate(d, p, {loan: mode==='loan', onDone: ()=>{
-        if(mode==='loan'){ w.money -= loanFee(); p.loanIn = {from:p.from, buy:loanBuy(), type:loanType}; }
+      negotiate(d, p, {loan: mode==='loan', share, onDone: ()=>{
+        if(mode==='loan'){ w.money -= loanFee(); spendTransfer(d, loanFee()); p.loanIn = {from:p.from, buy:loanBuy(), type:loanType, share}; }
+        else { spendTransfer(d, total()); }
+        if(mode==='loan'){}
         else if(pay==='vista') w.money -= fee();
         else { const n = pay==='mensal' ? 6 : 4, every = pay==='mensal' ? 1 : 3, part = total()/n;
           w.money -= part; (w.pay = w.pay || []).push({id:nid(), label:`${p.name} (${p.from})`, amount:part, every, left:n-1, next:every}); }
         const from = p.from; delete p.ask; delete p.from; delete p.cy;
         w.squad.push(p); dropFromSources(d, p); delete p.fromId;
         logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from, to:myTeam(d).name, fee: mode==='loan' ? loanFee() : fee(), kind: mode==='loan' ? 'empréstimo' : 'compra'});
-        news(d, mode==='loan'?'repeat':'pen-line', mode==='loan' ? `${p.name} chega emprestado pelo ${from}${loanType==='opt'?' com opção de compra':loanType==='mand'?' com obrigação de compra':''}.`
+        news(d, mode==='loan'?'repeat':'pen-line', mode==='loan' ? `${p.name} chega emprestado pelo ${from} (pagamos ${share}% do salário)${loanType==='opt'?' com opção de compra':loanType==='mand'?' com obrigação de compra':''}.`
           : `Reforço: ${p.name} (${p.pos}, ${p.ovr}) chega do ${from} por ${moneyM(fee())}${pay!=='vista'?' parcelado':''}.`);
         save(); refresh(); presentPlayer(d, p, {from, loan: mode==='loan'});
       }, onFail: ()=>{ save(); refresh(); }});
@@ -350,7 +378,7 @@ function sellNow(d, p){
   if(p.loanIn){ toast('Jogador emprestado não pode ser vendido'); return; }
   const buyer = buyerClub(d, p), offer = Math.round(pValue(p)*rnd(.72,1.05)*100)/100;
   confirmSheet('VENDA IMEDIATA',`${crest(buyer,40)}<br><b>${esc(buyer.name)}</b> paga <b>${moneyM(offer)}</b> agora por ${esc(p.name)} (valor de mercado ${moneyM(pValue(p))}).<br><small class="muted">Na lista de transferências você pode receber propostas melhores.</small>`,'Vender',()=>{
-    d.w.money += offer; removeFromSquad(d, p); logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:buyer.name, fee:offer, kind:'venda'});
+    d.w.money += offer; addTransfer(d, offer); removeFromSquad(d, p); logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:buyer.name, fee:offer, kind:'venda'});
     news(d,'arrow-left-right',`${p.name} foi vendido ao ${buyer.name} por ${moneyM(offer)}.`); save(); refresh(); toast('Venda concluída');
   }, false);
 }
@@ -428,7 +456,7 @@ function answerMsg(d, m, i){
       if(!p || !w.squad.includes(p)){ done('O jogador não está mais no elenco.'); break; }
       if(i===0){
         if(!w.window){ toast('A janela está fechada: a venda só pode ser feita com ela aberta'); return; }
-        w.money += m.amount; removeFromSquad(d, p); logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:m.club, fee:m.amount, kind:'venda'}); news(d,'arrow-left-right',`${p.name} vendido ao ${m.club} por ${moneyM(m.amount)}.`); done(`Vendido por ${moneyM(m.amount)}.`); toast('Venda concluída');
+        w.money += m.amount; addTransfer(d, m.amount); removeFromSquad(d, p); logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:m.club, fee:m.amount, kind:'venda'}); news(d,'arrow-left-right',`${p.name} vendido ao ${m.club} por ${moneyM(m.amount)}.`); done(`Vendido por ${moneyM(m.amount)}.`); toast('Venda concluída');
       } else if(i===1) done('Proposta recusada.');
       else { const ok = Math.random() < .5; if(ok){ m.amount = Math.round(m.amount*1.15*100)/100; m.text = m.text.replace(/<b>[^<]*<\/b>(?=[^<]*$)/, `<b>${moneyM(m.amount)}</b>`); m.opts = ['Aceitar','Recusar']; m.tag = 'Contraproposta aceita'; save(); refresh(); toast(`${m.club} topou ${moneyM(m.amount)}!`); }
         else done('Eles recusaram a contraproposta.'); }
@@ -442,7 +470,7 @@ function answerMsg(d, m, i){
       else done('Convite recusado.');
       break;
     case 'loanopt':
-      if(i===0){ if(w.money < p.loanIn.buy){ toast('Caixa insuficiente'); return; } w.money -= p.loanIn.buy; news(d,'pen-line',`${p.name} é comprado em definitivo por ${moneyM(p.loanIn.buy)}.`); delete p.loanIn; p.ctr.y = 3; done('Compra efetivada.'); }
+      if(i===0){ if(w.money < p.loanIn.buy){ toast('Caixa insuficiente'); return; } if(!fitsTransfer(d, p.loanIn.buy)) return; spendTransfer(d, p.loanIn.buy); w.money -= p.loanIn.buy; news(d,'pen-line',`${p.name} é comprado em definitivo por ${moneyM(p.loanIn.buy)}.`); delete p.loanIn; p.ctr.y = 3; done('Compra efetivada.'); }
       else { p.loanIn.back = true; done('Ele volta ao clube de origem no fim da temporada.'); }
       break;
     case 'renew':
@@ -454,12 +482,13 @@ function answerMsg(d, m, i){
       if(!s || s.id!==m.sid){ done('Ele já não está mais no clube.'); break; }
       const title = STAFF_ROLES.find(r=>r.id===m.role).name.toLowerCase();
       if(m.kind==='staffOffer'){
-        if(i===0){ s.sal = m.amount; s.mor = clamp(s.mor + 15, 0, 100); news(d,'handshake',`${s.name} fica no clube com salário de ${moneyM(m.amount)}.`); done(`Você cobriu a oferta: ${moneyM(m.amount)}/mês.`); }
+        if(i===0){ if(!fitsWage(d, m.amount - s.sal)) return; s.sal = m.amount; s.mor = clamp(s.mor + 15, 0, 100); news(d,'handshake',`${s.name} fica no clube com salário de ${moneyM(m.amount)}.`); done(`Você cobriu a oferta: ${moneyM(m.amount)}/mês.`); }
         else { const fine = s.sal*3; w.money += fine; w.staff[m.role] = null; news(d,'arrow-left-right',`${s.name} sai para ser ${title} do ${m.club}. O clube recebe ${moneyM(fine)}.`); done(`Liberado. O clube recebeu ${moneyM(fine)}.`); }
         break; }
-      if(i===0){ s.sal = m.amount; s.mor = clamp(s.mor + 20, 0, 100); done(`Aumento dado: ${moneyM(m.amount)}/mês.`); }
+      if(i===0){ if(!fitsWage(d, m.amount - s.sal)) return; s.sal = m.amount; s.mor = clamp(s.mor + 20, 0, 100); done(`Aumento dado: ${moneyM(m.amount)}/mês.`); }
       else if(i===1){ s.mor = clamp(s.mor - 18, 0, 100); done('Você recusou. Ele ficou chateado.'); }
       else { const mid = Math.round((s.sal + m.amount)/2*1000)/1000;
+        if(!fitsWage(d, mid - s.sal)) return;
         if(Math.random() < .55 + (s.mor-50)/200){ s.sal = mid; s.mor = clamp(s.mor + 8, 0, 100); done(`Ele aceitou o meio-termo: ${moneyM(mid)}/mês.`); }
         else { s.mor = clamp(s.mor - 10, 0, 100); done('Ele não aceitou o meio-termo.'); } }
       break; }
@@ -477,8 +506,17 @@ SCREENS.finance = () => {
   const parcelas = (w.pay||[]).filter(x=>x.next===1).reduce((s,x)=>s+x.amount,0);
   const net = w.tv + spons - wages - staff - loansM - parcelas;
   const room = Math.max(0, loanLimit(d) - debtOf(d));
+  const B = bud(d), pay = payroll(d), maxT = Math.max(0, B.tr + 12*(B.sal - pay));
   return { title:'Finanças', cls:'gridlist',
     html:`
+      <div class="card budc">
+        <div class="mh2">${icon('scale')}<div><b>Orçamento da temporada</b><small>Divida entre salários e transferências. A verba de transferência só serve para comprar e pegar emprestado; o teto salarial cobre elenco, comissão técnica e quem chegar.</small></div></div>
+        <div class="budk"><div><small>${icon('coins')} Transferências</small><b id="btr">${moneyM(B.tr)}</b></div><div><small>${icon('users')} Teto salarial</small><b id="bsal">${moneyM(B.sal)}/mês</b></div></div>
+        <input type="range" id="bslider" min="0" max="1000" step="1" value="${maxT ? Math.round(B.tr/maxT*1000) : 0}" ${maxT ? '' : 'disabled'}>
+        <div class="budl"><span>Mais para salários</span><span>Mais para transferências</span></div>
+        <div class="budu"><small>Folha atual ${moneyM(pay)}/mês • livre <b id="bfree">${moneyM(Math.max(0,B.sal-pay))}</b>/mês</small><div class="tbar"><i id="bbar" style="width:${Math.min(100, Math.round(pay/Math.max(.001,B.sal)*100))}%"></i></div></div>
+        <p class="hint" style="margin:6px 0 0">Tirar ${moneyM(5)} das transferências libera ${moneyM(5/12)}/mês na folha (vale por uma temporada). Vendas voltam para a verba de transferência; a diretoria refaz o orçamento a cada temporada.</p>
+      </div>
       <div class="kpis card"><div><small>Caixa</small><b class="${w.money<0?'neg':''}">${moneyM(w.money)}</b></div><div><small>Saldo previsto/mês</small><b class="${net<0?'neg':''}">${net>=0?'+':''}${moneyM(net)}</b></div><div><small>Dívida no banco</small><b>${moneyM(debtOf(d))}</b></div></div>
       ${banned(d)?`<p class="banwarn">${icon('ban')} TRANSFERBAN ATIVO: com o caixa negativo o clube não pode contratar.</p>`:''}
       <div class="sec-title">MÊS A MÊS</div>
@@ -502,6 +540,10 @@ SCREENS.finance = () => {
       ${(w.squad.filter(p=>p.loanIn).sort(bySquadOrder).map(p=>`<div class="card loan"><div><b>${esc(p.name)}</b><small class="muted"> • veio do ${esc(p.loanIn.from)} ${p.loanIn.type==='opt'?`• opção ${moneyM(p.loanIn.buy)}`:p.loanIn.type==='mand'?`• obrigação ${moneyM(p.loanIn.buy)}`:'• simples'}</small></div></div>`).join('') +
         (w.loanedOut||[]).map(x=>`<div class="card loan"><div><b>${esc(x.p.name)}</b><small class="muted"> • emprestado ao ${esc(x.to)} ${x.type==='opt'?`• opção ${moneyM(x.buy)}`:x.type==='mand'?`• obrigação ${moneyM(x.buy)}`:''}</small></div></div>`).join('')) || '<p class="empty">Nenhum empréstimo de jogador.</p>'}`,
     mount(){
+      const sl = $('#bslider'); if(sl) sl.oninput = ()=>{ const T = maxT*(+sl.value)/1000; B.tr = Math.round(T*1000)/1000; B.sal = Math.round((pay + (maxT - T)/12)*1000)/1000;
+        $('#btr').textContent = moneyM(B.tr); $('#bsal').textContent = moneyM(B.sal)+'/mês'; $('#bfree').textContent = moneyM(Math.max(0, B.sal-pay)); $('#bbar').style.width = Math.min(100, Math.round(pay/Math.max(.001,B.sal)*100))+'%'; };
+      if(sl) sl.onchange = ()=>save();
+      
       $$('#bank .chip').forEach(b=>b.onclick=()=>{ const v = +b.dataset.v, months = v > 4 ? 24 : 12, pay = v*(1+D.rate*months/12)/months;
         confirmSheet('EMPRÉSTIMO BANCÁRIO',`Você recebe <b>${moneyM(v)}</b> agora e paga <b>${months} parcelas de ${moneyM(pay)}</b> (juros de ${Math.round(D.rate*100)}% ao ano).`,'Pegar',()=>{
           w.money += v; (w.loans = w.loans||[]).push({id:nid(), amount:v, pay, left:months}); news(d,'landmark',`Clube pega ${moneyM(v)} emprestado no banco.`); save(); refresh(); }, false); });
@@ -838,7 +880,7 @@ function careerNewSeason(d){
   const w = d.w;
   // empréstimos que chegaram
   w.squad.slice().forEach(p=>{ if(!p.loanIn) return; const L = p.loanIn;
-    if(L.type==='mand' || (L.type==='opt' && L.bought)){ w.money -= L.buy; news(d,'pen-line',`${p.name} fica em definitivo: ${moneyM(L.buy)} pagos ao ${L.from}.`); delete p.loanIn; p.ctr.y = 3; }
+    if(L.type==='mand' || (L.type==='opt' && L.bought)){ w.money -= L.buy; spendTransfer(d, L.buy); delete L.share; news(d,'pen-line',`${p.name} fica em definitivo: ${moneyM(L.buy)} pagos ao ${L.from}.`); delete p.loanIn; p.ctr.y = 3; }
     else { removeFromSquad(d, p); news(d,'repeat',`${p.name} volta ao ${L.from} após o empréstimo.`); } });
   // emprestados que voltam (ou são comprados)
   (w.loanedOut||[]).forEach(x=>{ const bought = x.type==='mand' || (x.type==='opt' && Math.random() < .5);

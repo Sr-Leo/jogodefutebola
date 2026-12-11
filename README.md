@@ -53,6 +53,12 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Treinos em grupo, orçamento e empréstimos (v0.23.0)
+- **Treinos em grupo**: escolha o atributo (ou a posição), marque os jogadores (ou "Marcar todos") e mande treinar de uma vez. Quem já treina mostra o progresso na própria linha, com botão para parar; quem não pode fazer aquele treino aparece apagado com o motivo.
+- **Orçamento dividido** em Finanças: verba de transferência (só compras e empréstimos) e teto salarial (elenco, comissão técnica e novos contratados), com um controle deslizante para mudar a divisão. Vendas voltam para a verba; a diretoria refaz o orçamento a cada temporada. Contratações, renovações e aumentos que estouram o teto são bloqueados.
+- **Comissão técnica com luvas**: contratar custa 3 salários na hora, e o salário entra no teto salarial.
+- **Empréstimos**: cada clube decide se cobra taxa (bem menor que uma venda) ou empresta de graça; na ficha você define quanto do salário cada clube paga (quanto menos você pagar, mais difícil aceitarem).
+
 ### Treinos de atributo, comissão viva e instruções em campo (v0.22.0)
 - **Mapa de calor** nasce em cima do jogador e esquenta onde ele mais jogou.
 - **Adversário faz substituições** (3 a 5, às vezes já no intervalo): perdendo põe atacantes, ganhando segura com defensores; aparecem em campo com a bola parada.

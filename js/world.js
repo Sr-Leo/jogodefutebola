@@ -122,6 +122,7 @@ function fixLineup(d){
     const p = pById(d, id), why = unavailReason(p);
     if(why){ L.out[i] = {id, name: p ? p.name : (L.names||{})[id] || 'Jogador', why, role:s[0]}; L.slots[i] = null; changed = true; }
   });
+  if(d.mode==='treinador' && typeof fixBench==='function') fixBench(d);
   return changed;
 }
 /* vagas abertas na escalação (para o aviso e o bloco piscando) */
@@ -347,7 +348,7 @@ function autoPreset(d, back){
   const pr = w.presets[A.i]; if(!presetAvail(d, pr)) return;
   if(!back.some(p=>pr.slots.includes(p.id))) return;
   const L = w.lineup; if(L.formation===pr.formation && L.slots.join()===pr.slots.join()) return;
-  L.formation = pr.formation; L.style = pr.style; L.slots = pr.slots.slice();
+  L.formation = pr.formation; L.style = pr.style; L.slots = pr.slots.slice(); if(pr.bench) L.bench = pr.bench.slice(); fixBench(d);
   const who = back.filter(p=>pr.slots.includes(p.id)).map(p=>p.name.split(' ').slice(-1)[0]).join(', ');
   news(d,'users',`Escalação padrão (${A.i+1}) de volta: ${who} ${back.filter(p=>pr.slots.includes(p.id)).length>1?'voltaram':'voltou'} e o time titular está completo.`);
   w.presetNote = `Escalação padrão ${A.i+1} de volta: ${who} à disposição.`;

@@ -53,6 +53,12 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Banco de reservas e elenco (v0.29.0)
+- A escalação agora tem três partes na mesma tela: campo, banco de reservas (9 vagas) e elenco (quem fica fora da lista do jogo).
+- Só os 9 do banco podem entrar durante a partida.
+- Arraste entre campo, banco e elenco para trocar; arrastar do banco para a área do elenco libera a vaga.
+- Cartões coloridos por setor (goleiro, defesa, meio, ataque), com geral, posição, nome e energia. "Auto" monta o time e o banco (com goleiro e um de cada setor). Escalações salvas guardam também o banco.
+
 ### Escalação numa tela só (v0.28.1)
 - Trocas só pelo arrasto. O campo se ajusta ao tamanho da tela e o banco aparece inteiro em grade logo abaixo, sem rolar para o lado.
 - Toque num jogador mostra o que importa: geral na posição, energia, moral, números da temporada, atributos que pesam na posição e a instrução (para quem está em campo), com atalho para a ficha completa.

@@ -124,7 +124,7 @@ function newMatch(d){
     { const ids = d.w.lineup.slots.filter(Boolean); M.myLvl = ids.length ? ids.reduce((t,id)=>t+(pById(d,id)||{ovr:60}).ovr,0)/ids.length : myTeam(d).str; }
     M.style = d.w.lineup.style; M.slots = d.w.lineup.slots.slice(); M.formation = d.w.lineup.formation;
     M.E = {}; d.w.squad.forEach(p=>M.E[p.id]=p.energy);
-    M.played = new Set(M.slots); M.subs = 0; M.goalsBy = {};
+    M.played = new Set(M.slots); M.subs = 0; M.goalsBy = {}; M.bench = (d.w.lineup.bench||[]).filter(Boolean);
     M.tips = [];   // dicas do auxiliar só no intervalo (painel do intervalo)
     M.pst = {}; M.heat = {};
   } else {

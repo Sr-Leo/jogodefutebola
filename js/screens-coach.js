@@ -122,19 +122,19 @@ SCREENS.lineup = () => {
       ${(w.autoPre||{}).on ? `<div class="chips keep apre-i" id="apI"><span>Padrão:</span>${w.presets.map((p,i)=>`<button class="chip ${w.autoPre.i===i?'sel':''} ${p?'':'dis'}" data-v="${i}" ${p?'':'disabled'}>${i+1}${p?` • ${p.formation}`:''}</button>`).join('')}</div>` : ''}`,
     footer:`<button class="btn-ghost" id="auto">${icon('zap')} Auto</button><button class="btn-next" id="savep">Salvar ›</button>`,
     mount(){
-      bindChips('#fm', v=>{ L.formation=v; L.slots = autoLineup(d, v); save(); refresh(); });
+      bindChips('#fm', v=>{ L.formation=v; L.slots = autoLineup(d, v); fixBench(d); save(); refresh(); });
       bindChips('#sty', v=>{ L.style=v; save(); });
       $('#apOn').onclick=()=>{ w.autoPre = w.autoPre || {on:false, i:w.presets.findIndex(Boolean)}; w.autoPre.on = !w.autoPre.on; if(w.autoPre.i<0) w.autoPre.i = null; save(); refresh();
         toast(w.autoPre.on ? (w.autoPre.i==null ? 'Salve uma escalação para usar como padrão' : `Escalação ${w.autoPre.i+1} é a padrão`) : 'Escalação padrão automática desligada'); };
       $$('#apI .chip').forEach(b=>b.onclick=()=>{ w.autoPre.i = +b.dataset.v; save(); refresh(); toast(`Escalação ${w.autoPre.i+1} é a padrão`); });
-      $('#auto').onclick=()=>{ L.slots = autoLineup(d, L.formation); save(); refresh(); toast('Melhor escalação montada'); };
+      $('#auto').onclick=()=>{ L.slots = autoLineup(d, L.formation); autoBench(d); save(); refresh(); toast('Melhor time e banco montados'); };
       lineupDnD(d); fitLineup(); requestAnimationFrame(fitLineup);
       $$('.preset').forEach(b=>b.onclick=()=>{
         const p = w.presets[+b.dataset.p]; if(!p){ toast('Escalação vazia. Use “Salvar”.'); return; }
-        L.formation=p.formation; L.style=p.style; L.slots=p.slots.slice(); fixLineup(d); save(); refresh(); toast(`Escalação ${+b.dataset.p+1} carregada`);
+        L.formation=p.formation; L.style=p.style; L.slots=p.slots.slice(); if(p.bench) L.bench = p.bench.slice(); fixLineup(d); save(); refresh(); toast(`Escalação ${+b.dataset.p+1} carregada`);
       });
       $('#savep').onclick=()=>sheet(`<h3>SALVAR EM QUAL ESPAÇO?</h3>${w.presets.map((p,i)=>`<button class="row" data-s="${i}"><b>${i+1}</b>&nbsp; ${p?`Substituir (${p.formation})`:'Espaço vazio'}</button>`).join('')}`,
-        (bg,close)=>bg.querySelectorAll('[data-s]').forEach(r=>r.onclick=()=>{ w.presets[+r.dataset.s]={formation:L.formation,style:L.style,slots:L.slots.slice()}; if(w.autoPre && w.autoPre.i==null) w.autoPre.i = +r.dataset.s; save(); close(); refresh(); toast('Escalação salva'); }));
+        (bg,close)=>bg.querySelectorAll('[data-s]').forEach(r=>r.onclick=()=>{ w.presets[+r.dataset.s]={formation:L.formation,style:L.style,slots:L.slots.slice(),bench:(L.bench||[]).slice()}; if(w.autoPre && w.autoPre.i==null) w.autoPre.i = +r.dataset.s; save(); close(); refresh(); toast('Escalação salva'); }));
     }
   };
 };

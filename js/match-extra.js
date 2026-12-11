@@ -1,3 +1,5 @@
+/* só quem está no banco pode entrar (jogos antigos sem banco: todo o elenco) */
+const onBench = (M, p) => !M.bench || M.bench.includes(p.id);
 /* =========================================================
    PARTIDA — extras
    • gols dos outros jogos da rodada (alerta no canto)
@@ -146,7 +148,7 @@ function managePanel(title){
   const me = myTeam(d), my = M.home?M.sc[0]:M.sc[1], op = M.home?M.sc[1]:M.sc[0];
   const sel = M.htSel && M.slots.includes(M.htSel) ? M.htSel : null;
   const f = FORMATIONS[M.formation];
-  const bench = d.w.squad.filter(p=>!M.slots.includes(p.id) && !p.inj && !p.susp && !M.played.has(p.id));
+  const bench = d.w.squad.filter(p=>!M.slots.includes(p.id) && !p.inj && !p.susp && !M.played.has(p.id) && onBench(M, p));
   const selI = sel ? M.slots.indexOf(sel) : -1, selRole = selI>=0 ? f[selI][0] : null, selP = sel ? pById(d, sel) : null;
   // banco em ordem de posição: goleiro → atacante
   // com um jogador selecionado, o banco mostra só quem joga na posição dele (ou todos, se pedir para improvisar)
@@ -330,7 +332,7 @@ function injuryMinute(d, M, V, mySide){
   let r = Math.random()*tot, k = 0; while(k < w.length-1 && (r -= w[k]) > 0) k++;
   const o = on[k], p = pById(d, o.id);
   const out = Math.random() < .55;
-  const benchOk = d.w.squad.some(q=>!M.slots.includes(q.id) && !q.inj && !q.susp && !M.played.has(q.id));
+  const benchOk = d.w.squad.some(q=>!M.slots.includes(q.id) && !q.inj && !q.susp && !M.played.has(q.id) && onBench(M, q));
   const canSub = out && M.subs < 5 && benchOk;
   M.injBusy = true; M.injN = (M.injN||0) + 1;
   const apply = ()=>injuryResult(d, M, p, o.i, out, canSub, V, mySide);
@@ -347,7 +349,7 @@ function injuryResult(d, M, p, i, out, canSub, V, mySide){
   if(canSub && V){ M.forceSub = p.id; setTimeout(()=>{ if(MATCH!==M || M.over) return; M.htSel = p.id; managePanel(); }, 2000); return; }
   if(canSub){   // jogo sem campo (pular para o fim): o auxiliar faz a troca
     const role = FORMATIONS[M.formation][i][0];
-    const bench = d.w.squad.filter(q=>!M.slots.includes(q.id) && !q.inj && !q.susp && !M.played.has(q.id)).sort((a,b)=>(fitFor(b,role)-fitFor(a,role)));
+    const bench = d.w.squad.filter(q=>!M.slots.includes(q.id) && !q.inj && !q.susp && !M.played.has(q.id) && onBench(M, q)).sort((a,b)=>(fitFor(b,role)-fitFor(a,role)));
     const inn = bench[0]; (M.roleOf = M.roleOf || {})[p.id] = role; M.slots[i] = inn.id; M.played.add(inn.id); M.subs++;
     addEv(M, 'arrow-left-right', `Sai ${esc(p.name)} (lesionado), entra ${esc(inn.name)}.`, 'tipev'); return;
   }

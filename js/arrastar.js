@@ -5,27 +5,63 @@
    • campo → banco: troca com aquele reserva
    Toque simples continua abrindo a lista / instruções.
    ========================================================= */
-Object.assign(ICONS, {"move": "<path d=\"M12 2v20\" /> <path d=\"m15 19-3 3-3-3\" /> <path d=\"m19 9 3 3-3 3\" /> <path d=\"M2 12h20\" /> <path d=\"m5 9-3 3 3 3\" /> <path d=\"m9 5 3-3 3 3\" />"});
+Object.assign(ICONS, {"armchair": "<path d=\"M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3\" /> <path d=\"M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z\" /> <path d=\"M5 18v2\" /> <path d=\"M19 18v2\" />", "move": "<path d=\"M12 2v20\" /> <path d=\"m15 19-3 3-3-3\" /> <path d=\"m19 9 3 3-3 3\" /> <path d=\"M2 12h20\" /> <path d=\"m5 9-3 3 3 3\" /> <path d=\"m9 5 3-3 3 3\" />"});
 
+const BENCH_N = 9;
+/* banco: os 9 que podem entrar durante o jogo (goleiro + um de cada setor, depois os melhores) */
+function autoBench(d){
+  const L = d.w.lineup, pool = d.w.squad.filter(p=>!L.slots.includes(p.id) && !p.inj && !p.susp).sort((a,b)=>formOvr(b,b.pos)-formOvr(a,a.pos));
+  const out = [], take = f => { const p = pool.find(q=>!out.includes(q.id) && f(q)); if(p) out.push(p.id); };
+  take(p=>p.pos==='GOL'); ['ZAG','LD|LE','VOL|MC','MEI|MD|ME','ATA|SA|PD|PE'].forEach(g=>take(p=>g.split('|').includes(p.pos)));
+  pool.forEach(p=>{ if(out.length < BENCH_N && !out.includes(p.id) && !(p.pos==='GOL' && out.some(id=>pById(d,id).pos==='GOL'))) out.push(p.id); });
+  pool.forEach(p=>{ if(out.length < BENCH_N && !out.includes(p.id)) out.push(p.id); });
+  L.bench = Array.from({length:BENCH_N}, (_,k)=>out[k] || null);
+}
+function fixBench(d){
+  const L = d.w.lineup; if(!L) return;
+  if(!Array.isArray(L.bench)){ autoBench(d); return; }
+  L.bench = Array.from({length:BENCH_N}, (_,k)=>{ const id = L.bench[k], p = id && pById(d, id);
+    return p && d.w.squad.includes(p) && !L.slots.includes(id) && !p.inj && !p.susp && L.bench.indexOf(id)===k ? id : null; });
+}
+const SECT = pos => pos==='GOL' ? 'g' : ['ZAG','LD','LE'].includes(pos) ? 'df' : ['VOL','MC','MEI','MD','ME'].includes(pos) ? 'md' : 'at';
+function pCard(p, attr){
+  const out = p.inj || p.susp, e = Math.round(p.energy ?? 100), ec = e>=75 ? '#4caf78' : e>=50 ? '#e2b33c' : '#e0564a';
+  return `<button class="pc s-${SECT(p.pos)} ${out ? 'out' : ''}" ${attr}>
+    <span class="pc-o">${p.ovr}${out ? `<i class="pc-x">${p.inj ? icon('bandage') : 'S'}</i>` : ''}</span>
+    <span class="pc-p">${p.pos}</span><span class="pc-n">${esc(p.name.split(' ').slice(-1)[0])}</span>
+    <span class="pc-e"><i style="width:${out ? 0 : e}%;background:${ec}"></i></span></button>`;
+}
 function benchStrip(d){
-  const L = d.w.lineup, res = d.w.squad.filter(p=>!L.slots.includes(p.id)).sort(bySquadOrder);
-  const eCol = e => e>=75 ? '#4caf78' : e>=50 ? '#e2b33c' : '#e0564a';
-  return `<div class="bench"><div class="bench-h"><b>${icon('users')} Banco e elenco</b><small>${res.length} fora do time • arraste para trocar</small></div>
-    <div class="bench-grid">${res.map(p=>{ const out = p.inj || p.susp, e = Math.round(p.energy ?? 100);
-      return `<button class="bcard ${out ? 'out' : ''}" data-bid="${p.id}">
-        <span class="bc-o pr-${p.pos}">${p.ovr}${out ? `<i class="bc-x">${p.inj ? icon('bandage') : 'S'}</i>` : ''}</span>
-        <span class="bc-n"><i class="trp">${p.pos}</i>${esc(p.name.split(' ').slice(-1)[0])}</span>
-        <span class="teb"><i style="width:${out ? 0 : e}%;background:${eCol(e)}"></i></span>
-      </button>`; }).join('') || '<p class="muted" style="margin:6px 4px;grid-column:1/-1">Todo o elenco está em campo.</p>'}</div></div>`;
+  const L = d.w.lineup; fixBench(d);
+  const pool = d.w.squad.filter(p=>!L.slots.includes(p.id) && !L.bench.includes(p.id)).sort(bySquadOrder);
+  const n = L.bench.filter(Boolean).length, gk = L.bench.some(id=>id && pById(d,id).pos==='GOL');
+  return `<div class="lu-below">
+    <div class="dug"><div class="dug-h"><b>${icon('armchair')} Banco de reservas</b><small>${n}/${BENCH_N}${n && !gk ? ' • sem goleiro' : ''} • só eles entram no jogo</small></div>
+      <div class="dug-row">${L.bench.map((id,j)=>{ const p = id && pById(d, id);
+        return p ? pCard(p, `data-bj="${j}"`) : `<button class="pc empty" data-bj="${j}"><span class="pc-o">+</span><span class="pc-p">&nbsp;</span><span class="pc-n">vago</span><span class="pc-e"></span></button>`; }).join('')}</div></div>
+    <div class="pool"><div class="dug-h"><b>${icon('users')} Elenco</b><small>${pool.length ? `${pool.length} fora da lista do jogo` : 'todos relacionados'}</small></div>
+      <div class="pool-grid">${pool.map(p=>pCard(p, `data-bid="${p.id}"`)).join('') || '<p class="muted pool-empty">Arraste alguém do banco para cá para tirar da lista.</p>'}</div></div>
+  </div>`;
 }
 
 function lineupDnD(d){
   const L = d.w.lineup, scr = $('#screen');
   let drag = null, justDragged = false;
   const unavailable = id => { const p = pById(d, id); return !p || p.inj || p.susp; };
-  const srcOf = el => el.dataset.i != null ? {kind:'slot', i:+el.dataset.i, id:L.slots[+el.dataset.i]} : {kind:'bench', id:el.dataset.bid};
-  const targetAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('.pitch .tok, .bench .bcard'); };
-
+  const locOf = el => el.dataset.i != null ? {kind:'slot', i:+el.dataset.i} : el.dataset.bj != null ? {kind:'bench', j:+el.dataset.bj} : el.dataset.bid ? {kind:'pool', id:el.dataset.bid} : {kind:'area'};
+  const idAt = l => l.kind==='slot' ? L.slots[l.i] : l.kind==='bench' ? L.bench[l.j] : l.kind==='pool' ? l.id : null;
+  const setAt = (l, id) => { if(l.kind==='slot') L.slots[l.i] = id; else if(l.kind==='bench') L.bench[l.j] = id; };
+  const SEL = '.pitch .tok, .dug .pc, .pool .pc, .pool';
+  const targetAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(SEL); };
+  function validDrop(a, b){
+    if(!a || !b) return false;
+    const ia = idAt(a), ib = idAt(b);
+    if(a.kind==='pool' && (b.kind==='pool' || b.kind==='area')) return false;
+    if(b.kind==='area') return a.kind==='bench';                         // tirar do banco
+    if((b.kind==='slot' || b.kind==='bench') && unavailable(ia)) return false;
+    if(a.kind!=='pool' && ib && unavailable(ib)) return false;
+    return true;
+  }
   function start(st, e){
     const r = st.el.getBoundingClientRect();
     const g = st.el.cloneNode(true); g.className += ' dnd-ghost'; g.removeAttribute('style');
@@ -35,83 +71,67 @@ function lineupDnD(d){
     if(navigator.vibrate) try{ navigator.vibrate(12); }catch(_){}
     move(e);
   }
+  const clearOver = () => { if(drag && drag.over) drag.over.classList.remove('dnd-over','dnd-no'); };
   function move(e){
     if(!drag) return;
-    drag.g.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) scale(1.08)`;
-    const t = targetAt(e.clientX, e.clientY), ok = t && t!==drag.el && validDrop(drag.src, srcOf(t));
-    if(drag.over && drag.over!==t) drag.over.classList.remove('dnd-over','dnd-no');
-    if(t && t!==drag.el){ t.classList.add(ok ? 'dnd-over' : 'dnd-no'); drag.over = t; } else drag.over = null;
-    // rola a tela perto das bordas
+    drag.g.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px) scale(1.1)`;
+    const t = targetAt(e.clientX, e.clientY);
+    if(drag.over && drag.over!==t) clearOver();
+    if(t && t!==drag.el){ t.classList.add(validDrop(drag.src, locOf(t)) ? 'dnd-over' : 'dnd-no'); drag.over = t; } else drag.over = null;
     const R = scr.getBoundingClientRect();
-    if(e.clientY < R.top + 50) scr.scrollTop -= 10; else if(e.clientY > R.bottom - 50) scr.scrollTop += 10;
+    if(e.clientY < R.top + 40) scr.scrollTop -= 10; else if(e.clientY > R.bottom - 40) scr.scrollTop += 10;
   }
-  function validDrop(a, b){
-    if(!a || !b) return false;
-    if(a.kind==='bench' && b.kind==='bench') return false;
-    if(a.kind==='bench' && unavailable(a.id)) return false;
-    if(b.kind==='bench' && unavailable(b.id)) return false;
-    return true;
-  }
+  function stop(){ if(!drag) return; drag.g.remove(); drag.el.classList.remove('dnd-src'); clearOver(); document.body.classList.remove('dragging'); drag = null; }
   function drop(e){
-    const t = targetAt(e.clientX, e.clientY), a = drag.src, b = t && t!==drag.el ? srcOf(t) : null;
-    drag.g.remove(); drag.el.classList.remove('dnd-src'); if(drag.over) drag.over.classList.remove('dnd-over','dnd-no');
-    document.body.classList.remove('dragging'); drag = null;
+    const t = targetAt(e.clientX, e.clientY), a = drag.src, b = t && t!==drag.el ? locOf(t) : null; stop();
     if(!b) return;
-    if(!validDrop(a, b)){ toast(b.kind==='bench' || a.kind==='bench' ? 'Jogador lesionado ou suspenso não pode entrar.' : 'Troca inválida'); return; }
-    const nm = id => { const p = pById(d, id); return p ? p.name.split(' ').slice(-1)[0] : 'vaga'; };
-    let msg;
-    if(a.kind==='slot' && b.kind==='slot'){ [L.slots[a.i], L.slots[b.i]] = [L.slots[b.i], L.slots[a.i]]; msg = b.id ? `${nm(a.id)} ⇄ ${nm(b.id)}` : `${nm(a.id)} muda de posição`; }
-    else if(a.kind==='bench' && b.kind==='slot'){ L.slots[b.i] = a.id; msg = b.id ? `Entra ${nm(a.id)}, sai ${nm(b.id)}` : `${nm(a.id)} entra no time`; }
-    else if(a.kind==='slot' && b.kind==='bench'){ L.slots[a.i] = b.id; msg = a.id ? `Entra ${nm(b.id)}, sai ${nm(a.id)}` : `${nm(b.id)} entra no time`; }
-    if(L.out){ delete L.out[a.i]; if(b.i!=null) delete L.out[b.i]; }
-    const y = scr.scrollTop; save(); refresh(); scr.scrollTop = y; if(msg) toast(msg);
+    if(!validDrop(a, b)){ toast(b.kind==='area' ? 'Solte em cima de um jogador do elenco para trocar' : 'Lesionado ou suspenso não pode ser relacionado'); return; }
+    const nm = id => { const p = pById(d, id); return p ? p.name.split(' ').slice(-1)[0] : ''; };
+    const ia = idAt(a), ib = idAt(b);
+    setAt(b, ia); setAt(a, ib);                                            // troca as duas posições (o elenco é o que sobra)
+    const lab = l => l.kind==='slot' ? 'o time' : l.kind==='bench' ? 'o banco' : 'o elenco';
+    const msg = !ib ? `${nm(ia)} vai para ${b.kind==='area' ? 'o elenco' : lab(b)}` : `${nm(ia)} ⇄ ${nm(ib)}`;
+    if(L.out){ if(a.kind==='slot') delete L.out[a.i]; if(b.kind==='slot') delete L.out[b.i]; }
+    const y = scr.scrollTop; save(); refresh(); scr.scrollTop = y; toast(msg);
   }
 
-  $$('.pitch .tok, .bench .bcard').forEach(el=>{
-    const isBench = el.classList.contains('bcard');
+  $$('.pitch .tok, .dug .pc, .pool .pc').forEach(el=>{
     el.addEventListener('pointerdown', e=>{
       if(e.button && e.button!==0) return;
-      const st = {el, src: srcOf(el), x: e.clientX, y: e.clientY, id: e.pointerId, t: Date.now()};
-      if(!st.src.id && st.src.kind==='slot'){ }                // vaga vazia: só toque
-      let timer = null;
-      pending = st;
+      const src = locOf(el), id = idAt(src);
+      if(!id || (src.kind==='pool' && unavailable(id))) return;
+      const st = {el, src, x: e.clientX, y: e.clientY, id: e.pointerId};
       const mv = ev => {
         if(ev.pointerId!==st.id) return;
         if(drag){ ev.preventDefault(); move(ev); return; }
-        const dx = ev.clientX - st.x, dy = ev.clientY - st.y, dist = Math.hypot(dx, dy);
-        if(dist < 7) return;
-        if(!st.src.id){ cleanup(); return; }
-        clearTimeout(timer); start(st, ev); try{ el.setPointerCapture(st.id); }catch(_){}
+        if(Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 7) return;
+        start(st, ev); try{ el.setPointerCapture(st.id); }catch(_){}
       };
-      const up = ev => { if(ev.pointerId!==st.id) return; clearTimeout(timer);
-        if(drag){ justDragged = true; setTimeout(()=>justDragged = false, 60); drop(ev); }
-        cleanup(); };
-      const cleanup = () => { clearTimeout(timer); pending = null; window.removeEventListener('pointermove', mv, {passive:false}); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); };
-      const cancel = ev => { if(drag){ drag.g.remove(); drag.el.classList.remove('dnd-src'); if(drag.over) drag.over.classList.remove('dnd-over','dnd-no'); document.body.classList.remove('dragging'); drag = null; } cleanup(); };
-      window.addEventListener('pointermove', mv, {passive:false}); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
+      const up = ev => { if(ev.pointerId!==st.id) return; if(drag){ justDragged = true; setTimeout(()=>justDragged = false, 60); drop(ev); } cleanup(); };
+      const cancel = () => { stop(); cleanup(); };
+      const cleanup = () => { removeEventListener('pointermove', mv, {passive:false}); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
+      addEventListener('pointermove', mv, {passive:false}); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
     });
     el.addEventListener('click', e=>{
       if(justDragged){ e.preventDefault(); return; }
-      if(isBench){ playerQuick(d, pById(d, el.dataset.bid)); return; }
-      const i = +el.dataset.i, p = pById(d, L.slots[i]);
-      if(!p){ toast('Arraste um jogador do banco para esta vaga'); return; }
-      playerQuick(d, p, FORMATIONS[L.formation][i][0]);
+      const l = locOf(el), id = idAt(l);
+      if(!id){ toast(l.kind==='bench' ? 'Arraste um jogador do elenco para o banco' : 'Arraste um jogador do banco ou do elenco para esta vaga'); return; }
+      playerQuick(d, pById(d, id), l.kind==='slot' ? FORMATIONS[L.formation][l.i][0] : null);
     });
     el.addEventListener('contextmenu', e=>e.preventDefault());
   });
-  let pending = null;
 }
 
 /* campo do tamanho que sobra: campo + banco cabem juntos na tela */
 function fitLineup(){
-  const pitch = $('#screen.lineupgrid > .pitch'), bench = $('#screen .bench'); if(!pitch || !bench) return;
+  const pitch = $('#screen.lineupgrid > .pitch'), bench = $('#screen .lu-below'); if(!pitch || !bench) return;
   if(innerWidth > innerHeight && innerWidth >= 600){ pitch.style.height = ''; pitch.style.width = ''; return; }
   const scr = $('#screen'), top = pitch.getBoundingClientRect().top - scr.getBoundingClientRect().top + scr.scrollTop;
   const foot = ($('#footer') && $('#footer').offsetHeight) || 0;
   const avail = scr.clientHeight - top - bench.offsetHeight - foot - 12;
   const maxH = (scr.clientWidth - 24) * 4/3, h = Math.max(260, Math.min(maxH, avail));
   pitch.style.height = h + 'px'; pitch.style.width = (h*3/4) + 'px';
-  pitch.classList.toggle('sm', h*3/4 < 300);
+  pitch.classList.toggle('sm', h*3/4 < 330);
 }
 addEventListener('resize', ()=>{ if($('#screen.lineupgrid')) fitLineup(); });
 

@@ -10,13 +10,13 @@ Object.assign(ICONS, {"move": "<path d=\"M12 2v20\" /> <path d=\"m15 19-3 3-3-3\
 function benchStrip(d){
   const L = d.w.lineup, res = d.w.squad.filter(p=>!L.slots.includes(p.id)).sort(bySquadOrder);
   const eCol = e => e>=75 ? '#4caf78' : e>=50 ? '#e2b33c' : '#e0564a';
-  return `<div class="bench"><div class="bench-h"><b>${icon('users')} Banco e elenco</b><small>${res.length} fora do time</small></div>
-    <div class="bench-row">${res.map(p=>{ const out = p.inj || p.susp, e = Math.round(p.energy ?? 100);
+  return `<div class="bench"><div class="bench-h"><b>${icon('users')} Banco e elenco</b><small>${res.length} fora do time • arraste para trocar</small></div>
+    <div class="bench-grid">${res.map(p=>{ const out = p.inj || p.susp, e = Math.round(p.energy ?? 100);
       return `<button class="bcard ${out ? 'out' : ''}" data-bid="${p.id}">
-        <span class="bc-o">${p.ovr}</span>${posBadge(p.pos)}
-        <span class="bc-n">${esc(p.name.split(' ').slice(-1)[0])}</span>
-        ${out ? `<span class="bc-x">${p.inj ? icon('bandage') + ' lesão' : 'suspenso'}</span>` : `<span class="teb"><i style="width:${e}%;background:${eCol(e)}"></i></span>`}
-      </button>`; }).join('') || '<p class="muted" style="margin:6px 4px">Todo o elenco está em campo.</p>'}</div></div>`;
+        <span class="bc-o pr-${p.pos}">${p.ovr}${out ? `<i class="bc-x">${p.inj ? icon('bandage') : 'S'}</i>` : ''}</span>
+        <span class="bc-n"><i class="trp">${p.pos}</i>${esc(p.name.split(' ').slice(-1)[0])}</span>
+        <span class="teb"><i style="width:${out ? 0 : e}%;background:${eCol(e)}"></i></span>
+      </button>`; }).join('') || '<p class="muted" style="margin:6px 4px;grid-column:1/-1">Todo o elenco está em campo.</p>'}</div></div>`;
 }
 
 function lineupDnD(d){
@@ -64,8 +64,7 @@ function lineupDnD(d){
     else if(a.kind==='bench' && b.kind==='slot'){ L.slots[b.i] = a.id; msg = b.id ? `Entra ${nm(a.id)}, sai ${nm(b.id)}` : `${nm(a.id)} entra no time`; }
     else if(a.kind==='slot' && b.kind==='bench'){ L.slots[a.i] = b.id; msg = a.id ? `Entra ${nm(b.id)}, sai ${nm(a.id)}` : `${nm(b.id)} entra no time`; }
     if(L.out){ delete L.out[a.i]; if(b.i!=null) delete L.out[b.i]; }
-    const y = scr.scrollTop, bx = ($('.bench-row')||{}).scrollLeft || 0;
-    save(); refresh(); scr.scrollTop = y; const br = $('.bench-row'); if(br) br.scrollLeft = bx; if(msg) toast(msg);
+    const y = scr.scrollTop; save(); refresh(); scr.scrollTop = y; if(msg) toast(msg);
   }
 
   $$('.pitch .tok, .bench .bcard').forEach(el=>{
@@ -74,7 +73,7 @@ function lineupDnD(d){
       if(e.button && e.button!==0) return;
       const st = {el, src: srcOf(el), x: e.clientX, y: e.clientY, id: e.pointerId, t: Date.now()};
       if(!st.src.id && st.src.kind==='slot'){ }                // vaga vazia: só toque
-      let timer = isBench ? setTimeout(()=>{ if(!drag && pending===st){ start(st, {clientX:st.x, clientY:st.y}); try{ el.setPointerCapture(st.id); }catch(_){} } }, 320) : null;
+      let timer = null;
       pending = st;
       const mv = ev => {
         if(ev.pointerId!==st.id) return;
@@ -82,7 +81,6 @@ function lineupDnD(d){
         const dx = ev.clientX - st.x, dy = ev.clientY - st.y, dist = Math.hypot(dx, dy);
         if(dist < 7) return;
         if(!st.src.id){ cleanup(); return; }
-        if(isBench && Math.abs(dx) > Math.abs(dy)){ cleanup(); return; }       // gesto de rolar o banco
         clearTimeout(timer); start(st, ev); try{ el.setPointerCapture(st.id); }catch(_){}
       };
       const up = ev => { if(ev.pointerId!==st.id) return; clearTimeout(timer);
@@ -94,9 +92,55 @@ function lineupDnD(d){
     });
     el.addEventListener('click', e=>{
       if(justDragged){ e.preventDefault(); return; }
-      if(isBench) playerSheet(d, pById(d, el.dataset.bid)); else pickForSlot(d, +el.dataset.i);
+      if(isBench){ playerQuick(d, pById(d, el.dataset.bid)); return; }
+      const i = +el.dataset.i, p = pById(d, L.slots[i]);
+      if(!p){ toast('Arraste um jogador do banco para esta vaga'); return; }
+      playerQuick(d, p, FORMATIONS[L.formation][i][0]);
     });
     el.addEventListener('contextmenu', e=>e.preventDefault());
   });
   let pending = null;
+}
+
+/* campo do tamanho que sobra: campo + banco cabem juntos na tela */
+function fitLineup(){
+  const pitch = $('#screen.lineupgrid > .pitch'), bench = $('#screen .bench'); if(!pitch || !bench) return;
+  if(innerWidth > innerHeight && innerWidth >= 600){ pitch.style.height = ''; pitch.style.width = ''; return; }
+  const scr = $('#screen'), top = pitch.getBoundingClientRect().top - scr.getBoundingClientRect().top + scr.scrollTop;
+  const foot = ($('#footer') && $('#footer').offsetHeight) || 0;
+  const avail = scr.clientHeight - top - bench.offsetHeight - foot - 12;
+  const maxH = (scr.clientWidth - 24) * 4/3, h = Math.max(260, Math.min(maxH, avail));
+  pitch.style.height = h + 'px'; pitch.style.width = (h*3/4) + 'px';
+  pitch.classList.toggle('sm', h*3/4 < 300);
+}
+addEventListener('resize', ()=>{ if($('#screen.lineupgrid')) fitLineup(); });
+
+/* toque num jogador: o que importa para escalar */
+function playerQuick(d, p, role){
+  if(!p) return; ensureAttrs(p);
+  const w = d.w, onField = !!role, r = role || p.pos, gk = r==='GOL', s = pSS(p);
+  const W = ROLE_W[r] || {}, keys = Object.keys(W).sort((a,b)=>W[b]-W[a]).slice(0,6);
+  const e = Math.round(p.energy ?? 100), m = Math.round(p.mor ?? 70);
+  const bar = (v, c) => `<span class="pq-bar"><i style="width:${v}%;background:${c}"></i></span>`;
+  const ec = e>=75 ? '#4caf78' : e>=50 ? '#e2b33c' : '#e0564a', mc = m>=60 ? '#4caf78' : m>=40 ? '#e2b33c' : '#e0564a';
+  const here = Math.round(effOvr(p, r)), nat = p.ovr;
+  const status = p.inj ? `${icon('bandage')} Lesionado: ${p.inj} jogo(s)` : p.susp ? `${icon('ban')} Suspenso: ${p.susp} jogo(s)` : e < 60 ? `${icon('battery-low')} Cansado: rende menos` : '';
+  sheet(`<div class="pq">
+      <div class="pq-top">
+        <div class="pq-ph">${avatar(lookFor(p), 'jogador', myTeam(d))}</div>
+        <div class="pq-id"><b>${esc(p.name)}</b><span>${posBadge(p.pos)}${pos2Tags(p)} <small>${p.age} anos • ${p.ctr ? roleName(p.ctr.role) : 'Emprestado'}</small></span></div>
+        <div class="pq-ovr"><b>${here}</b><small>${onField ? (r===p.pos ? 'na posição' : `como ${r}`) : 'geral'}</small>${onField && r!==p.pos ? `<em>${nat} como ${p.pos}</em>` : ''}</div>
+      </div>
+      ${status ? `<div class="pq-warn">${status}</div>` : ''}
+      <div class="pq-bars"><div><small>Energia</small>${bar(e, ec)}<b>${e}%</b></div><div><small>Moral</small>${bar(m, mc)}<b>${m}</b></div></div>
+      <div class="pq-k">${[['Jogos', s.j], ...(gk ? [['S/ sofrer', s.cs]] : [['Gols', s.g], ['Assist.', s.a]]), ['Nota', s.j ? (s.rs/s.j).toFixed(1).replace('.', ',') : '-']].map(([l,v])=>`<div><small>${l}</small><b>${v}</b></div>`).join('')}</div>
+      <div class="pq-at"><small>Atributos que pesam ${onField ? `como ${r}` : `na posição`}</small>${keys.map(k=>`<div class="arow"><span>${attrName(k)}</span>${attrBar(p.at[k])}</div>`).join('')}</div>
+      ${onField ? instrChips(d, p, r) : ''}
+      <button class="btn-ghost" style="width:100%;margin-top:10px" data-full>${icon('id-card')} Ficha completa</button>
+    </div>`,
+  (bg, close)=>{
+    bg.querySelector('[data-full]').onclick = ()=>{ close(); setTimeout(()=>playerSheet(d, p), 200); };
+    bg.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{ setInstr(d, p.id, b.dataset.ins); save();
+      bg.querySelectorAll('[data-ins]').forEach(x=>x.classList.toggle('sel', x===b)); refresh(); toast(`${p.name.split(' ').slice(-1)[0]}: ${INSTR[b.dataset.ins].n.toLowerCase()}`); });
+  });
 }

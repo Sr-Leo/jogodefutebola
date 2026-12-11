@@ -103,7 +103,7 @@ SCREENS.lineup = () => {
   const rating = Math.round(lineupRating(d));
   return {
     title:'Escalação', cls:'lineupgrid', right:`<span class="rate">${rating}</span>`,
-    html:`${lineupHoles(d).length ? `<div class="holewarn">${icon('user-x')} ${lineupHoles(d).map(h=>h.name ? `<b>${esc(h.name)}</b> ${esc(h.why)}` : `vaga de <b>${h.role}</b> aberta`).join(' • ')}. Toque na vaga vermelha para escolher quem entra.</div>` : ''}
+    html:`${lineupHoles(d).length ? `<div class="holewarn">${icon('user-x')} ${lineupHoles(d).map(h=>h.name ? `<b>${esc(h.name)}</b> ${esc(h.why)}` : `vaga de <b>${h.role}</b> aberta`).join(' • ')}. Arraste um jogador do banco para a vaga vermelha.</div>` : ''}
       <div class="chips" id="fm" style="margin-bottom:10px">${Object.keys(FORMATIONS).map(k=>`<button class="chip ${L.formation===k?'sel':''}" data-v="${k}">${k}</button>`).join('')}</div>
       <div class="pitch">
         <div class="pl-line"></div><div class="pl-circle"></div><div class="pl-box top"></div><div class="pl-box bot"></div>
@@ -112,7 +112,7 @@ SCREENS.lineup = () => {
             <span class="tc">${p?Math.round(effOvr(p,role)):'!'}</span>${p && instrOf(d,p.id,role)!=='pad' ? `<span class="tins">${icon(INSTR[instrOf(d,p.id,role)].ic)}</span>` : ''}<span class="tn"><i class="trp">${role}</i>${p?esc(p.name.split(' ').slice(-1)[0]):'Escolher'}</span>${p ? `<span class="teb"><i style="width:${Math.round(p.energy??100)}%;background:${(p.energy??100)>=75?'#4caf78':(p.energy??100)>=50?'#e2b33c':'#e0564a'}"></i></span>` : ''}</button>`; }).join('')}
       </div>
       ${benchStrip(d)}
-      <p class="hint" style="margin:8px 0 0">${icon('move')} Arraste um jogador para outra posição ou para o banco (e do banco para o campo) para trocar. Toque para escolher da lista ou dar uma instrução.</p>
+      <p class="hint" style="margin:8px 0 0">${icon('move')} Arraste para trocar: entre posições, do banco para o campo ou do campo para o banco. Toque num jogador para ver as informações e dar instrução.</p>
       <div class="sec-title">ESTILO DE JOGO</div>
       <div class="chips" id="sty">${COACH_STYLES.map(s=>`<button class="chip ${L.style===s.id?'sel':''}" data-v="${s.id}">${icon(s.icon)} ${s.name} • desgaste ${s.tl}</button>`).join('')}</div>
       <div class="sec-title">ESCALAÇÕES SALVAS</div>
@@ -128,7 +128,7 @@ SCREENS.lineup = () => {
         toast(w.autoPre.on ? (w.autoPre.i==null ? 'Salve uma escalação para usar como padrão' : `Escalação ${w.autoPre.i+1} é a padrão`) : 'Escalação padrão automática desligada'); };
       $$('#apI .chip').forEach(b=>b.onclick=()=>{ w.autoPre.i = +b.dataset.v; save(); refresh(); toast(`Escalação ${w.autoPre.i+1} é a padrão`); });
       $('#auto').onclick=()=>{ L.slots = autoLineup(d, L.formation); save(); refresh(); toast('Melhor escalação montada'); };
-      lineupDnD(d);
+      lineupDnD(d); fitLineup(); requestAnimationFrame(fitLineup);
       $$('.preset').forEach(b=>b.onclick=()=>{
         const p = w.presets[+b.dataset.p]; if(!p){ toast('Escalação vazia. Use “Salvar”.'); return; }
         L.formation=p.formation; L.style=p.style; L.slots=p.slots.slice(); fixLineup(d); save(); refresh(); toast(`Escalação ${+b.dataset.p+1} carregada`);

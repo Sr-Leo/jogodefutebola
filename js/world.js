@@ -89,9 +89,11 @@ function genYouth(cc){
 }
 /* cansaço: até 70% quase não pesa; abaixo disso o rendimento cai cada vez mais rápido */
 function energyFactor(E){ E = E ?? 100; return clamp(1 - .0025*(100-E) - .00012*Math.max(0, 70-E)**2, .5, 1); }
-function effOvr(p, role){
+/* geral mostrado: só a média dos atributos na posição (quem não conhece a posição perde por falta de costume) */
+function effOvr(p, role){ return p ? roleOvr(p, role) : 30; }
+/* rendimento em campo: o geral pesa com cansaço e moral (usado na força do time e na escalação automática) */
+function formOvr(p, role){
   if(!p) return 30;
-  // pelos atributos na posição (quem não conhece a posição perde por falta de costume)
   return roleOvr(p, role) * energyFactor(p.energy) + ((p.mor ?? 70) - 70)/11;   // insatisfeito rende menos
 }
 /* ordem do elenco em qualquer tela: goleiro → atacante, e o melhor primeiro */
@@ -102,7 +104,7 @@ function autoLineup(d, formation){
   const order = slots.map((s,i)=>i).sort((a,b)=> (slots[a][0]==='GOL'?-1:0) - (slots[b][0]==='GOL'?-1:0));
   order.forEach(i=>{
     const role = slots[i][0];
-    const best = d.w.squad.filter(p=>!used.has(p.id) && !p.inj && !p.susp).sort((a,b)=>effOvr(b,role)-effOvr(a,role))[0];
+    const best = d.w.squad.filter(p=>!used.has(p.id) && !p.inj && !p.susp).sort((a,b)=>formOvr(b,role)-formOvr(a,role))[0];
     if(best){ res[i]=best.id; used.add(best.id); }
   });
   return res;
@@ -140,7 +142,7 @@ function warnUnavailable(d){
 }
 function lineupRating(d, slots = d.w.lineup.slots, formation = d.w.lineup.formation){
   const f = FORMATIONS[formation];
-  return f.reduce((s,sl,i)=>s+effOvr(pById(d,slots[i]), sl[0]),0)/f.length;
+  return f.reduce((s,sl,i)=>s+formOvr(pById(d,slots[i]), sl[0]),0)/f.length;
 }
 const staffLvl = (d, role) => (d.w.staff && d.w.staff[role]) ? d.w.staff[role].lvl : 0;
 function coachRating(d){ return lineupRating(d) + (d.w.meters.elenco-50)/12; }

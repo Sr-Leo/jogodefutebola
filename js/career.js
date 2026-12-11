@@ -682,7 +682,7 @@ function aiTransfers(d){
 }
 /* chegada dos pré-contratados na virada da temporada */
 function arrivePrecontracts(d){
-  const w = d.w; (w.precon||[]).forEach(p=>{ const from = p.joinFrom; delete p.joinFrom; delete p.cy; p.age++; w.squad.push(p); news(d,'file-signature',`${p.name} se apresenta: chega do ${from} pelo pré-contrato.`); });
+  const w = d.w; (w.precon||[]).forEach(p=>{ const from = p.joinFrom; delete p.joinFrom; delete p.cy; p.age++; joinHist(d, p, from); w.squad.push(p); news(d,'file-signature',`${p.name} se apresenta: chega do ${from} pelo pré-contrato.`); });
   w.precon = [];
 }
 

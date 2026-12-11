@@ -157,7 +157,7 @@ function buySheet(d, p){
               logTransfer(d, {name:q.name, pos:q.pos, ovr:q.ovr, from:me.name, to:from, fee:0, kind:'troca'});
               if(owner && w.tsq && w.tsq[owner.id]){ q.from = from; q.fromId = owner.id; q.cy = 3; q.ask = pValue(q); w.tsq[owner.id].ps.push(q); } });
           }
-          delete p.ask; delete p.from; delete p.cy; delete p.neg;
+          joinHist(d, p, from); delete p.ask; delete p.from; delete p.cy; delete p.neg;
           w.squad.push(p); dropFromSources(d, p); delete p.fromId;
           logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from, to:me.name, fee: mode==='loan' ? loanFee : cash, kind: mode==='loan' ? 'empréstimo' : swaps.length ? 'troca' : 'compra'});
           news(d, mode==='loan'?'repeat':'pen-line', mode==='loan'

@@ -96,37 +96,6 @@ SCREENS.squad = () => {
     }
   };
 };
-function playerSheet(d, p){
-  const avg = p.apps ? (p.rsum/p.apps).toFixed(1).replace('.',',') : '-';
-  const potTxt = p.age<=23 ? `${clamp(p.pot-randi(1,4),p.ovr,99)}–${clamp(p.pot+randi(1,4),p.ovr,99)}` : p.ovr;
-  sheet(`
-    <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${posBadge(p.pos)}<div style="flex:1"><h3 style="margin:0">${esc(p.name)}</h3><div class="muted">${nation(p.nat)[2]} ${nation(p.nat)[1]} • ${p.age} anos</div></div><div class="ovr big">${p.ovr}</div></div>
-    <div class="kpis card"><div><small>Potencial</small><b>${potTxt}</b></div><div><small>Valor</small><b>${moneyM(pValue(p))}</b></div><div><small>Salário/mês</small><b>${moneyM(wageOf(p))}</b></div></div>
-    ${p.ctr?`<div class="kpis card" style="margin-top:10px"><div><small>${p.ctr.type==='prod'?'Produtividade':'Contrato'}</small><b>${p.loanIn?'Empréstimo':`até ${d.w.season+p.ctr.y-1}`}</b></div><div><small>Função</small><b>${roleName(p.ctr.role)}</b></div><div><small>Moral</small><b>${Math.round(p.mor??70)}</b></div></div>`:''}
-    ${p.ctr && p.ctr.type==='prod' && !p.loanIn?`<p class="muted" style="margin:10px 0 0">${icon('trending-up')} Base ${moneyM(p.ctr.wage)} + ${moneyM(p.ctr.bApp)} por jogo + ${moneyM(p.ctr.bGoal)} por gol</p>`:''}
-    ${p.listed?`<p class="muted" style="margin:10px 0 0">${icon('tag')} Na lista de transferências por ${moneyM(p.listed)}</p>`:''}${p.loanIn?`<p class="muted" style="margin:10px 0 0">${icon('repeat')} Emprestado pelo ${esc(p.loanIn.from)}</p>`:''}
-    <div class="kpis card" style="margin-top:10px"><div><small>Jogos</small><b>${p.apps}</b></div><div><small>Gols</small><b>${p.goals}</b></div><div><small>Média</small><b>${avg}</b></div></div>
-    <div class="bars" style="margin:14px 0">${meterBar('Energia',p.energy,'battery-medium')}</div>
-    <div class="sec-title">POSIÇÕES</div>
-    <div class="posrow">${posBadge(p.pos)}<small>principal</small>${(p.pos2||[]).map(r=>`${posBadge(r)}`).join('')}${(d.w.train||[]).filter(t=>t.pid===p.id).map(t=>`<span class="trn">${icon('dumbbell')} treinando ${trainLabel(t)} • ${Math.round((1-t.left/t.total)*100)}%</span>`).join('')}</div>
-    <div class="sec-title">ATRIBUTOS</div>${attrsHTML(p)}
-    ${p.inj?`<p class="muted" style="margin-bottom:12px">${icon('bandage')} Lesionado por mais ${p.inj} rodada(s).</p>`:''}${p.susp?`<p class="muted" style="margin-bottom:12px"><span class="susp">SUSP</span> Suspenso por ${p.susp} jogo(s).</p>`:''}
-    ${p.loanIn ? `<button class="btn-ghost" style="width:100%" data-close>Fechar</button>` : `<div class="pacts">
-      <button class="pact" data-a="sell">${icon('coins')}<span>Vender já</span></button>
-      <button class="pact" data-a="list">${icon('tag')}<span>${p.listed?'Lista (editar)':'Pôr na lista'}</span></button>
-      <button class="pact" data-a="loan">${icon('repeat')}<span>Emprestar</span></button>
-      <button class="pact" data-a="renew">${icon('file-signature')}<span>Renovar</span></button></div>
-    <button class="btn-ghost" style="width:100%;margin-top:10px" data-a="train">${icon('dumbbell')} Treinar</button>
-    <button class="btn-ghost" style="width:100%;margin-top:10px" data-close>Fechar</button>`}`,
-  (bg,close)=>{
-    bg.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
-    bg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); const a = b.dataset.a;
-      if(a==='train'){ trainSheet(d, p); return; }
-      if(a==='sell') sellNow(d, p); else if(a==='list') listSheet(d, p); else if(a==='loan') loanOutSheet(d, p);
-      else negotiate(d, p, {renew:true, onDone:()=>{ delete p.leaving; news(d,'file-signature',`${p.name} renova até ${d.w.season+p.ctr.y-1}.`); save(); refresh(); toast('Contrato renovado'); }, onFail:()=>{ save(); }}); });
-  });
-}
-
 /* ---------------- ESCALAÇÃO ---------------- */
 SCREENS.lineup = () => {
   const d = draft, w = d.w, L = w.lineup, f = FORMATIONS[L.formation];
@@ -144,7 +113,7 @@ SCREENS.lineup = () => {
       </div>
       <p class="hint" style="margin:8px 0 0">Toque num jogador para trocar ou dar uma instrução (ir ao ataque, armar o jogo, marcar…). A barrinha mostra a energia.</p>
       <div class="sec-title">ESTILO DE JOGO</div>
-      <div class="chips" id="sty">${COACH_STYLES.map(s=>`<button class="chip ${L.style===s.id?'sel':''}" data-v="${s.id}">${icon(s.icon)} ${s.name}</button>`).join('')}</div>
+      <div class="chips" id="sty">${COACH_STYLES.map(s=>`<button class="chip ${L.style===s.id?'sel':''}" data-v="${s.id}">${icon(s.icon)} ${s.name} • desgaste ${s.tl}</button>`).join('')}</div>
       <div class="sec-title">ESCALAÇÕES SALVAS</div>
       <div class="presets">${w.presets.map((p,i)=>`<button class="preset ${p?'':'empty'}" data-p="${i}"><b>${i+1}</b><small>${p?`${p.formation}<br>${COACH_STYLES.find(s=>s.id===p.style).name}`:'Vazia'}</small></button>`).join('')}</div>
       <p class="hint">Toque numa escalação salva para carregar na hora.</p>`,
@@ -242,7 +211,7 @@ SCREENS.training = () => {
 function pickForSlot(d, i, all){
   const L = d.w.lineup, role = FORMATIONS[L.formation][i][0];
   const fit = d.w.squad.filter(p=>playsAt(p, role)), others = d.w.squad.filter(p=>!playsAt(p, role));
-  const list = (all ? others : fit).slice().sort((a,b)=>roleOvr(b,role)-roleOvr(a,role));
+  const list = (all ? others : fit).slice().sort(bySquadOrder);   // ordem de sempre: goleiro → atacante
   const curP = pById(d, L.slots[i]);
   sheet(`${curP && !all ? instrChips(d, curP, role) : ''}<h3>ESCOLHER • ${role}</h3><p class="muted" style="margin:-6px 0 10px">${all ? 'Improvisando: jogadores de outras posições (rendem menos aqui).' : `Jogadores que atuam como ${role}.`}</p>
     ${!list.length ? `<p class="empty">Ninguém do elenco joga como ${role}. Treine alguém na posição ou improvise.</p>` : ''}${list.map(p=>{ const at = L.slots.indexOf(p.id);

@@ -53,6 +53,13 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Ficha do atleta, descanso e geral pelos atributos (v0.26.0)
+- No elenco, tocar num jogador abre a ficha do atleta com foto e quatro abas: Resumo (contrato, números da temporada em todas as competições, energia e moral), Atributos, Carreira (temporada a temporada, clubes por onde passou e categoria de base) e Títulos (títulos coletivos e prêmios individuais).
+- Os jogadores descansam nos dias sem jogo: cerca de 3 dias recuperam uma partida. O desgaste por jogo depende do estilo (Ofensivo cansa mais, Retranca menos), e o nutricionista acelera a recuperação.
+- O geral mostrado é só a média dos atributos na posição; cansaço e moral pesam no rendimento em campo, não no número.
+- Atributos de goleiro em duas listas: Defesas e Saída e jogo com os pés.
+- Listas de escolha de jogador (inclusive ao improvisar) na ordem de sempre: goleiro → atacante.
+
 ### Cada jogador negocia do seu jeito (v0.25.1)
 - **Perfil de cada jogador** (mercenário, ambicioso, família, competidor + idade e momento): pesa diferente salário, luvas, garantia de jogar, duração, bônus, cláusula de saída e projeto para títulos. O empresário adianta o que ele valoriza; as respostas falam do que falta para ELE.
 - **Novas cláusulas**: cláusula de saída (um clube maior pode pagar e levar o jogador) e promessa de brigar por títulos (cobrada no fim da temporada: cumprida melhora a moral, quebrada derruba).

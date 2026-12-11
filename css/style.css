@@ -2221,3 +2221,38 @@ body.vmatch .htside{order:2} body.vmatch .htdet{order:3;overflow:visible}
 .swadd{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:5px;border:1.5px dashed #1f2a22;background:transparent;color:#14201a;font-weight:700;font-size:13px}
 .swadd .ic{width:15px;height:15px;color:#7a5c17}
 .fi-reply.info{background:#eef3f7;border-color:#9fb6c8;border-left-color:#3f6e94}
+
+/* ===== v0.26: ficha do atleta (elenco) ===== */
+.stb span small.stt{display:block;font-size:10px;font-weight:500;opacity:.7;line-height:1}
+.stb{height:auto;min-height:38px;padding-top:4px;padding-bottom:4px}
+.pfi .pf-tabs{display:grid;grid-template-columns:repeat(4,1fr);margin:8px 0 4px}
+.pfi .pf-tabs button{font-size:12.5px;padding:0 2px;min-height:32px}
+.pfi .pf-body{min-height:240px}
+.pf-k{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pf-k div{background:#ebe3cd;border:1px solid #cdbf9b;border-radius:3px;padding:4px 6px;text-align:center}
+.pf-k small{display:block;font-size:10px;color:#6b6656;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-k b{font:700 19px 'Barlow Condensed',sans-serif;color:#1f2a22}
+.pf-bars{display:grid;gap:6px;margin:10px 0 4px}
+.pf-bars>div{display:grid;grid-template-columns:86px 1fr 34px;align-items:center;gap:8px}
+.pf-bars small{display:flex;align-items:center;gap:4px;font-size:12px;color:#4a4637}.pf-bars small .ic{width:14px;height:14px}
+.pf-bars b{font:700 14px 'Barlow Condensed',sans-serif;color:#1f2a22;text-align:right}
+.pf-bar{height:8px;border-radius:4px;background:#d8ceb5;overflow:hidden}.pf-bar i{display:block;height:100%}
+.fi-note.bad{color:#a2362c}
+.pf-pos{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.pf-pos small{font-size:11px;color:#6b6656;margin-right:6px}
+.pfi .attrs .agrp small{color:#7a5c17}
+.pfi .arow span{color:#1f2a22}
+.pfi .abar{background:#d8ceb5;border-color:#cdbf9b}
+.pf-t{width:100%;border-collapse:collapse;font-size:12.5px;color:#1f2a22}
+.pf-t th{font:700 11px 'Barlow Condensed',sans-serif;letter-spacing:.6px;text-transform:uppercase;color:#6b6656;text-align:center;padding:2px 3px;border-bottom:1.5px solid #1f2a22}
+.pf-t th:nth-child(2),.pf-t td:nth-child(2){text-align:left}
+.pf-t td{text-align:center;padding:4px 3px;border-bottom:1px dashed #cdbf9b;font-variant-numeric:tabular-nums}
+.pf-t td:first-child{font-weight:700;white-space:nowrap}.pf-t td:first-child i{display:block;font-style:normal;font-size:9px;color:#7a5c17;text-transform:uppercase;font-weight:600}
+.pf-t tr.now td{background:#efe4c2}
+.pf-t tfoot td{font-weight:700;border-top:1.5px solid #1f2a22;border-bottom:0}
+.pf-c{display:flex;align-items:center;gap:5px;min-width:0}.pf-c svg{flex:0 0 auto}.pf-c em{font-style:normal;font-size:10px;color:#7a5c17}
+.pf-cl,.pf-tl{display:grid;gap:6px}
+.pf-cl>div,.pf-tl>div{display:flex;align-items:center;gap:9px;padding:5px 6px;background:#ebe3cd;border:1px solid #cdbf9b;border-radius:3px}
+.pf-cl span,.pf-tl span{display:flex;flex-direction:column;min-width:0}
+.pf-cl b,.pf-tl b{font-size:13.5px;color:#1f2a22}.pf-cl small,.pf-tl small{font-size:11.5px;color:#6b6656}
+.pf-tl .ic{width:20px;height:20px;color:#b8860b;flex:0 0 auto}
+.pfs .pacts{margin-top:10px}

@@ -86,7 +86,7 @@ function attrBar(v){ const c = v>=80 ? '#4caf78' : v>=65 ? '#d4af37' : v>=50 ? '
 function attrsHTML(p){
   ensureAttrs(p);
   const gk = p.pos==='GOL';
-  const rows = gk ? `<div class="agrp"><small>Goleiro</small>${GATTR.map(([k,n])=>`<div class="arow"><span>${n}</span>${attrBar(p.at[k])}</div>`).join('')}</div>`
+  const rows = gk ? [['Defesas',['ref','ela','mao']],['Saída e jogo com os pés',['sai','gpo','rep']]].map(([gn,ks])=>`<div class="agrp"><small>${gn}</small>${ks.map(k=>`<div class="arow"><span>${attrName(k)}</span>${attrBar(p.at[k])}</div>`).join('')}</div>`).join('')
     : Object.entries(ATTR_GROUPS).map(([g,gn])=>`<div class="agrp"><small>${gn}</small>${PATTR.filter(a=>a[2]===g).map(([k,n])=>`<div class="arow"><span>${n}</span>${attrBar(p.at[k])}</div>`).join('')}</div>`).join('');
   return `<div class="attrs">${rows}</div>`;
 }

@@ -285,8 +285,8 @@ function step(d, M){
   if(isCoach){
     const prep = staffLvl(d,'prep');
     const FF = FORMATIONS[M.formation] || [];
-    M.slots.forEach((id,i)=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32 + (M.E[id]<60 ? .06 : 0) + (instrFx(d, id, FF[i] && FF[i][0]).en||0))*(1-prep*0.07)); });
-    M.oppE = Math.max(30, (M.oppE ?? 100) - 0.25);
+    M.slots.forEach((id,i)=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32*styleTire(M.style) + (M.E[id]<60 ? .06 : 0) + (instrFx(d, id, FF[i] && FF[i][0]).en||0))*(1-prep*0.07)); });
+    M.oppE = Math.max(30, (M.oppE ?? 100) - 0.25*styleTire(M.oppStyle));
     // em campo, o cansaço deixa o botão mais lento
     if(M.view && !M.view.dead && M.min % 3 === 0){ const ms = M.home?0:1; M.slots.forEach((id,i)=>{ if(id) M.view.setEnergy(ms, i, M.E[id]); }); M.view.setEnergy(1-ms, -1, M.oppE); }
   }
@@ -636,7 +636,7 @@ function commitMatch(d, M){
       p.energy = M.E[id];
       if(M.E[id] < 60) M.ratings[id] = Math.round(clamp(M.ratings[id] - (60-M.E[id])/30, 1, 10)*10)/10;   // cansado rende menos
     });
-    squadSeasonStats(d, M);
+    squadSeasonStats(d, M); pStatTick(d, M);
     const ex = {played:[...M.played], goals:M.goalLog, others:M.others};
     M.pen = needPen(M, myG, opG) ? (M.home ? penalties(myTeam(d).str+2, M.opp.str) : penalties(M.opp.str+2, myTeam(d).str)) : null;
     if(M.comp==='est') finishEst(d, M, M.sc.slice(), M.pen, ex);
@@ -732,6 +732,7 @@ function seasonWrap(d){
     (w.trophies||[]).filter(x=>x.season===w.season).forEach(x=>lines.unshift(['trophy',`Título: ${x.name}`]));
     if(w.meters.diretoria<20 && !w.fired) lines.push(['circle-alert','A diretoria está muito insatisfeita. Melhore na próxima temporada.']);
     if(w.nextClub) lines.push(['briefcase',`Você assume o ${club(w.nextClub).name} na próxima temporada.`]);
+    pSeasonClose(d);
     w.history.push({season:w.season, pos, league:w.league.name, club:d.clubId, level:d.level,
       copa: natCupOf(d) ? cupStage(d, natCupOf(d)) : '—', cont: contCupOf(d) ? `${contCupOf(d).name.replace('Copa ','')}: ${cupStage(d, contCupOf(d))}` : '—', league:w.league.name});
     w.endInfo = {pos, exp, prize, bonus, board, lines};

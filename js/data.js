@@ -8,12 +8,14 @@ const NATIONS = [
   ['US','Estados Unidos','🇺🇸'],['JP','Japão','🇯🇵'],['NG','Nigéria','🇳🇬'],['AO','Angola','🇦🇴']
 ];
 const COACH_STYLES = [
-  {id:'retranca',name:'Retranca',icon:'shield',desc:'Linhas baixas, defesa sólida e poucos espaços.'},
-  {id:'ofensivo',name:'Ofensivo',icon:'zap',desc:'Pressão alta e muita gente no ataque.'},
-  {id:'posse',name:'Posse de bola',icon:'repeat',desc:'Toques curtos e controle do ritmo.'},
-  {id:'contra',name:'Contra-ataque',icon:'fast-forward',desc:'Recupera e sai em velocidade.'}
+  {id:'retranca',name:'Retranca',icon:'shield',tire:.85,tl:'baixo',desc:'Linhas baixas, defesa sólida e poucos espaços.'},
+  {id:'ofensivo',name:'Ofensivo',icon:'zap',tire:1.3,tl:'alto',desc:'Pressão alta e muita gente no ataque.'},
+  {id:'posse',name:'Posse de bola',icon:'repeat',tire:.95,tl:'médio',desc:'Toques curtos e controle do ritmo.'},
+  {id:'contra',name:'Contra-ataque',icon:'fast-forward',tire:1.12,tl:'médio',desc:'Recupera e sai em velocidade.'}
 ];
 /* quem leva vantagem sobre quem (pedra-papel-tesoura tático) */
+/* desgaste por estilo: pressão alta cansa mais, linhas baixas poupam */
+const styleTire = id => (COACH_STYLES.find(s=>s.id===id) || {tire:1}).tire;
 const STYLE_BEATS = {contra:'ofensivo', ofensivo:'retranca', retranca:'posse', posse:'contra'};
 const STYLE_MULT  = {ofensivo:{att:1.25,def:1.2}, retranca:{att:.75,def:.7}, posse:{att:1.0,def:.85}, contra:{att:.95,def:.95}};
 

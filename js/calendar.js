@@ -119,7 +119,7 @@ function stepDate(d, day){
   const w = d.w, m0 = dateOf(w.season, w.date||0).getMonth(), m1 = dateOf(w.season, day).getMonth();
   for(let m=m0+1; m<=m1; m++) monthTick(d);
   const days = Math.max(0, day - (w.date||0));
-  if(days && d.mode==='treinador' && w.squad){ const nutri = staffLvl(d,'nutri'); w.squad.forEach(p=>{ p.energy = clamp((p.energy??100) + days*(3.2 + nutri*.7), 0, 100); }); }   // recuperação por dia: sequência de jogos desgasta
+  if(days && d.mode==='treinador' && w.squad){ const nutri = staffLvl(d,'nutri'); w.squad.forEach(p=>{ p.energy = clamp((p.energy??100) + days*(8 + nutri*1.2), 0, 100); }); }   // descanso: ~3 dias recuperam um jogo; sequência de jogos ainda desgasta
   if(days) stepTraining(d, days);
   if(days && d.mode==='treinador'){ const w0 = Math.floor((w.date||0)/7), w1 = Math.floor(day/7); for(let k=0; k<Math.min(4, w1-w0); k++) staffWeek(d); }
   w.date = Math.max(w.date||0, day); syncLeagues(d);
@@ -187,6 +187,7 @@ function winTrophy(d, comp, name){
   const item = {comp, name, season:w.season, club:d.clubId};
   w.trophies.push(item); (w.clubTro[d.clubId] = w.clubTro[d.clubId] || []).push(item);
   news(d,'trophy',`CAMPEÃO! ${t.name} conquista a ${name} ${w.season}!`);
+  if(d.mode==='treinador' && w.squad) pTitles(d, name);
   if(d.mode==='treinador'){
     const prize = ({liga:0, copa:t.rep*0.8, cont:t.rep*2, est:t.rep*.3, super:t.rep*.4}[comp] || 0) * (d.level==='base'?.15:1);
     w.money += prize; payTitleBonus(d);

@@ -151,7 +151,7 @@ function managePanel(title){
   // banco em ordem de posição: goleiro → atacante
   // com um jogador selecionado, o banco mostra só quem joga na posição dele (ou todos, se pedir para improvisar)
   const fitBench = selRole ? bench.filter(p=>playsAt(p, selRole)) : bench;
-  const benchSorted = (selRole && !M.htAll ? fitBench : bench).slice().sort(selRole ? (a,b)=>effOvr(b,selRole)-effOvr(a,selRole) : bySquadOrder);
+  const benchSorted = (selRole && !M.htAll ? fitBench : bench).slice().sort(bySquadOrder);
   const aux = d.w.staff.aux, isHT = !!title;
   if(aux && isHT && !M.htTips) M.htTips = halftimeTips(d, M, aux);
   const st = sel ? pst(M, sel) : null, nota = sel ? liveRating(st, selRole) : null;
@@ -187,7 +187,7 @@ function managePanel(title){
               : M.htTips.length ? `<div class="tips">${M.htTips.map(T=>`<div class="tip1">${icon(T.icon)}<p>${T.text}</p></div>`).join('')}</div>`
               : '<p class="muted">"Está tudo certo, professor. Mantém assim."</p>'}</div>
           <div class="card htsty htin"><div class="sec">${icon('clipboard-list')} ESTILO DE JOGO</div>
-            <div class="stygrid">${COACH_STYLES.map(x=>`<button class="stb ${M.style===x.id?'sel':''}" data-sty="${x.id}">${icon(x.icon)}<span>${x.name}</span></button>`).join('')}</div></div>`}
+            <div class="stygrid">${COACH_STYLES.map(x=>`<button class="stb ${M.style===x.id?'sel':''}" data-sty="${x.id}">${icon(x.icon)}<span>${x.name}<small class="stt">desgaste ${x.tl}</small></span></button>`).join('')}</div></div>`}
       </div>
     </div>`;
   box.querySelectorAll('.tok').forEach(t=>t.onclick=()=>{ M.htAll = false; M.htSel = M.htSel===t.dataset.id ? null : t.dataset.id; managePanel(title); });

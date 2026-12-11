@@ -177,6 +177,39 @@ function showHighlight(d, M, kind, o, mySide){
   el.className = 'mhl'; el.innerHTML = html; void el.offsetWidth; el.className = 'mhl show '+kind;
   clearTimeout(el._t); el._t = setTimeout(()=>{ el.className = 'mhl'; }, 1350);
 }
+/* o adversário também mexe no time: 3 a 5 trocas, a maioria entre 55' e 85' (às vezes já no intervalo).
+   Perdendo, ele põe atacantes; ganhando, segura com defensores. Cada troca renova um pouco o fôlego deles. */
+function planOppSubs(){
+  const n = Math.random() < .55 ? 3 : Math.random() < .5 ? 4 : 5, mins = [];
+  if(Math.random() < .3) mins.push(46);
+  while(mins.length < n) mins.push(randi(55, 86));
+  return mins.sort((a,b)=>a-b);
+}
+function oppSubMinute(d, M){
+  if(!M.oppNames || !M.oppFormation) return;
+  M.oppSubPlan = M.oppSubPlan || planOppSubs(); M.oppSubs = M.oppSubs || 0; M.oppPlayed = M.oppPlayed || new Set();
+  const due = M.oppSubPlan.filter(m=>m===M.min).length; if(!due || M.oppSubs >= 5) return;
+  const f = FORMATIONS[M.oppFormation], my = M.home?M.sc[0]:M.sc[1], op = M.home?M.sc[1]:M.sc[0];
+  const want = op < my ? ['ATA','SA','PD','PE','MEI'] : op > my && M.min > 70 ? ['ZAG','VOL','LD','LE','MC'] : null;
+  const L = [];
+  for(let k=0;k<due && M.oppSubs<5;k++){
+    const cand = f.map((r,i)=>({i, r:r[0]})).filter(o=>o.r!=='GOL' && !(M.oppOff && M.oppOff.has(o.i)) && !M.oppPlayed.has(o.i) && !L.some(x=>x.idx===o.i));
+    if(!cand.length) break;
+    const w = cand.map(o=>(want && want.includes(o.r) ? 3 : 1) * (['ATA','SA','PD','PE','MEI','MD','ME'].includes(o.r) ? 1.4 : 1));
+    let x = Math.random()*w.reduce((a,b)=>a+b,0), c = cand[0]; for(let j=0;j<cand.length;j++){ x -= w[j]; if(x<=0){ c = cand[j]; break; } }
+    const out = M.oppNames[c.i], inn = genName(M.opp.cc||'br').name;
+    M.oppNames[c.i] = inn; M.oppPlayed.add(c.i); M.oppSubs++;
+    if(M.oppAt) M.oppAt[c.i] = genAttrs(c.r, clamp(Math.round(M.opp.str + rnd(-6, 2)), 40, 92));
+    M.oppE = Math.min(100, (M.oppE ?? 100) + 3);
+    L.push({out, inn, idx:c.i, team:M.opp.short, at:M.oppAt && M.oppAt[c.i]});
+  }
+  if(!L.length) return;
+  const V = M.view && !M.view.dead && !M.skip ? M.view : null, os = M.home?1:0;
+  const show = ()=> L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ V.setName(os, o.idx, o.inn); if(o.at) V.setAttrs(os, o.idx, o.at); V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
+      addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted'); };
+    if(V) setTimeout(go, i*1450); else go(); });
+  if(V){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
+}
 /* trocas feitas no intervalo/comando aparecem uma a uma quando o jogo volta */
 function flushSubBanners(d, M, now){
   const L = M.subBanners || []; M.subBanners = [];
@@ -248,7 +281,7 @@ function step(d, M){
   const myG = M.home?M.sc[0]:M.sc[1], opG = M.home?M.sc[1]:M.sc[0];
   const os = oppStyleFor(M.min, opG, myG); if(os && os!==M.oppStyle){ M.oppStyle = os; if(!M.skip) addEv(M,'repeat',`${esc(M.opp.short)} muda para ${COACH_STYLES.find(s=>s.id===os).name.toLowerCase()}.`,'muted'); }
   if(!M.st) initDiscipline(M);
-  let myR = myRatingNow(d,M) + (M.home?2:0) - (isCoach ? 0 : 4.5*M.myRed), opR = M.opp.str*energyFactor(M.oppE) + (M.home?0:2) - 4.5*M.oppRed;
+  let myR = myRatingNow(d,M) + (M.home?2:0) + (isCoach ? staffLvl(d,'ana')*.5 : 0) - (isCoach ? 0 : 4.5*M.myRed), opR = M.opp.str*energyFactor(M.oppE) + (M.home?0:2) - 4.5*M.oppRed;
   if(isCoach){
     const prep = staffLvl(d,'prep');
     const FF = FORMATIONS[M.formation] || [];
@@ -264,6 +297,7 @@ function step(d, M){
   M.possSum += poss; M.possN++;
   if(isCoach) playerMinute(d, M, poss/100);
   if(isCoach) injuryMinute(d, M, M.view && !M.view.dead && !M.skip ? M.view : null, M.home?0:1);
+  if(isCoach) oppSubMinute(d, M);
   otherGoalsAt(M);
   const mi = M.home?0:1, oi = M.home?1:0;
   const V3 = isCoach && M.view && !M.view.dead && !M.skip ? M.view : null;
@@ -289,7 +323,7 @@ function step(d, M){
     if(of){ const cand = of.map((x,k)=>({k, w: x[0]==='GOL' || (M.oppOff && M.oppOff.has(k)) ? 0 : SCORER_W[x[0]] * Math.pow(Math.max(20, ((M.oppAt||[])[k]||{fin:60}).fin)/70, 2.2)}));
       let r = Math.random()*cand.reduce((s,c)=>s+c.w,0); for(const c of cand){ r -= c.w; if(r<=0 && c.w>0){ si = c.k; break; } } }
     if(goal===null){ const myGk = isCoach ? pById(d, M.slots[FORMATIONS[M.formation].findIndex(x=>x[0]==='GOL')]) : null;
-      goal = Math.random() < p.cB * finF((M.oppAt||[])[si], M.opp.str) * gkF(myGk && ensureAttrs(myGk).at, M.myLvl); }
+      goal = Math.random() < p.cB * finF((M.oppAt||[])[si], M.opp.str) * gkF(myGk && ensureAttrs(myGk).at, M.myLvl) * (1 - staffLvl(d,'gkc')*.025); }
     let who = M.oppNames && si>=0 ? M.oppNames[si] : pick(teamStars(d, M.opp));
     const apply = (kind, idx)=>{ if(idx!=null && M.oppNames && M.oppNames[idx]) who = M.oppNames[idx]; if(isCoach) gkStat(d, M, goal, kind); if(goal){ M.sc[oi]++; M.goalLog.push({m:M.min, t:M.opp.id, n:who}); addEv(M,'ball',`Gol do ${esc(M.opp.name)}${who?` (${esc(who)}${origin==='penalty'?', de pênalti':origin==='freekick'?', de falta':''})`:''}.`,'bad'); }
       else if(V3 || Math.random()<.3) addEv(M,'hand', ({save:`Nosso goleiro faz grande defesa em ${origin==='penalty'?'pênalti':'chute'} de ${esc(who)}.`, post:`Na trave! ${esc(M.opp.short)} quase marca.`, wide:`${esc(who)} chuta para fora.`, over:`${esc(who)} isola a bola.`})[kind] || `${esc(M.opp.short)} assusta, mas a defesa segura.`,'muted');

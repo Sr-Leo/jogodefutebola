@@ -103,26 +103,34 @@ Object.assign(SCREENS, {
   /* 4. Personalização */
   look(){
     const d = draft, L = d.look, isCoach = d.mode==='treinador';
-    const swatches = (id, arr, cur) => `<div class="chips" id="${id}">${arr.map(c=>`<button class="sw ${c===cur?'sel':''}" data-v="${c}" style="background:${c}"></button>`).join('')}</div>`;
-    const chips = (id, arr, cur) => `<div class="chips" id="${id}">${arr.map(([k,v])=>`<button class="chip ${k===cur?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div>`;
+    d._lt = d._lt || 'rosto';
+    const swatches = (id, arr, cur) => `<div class="chips keep swrow" id="${id}">${arr.map(c=>`<button class="sw ${c===cur?'sel':''}" data-v="${c}" style="background:${c}"></button>`).join('')}</div>`;
+    const opts = (id, arr, cur) => `<div class="chips keep optg" id="${id}">${arr.map(([k,v])=>`<button class="chip ${k===cur?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div>`;
+    const grp = (title, body) => `<div class="lkg"><div class="lkt">${title}</div>${body}</div>`;
+    const tabs = [['rosto','smile','Rosto'],['cabelo','sparkles','Cabelo'],['roupa','shirt', isCoach ? 'Roupa' : 'Camisa']];
     return {
-      title:'Visual', cls:'lookgrid',
+      title:'Visual', cls:'lookgrid lk2',
       step:[2, 4],
       html:`
         <div class="preview"><div class="stage" id="pv">${avatar(L,d.mode)}</div><button class="random" id="rnd" aria-label="Aleatório">${icon('dices')}</button></div>
-        <div class="field"><label>Tom de pele</label>${swatches('lSkin',SKINS,L.skin)}</div>
-        <div class="field"><label>Cabelo</label>${chips('lHair',HAIRS,L.hair)}</div>
-        <div class="field"><label>Cor do cabelo</label>${swatches('lHc',HAIR_COLORS,L.hairColor)}</div>
-        <div class="field"><label>Barba</label>${chips('lBeard',BEARDS,L.beard)}</div>
-        ${isCoach ? `
-          <div class="field"><label>Roupa à beira do campo</label>${chips('lOut',OUTFITS,L.outfit)}</div>
-          <div class="field"><label>Óculos</label>${chips('lGl',GLASSES,L.glasses)}</div>`
-        : `
-          <div class="field"><label>Número da camisa</label>
-            <div class="stepper"><button id="nMinus">−</button><div class="val" id="nVal">${L.number}</div><button id="nPlus">+</button></div></div>`}`,
+        <div class="seg s3 lktabs" id="lkt">${tabs.map(([k,ic,n])=>`<button data-t="${k}" class="${d._lt===k?'sel':''}">${icon(ic)} <span>${n}</span></button>`).join('')}</div>
+        <div class="lkp card" data-p="rosto" ${d._lt!=='rosto'?'hidden':''}>
+          ${grp('Tom de pele', swatches('lSkin',SKINS,L.skin))}
+          ${grp('Barba', opts('lBeard',BEARDS,L.beard))}
+          ${isCoach ? grp('Óculos', opts('lGl',GLASSES,L.glasses)) : ''}
+        </div>
+        <div class="lkp card" data-p="cabelo" ${d._lt!=='cabelo'?'hidden':''}>
+          ${grp('Estilo', opts('lHair',HAIRS,L.hair))}
+          ${grp('Cor', swatches('lHc',HAIR_COLORS,L.hairColor))}
+        </div>
+        <div class="lkp card" data-p="roupa" ${d._lt!=='roupa'?'hidden':''}>
+          ${isCoach ? grp('Roupa à beira do campo', opts('lOut',OUTFITS,L.outfit))
+            : grp('Número da camisa', `<div class="stepper"><button id="nMinus">−</button><div class="val" id="nVal">${L.number}</div><button id="nPlus">+</button></div>`)}
+        </div>`,
       footer:`<button class="btn-next" id="next">Próximo ›</button>`,
       mount(){
         const redraw = ()=> $('#pv').innerHTML = avatar(L,d.mode);
+        $$('#lkt [data-t]').forEach(b=>b.onclick=()=>{ d._lt = b.dataset.t; $$('#lkt [data-t]').forEach(x=>x.classList.toggle('sel', x===b)); $$('.lkp').forEach(p=>p.hidden = p.dataset.p!==d._lt); });
         const bindSw = (id,key)=> document.querySelectorAll(id+' .sw').forEach(b=>b.onclick=()=>{ L[key]=b.dataset.v; document.querySelectorAll(id+' .sw').forEach(x=>x.classList.toggle('sel',x===b)); redraw(); });
         bindSw('#lSkin','skin'); bindSw('#lHc','hairColor');
         bindChips('#lHair', v=>{L.hair=v; redraw();});

@@ -449,6 +449,20 @@ function answerMsg(d, m, i){
       if(i===0){ negotiate(d, p, {renew:true, onDone: ()=>{ news(d,'file-signature',`${p.name} renova contrato por ${p.ctr.y} ${p.ctr.y===1?'ano':'anos'}.`); done(`Renovado até ${w.season + p.ctr.y}.`); }}); return; }
       else { p.leaving = true; done('Ele sai de graça no fim do contrato.'); }
       break;
+    case 'staffRaise': case 'staffOffer': {
+      const s = w.staff[m.role];
+      if(!s || s.id!==m.sid){ done('Ele já não está mais no clube.'); break; }
+      const title = STAFF_ROLES.find(r=>r.id===m.role).name.toLowerCase();
+      if(m.kind==='staffOffer'){
+        if(i===0){ s.sal = m.amount; s.mor = clamp(s.mor + 15, 0, 100); news(d,'handshake',`${s.name} fica no clube com salário de ${moneyM(m.amount)}.`); done(`Você cobriu a oferta: ${moneyM(m.amount)}/mês.`); }
+        else { const fine = s.sal*3; w.money += fine; w.staff[m.role] = null; news(d,'arrow-left-right',`${s.name} sai para ser ${title} do ${m.club}. O clube recebe ${moneyM(fine)}.`); done(`Liberado. O clube recebeu ${moneyM(fine)}.`); }
+        break; }
+      if(i===0){ s.sal = m.amount; s.mor = clamp(s.mor + 20, 0, 100); done(`Aumento dado: ${moneyM(m.amount)}/mês.`); }
+      else if(i===1){ s.mor = clamp(s.mor - 18, 0, 100); done('Você recusou. Ele ficou chateado.'); }
+      else { const mid = Math.round((s.sal + m.amount)/2*1000)/1000;
+        if(Math.random() < .55 + (s.mor-50)/200){ s.sal = mid; s.mor = clamp(s.mor + 8, 0, 100); done(`Ele aceitou o meio-termo: ${moneyM(mid)}/mês.`); }
+        else { s.mor = clamp(s.mor - 10, 0, 100); done('Ele não aceitou o meio-termo.'); } }
+      break; }
     default: done(label);
   }
 }

@@ -147,12 +147,60 @@ function coachRating(d){ return lineupRating(d) + (d.w.meters.elenco-50)/12; }
 
 /* ---------- comissão técnica ---------- */
 const STAFF_FIRST = ['Paulo','Ricardo','Sérgio','Marcos','Fernando','Cláudio','Renato','Adriana','Beatriz','Juliana','Carla','Eduardo','Roberto','Márcia'];
+const staffFair = (lvl, rep) => (0.012*lvl*lvl + 0.01)*(0.6+rep*0.15);
 function genStaff(role, lvl, rep){
-  return {id:nid(), role, name: pick(STAFF_FIRST)+' '+pick(LAST_BR), lvl, sal: Math.round((0.012*lvl*lvl + 0.01)*(0.6+rep*0.15)*1000)/1000};
+  return {id:nid(), role, name: pick(STAFF_FIRST)+' '+pick(LAST_BR), lvl, sal: Math.round(staffFair(lvl, rep)*rnd(.78, 1.28)*1000)/1000, mor:70, wk:0};
 }
+/* candidatos: lista nova toda semana (dá para esperar alguém mais barato ou com mais estrelas) */
+const weekOf = d => Math.floor((d.w.date||0)/7);
 function staffCandidates(d, role){
-  const rep = myTeam(d).rep;
-  return [randi(1,2), randi(2,4), randi(3,5)].map(l=>genStaff(role,l,rep));
+  const w = d.w, rep = myTeam(d).rep, wk = weekOf(d);
+  if(!w.staffPool || w.staffPool.wk !== wk || w.staffPool.s !== w.season) w.staffPool = {wk, s:w.season, by:{}};
+  const P = w.staffPool.by;
+  if(!P[role]){ const n = randi(3,4), top = clamp(2 + rep*.6 + rnd(-1, 1.2), 2, 5);
+    P[role] = Array.from({length:n}, ()=>genStaff(role, clamp(Math.round(rnd(1, top+.4)), 1, 5), rep)).sort((a,b)=>a.lvl-b.lvl || a.sal-b.sal); }
+  return P[role];
+}
+const staffDaysToNew = d => 7 - ((d.w.date||0) % 7);
+/* semana da comissão: satisfação pelo desempenho do time e pelo salário; pedidos de aumento, propostas de outros clubes, demissões */
+const STAFF_CLUBS = d => [...(d.w.league ? d.w.league.teams : []), ...CLUBS].filter(c=>c.id!==d.clubId);
+function staffWeek(d){
+  const w = d.w; if(d.mode!=='treinador' || !w.staff) return;
+  const F = (w.form||[]).slice(-5), ppg = F.length ? F.reduce((a,b)=>a+b,0)/F.length : 1.4, rep = myTeam(d).rep;
+  const psi = staffLvl(d,'psi'); if(psi) w.squad.forEach(p=>{ p.mor = clamp((p.mor??70) + (70-(p.mor??70))*.02*psi, 0, 100); });
+  STAFF_ROLES.forEach(R=>{
+    const s = w.staff[R.id]; if(!s) return;
+    s.wk = (s.wk||0) + 1; s.mor = s.mor ?? 70;
+    const pay = s.sal / staffFair(s.lvl, rep);
+    s.mor = clamp(s.mor + (ppg - 1.35)*2.2 + (pay - 1)*3 + (65 - s.mor)*.03 + rnd(-1, 1), 0, 100);
+    const pending = inbox(d).some(m=>!m.done && m.sid===s.id);
+    if(pending) return;
+    const title = R.name.toLowerCase();
+    // insatisfeito demais: pede as contas
+    if(s.mor < 18 && Math.random() < .5){
+      w.staff[R.id] = null; news(d,'user-x',`${s.name} pede demissão do cargo de ${title}.`);
+      addMsg(d, {kind:'info', icon:'user-x', from:s.name, tag:'Comissão técnica', text:`"Professor, não dá mais. Estou deixando o cargo de ${title}." O cargo está vago: veja os candidatos em Comissão técnica.`}); return;
+    }
+    // o time vai bem: os bons são cobiçados por outros clubes
+    const poach = s.wk >= 8 ? .006*s.lvl*s.lvl*(ppg >= 1.8 ? 1.6 : ppg < 1 ? .5 : 1) : 0;
+    if(Math.random() < poach){
+      const c = pick(STAFF_CLUBS(d)), offer = Math.round(s.sal*rnd(1.25, 1.6)*1000)/1000;
+      if(s.mor < 45){ w.staff[R.id] = null; news(d,'arrow-left-right',`${s.name} deixa o clube para ser ${title} do ${c.name}.`);
+        addMsg(d, {kind:'info', icon:'arrow-left-right', from:s.name, tag:'Comissão técnica', text:`Recebi um convite do <b>${esc(c.name)}</b> e aceitei. Obrigado pela oportunidade. O cargo de ${title} está vago.`}); return; }
+      addMsg(d, {kind:'staffOffer', sid:s.id, role:R.id, club:c.name, amount:offer, icon:'arrow-left-right', from:s.name, tag:'Proposta por funcionário',
+        text:`O <b>${esc(c.name)}</b> quer levar ${esc(s.name)} (${title}, ${s.lvl}★) e oferece <b>${moneyM(offer)}/mês</b>. Ele fica se você cobrir o salário; se liberar, o clube recebe uma multa de ${moneyM(s.sal*3)}.`,
+        opts:['Cobrir o salário','Liberar']}); return;
+    }
+    // pedido de aumento: quem rende bem num time que ganha, ou quem anda insatisfeito
+    const lastAsk = s.ask || 0, okTime = (w.date||0) - lastAsk > 60 || s.askS !== w.season;
+    const raise = okTime && s.wk >= 6 ? (ppg >= 1.8 && s.lvl >= 3 ? .07 : s.mor < 45 ? .06 : .01) : 0;
+    if(Math.random() < raise){
+      const amt = Math.round(s.sal*rnd(1.15, 1.35)*1000)/1000; s.ask = w.date||0; s.askS = w.season;
+      addMsg(d, {kind:'staffRaise', sid:s.id, role:R.id, amount:amt, icon:'coins', from:s.name, tag:'Pedido de aumento',
+        text:`"${ppg >= 1.6 ? 'O time está voando e meu trabalho tem parte nisso' : 'Estou me sentindo desvalorizado aqui'}. Quero passar de ${moneyM(s.sal)} para <b>${moneyM(amt)}/mês</b>." — ${esc(s.name)}, ${title}.`,
+        opts:['Dar o aumento','Recusar','Oferecer meio-termo']});
+    }
+  });
 }
 
 /* ---------- patrocínios ---------- */
@@ -203,8 +251,9 @@ function refreshMarket(d){
   const foreign = CLUBS.filter(c=>c.league!==t.league);
   d.w.market = Array.from({length:36},()=>{
     const from = Math.random()<.6 ? pick(others) : pick(foreign);
-    const p = d.level==='base' ? genPlayer(pick(Object.keys(SQUAD_SHAPE)), t.str+rnd(-10,9), from.cc||'br', 16, 19)
-                               : genPlayer(pick(Object.keys(SQUAD_SHAPE)), t.str+rnd(-13,6), from.cc||'br');
+    const olh = staffLvl(d,'olh');   // bom olheiro encontra gente melhor
+    const p = d.level==='base' ? genPlayer(pick(Object.keys(SQUAD_SHAPE)), t.str+rnd(-10,9)+olh, from.cc||'br', 16, 19)
+                               : genPlayer(pick(Object.keys(SQUAD_SHAPE)), t.str+rnd(-13,6)+olh*1.2, from.cc||'br');
     p.from = from.name; p.cy = Math.random()<.22 ? 1 : randi(2,4);   // anos de contrato restantes no clube atual
     p.ask = Math.round(pValue(p)*rnd(1,1.3)*(p.cy===1?.75:1)*100)/100;
     return p;
@@ -304,7 +353,7 @@ function postMatch(d, outcome, home, extra={}, gf, ga){
       if(played.has(p.id)){
         p.mApps = (p.mApps||0) + 1; p.mor = clamp((p.mor ?? 70) + 1.5 + (p.bench>=3 ? 3 : 0), 0, 100); p.bench = 0;
         if(d.mode==='treinador'){ if(p.injMatch){ p.inj = p.injMatch; delete p.injMatch; news(d,'bandage',`${p.name} se lesionou na partida e desfalca o time por ${p.inj} jogo(s).`); } }
-        else if(Math.random() < 0.025*(1-nutri*0.12)){ p.inj = randi(1,4); news(d,'bandage',`${p.name} se lesionou e desfalca o time por ${p.inj} jogo(s).`); }
+        else if(Math.random() < 0.025*(1-nutri*0.12)*(1-staffLvl(d,'med')*.1)){ p.inj = randi(1,4); news(d,'bandage',`${p.name} se lesionou e desfalca o time por ${p.inj} jogo(s).`); }
       }
     });
     // satisfação: quem tem status de titular/importante e não joga fica insatisfeito (pior a cada jogo seguido no banco)
@@ -312,10 +361,11 @@ function postMatch(d, outcome, home, extra={}, gf, ga){
       if(played.has(p.id) || p.inj || p.susp || p.loanIn) return;
       const role = p.ctr ? p.ctr.role : 'rod'; p.bench = (p.bench||0) + 1;
       const base = {imp:3, tit:2.2, rod: p.bench>=4 ? .5 : 0, res:0, pro:0, jov:0}[role] ?? 0;
-      const before = p.mor ?? 70; p.mor = clamp(before - base*Math.min(2, 1 + Math.max(0, p.bench-2)*.25), 0, 100);
+      const before = p.mor ?? 70; p.mor = clamp(before - base*Math.min(2, 1 + Math.max(0, p.bench-2)*.25)*(1 - staffLvl(d,'psi')*.12), 0, 100);
       if(before >= 40 && p.mor < 40 && ['imp','tit'].includes(role)) news(d,'frown',`${p.name} está insatisfeito: tem status de ${roleName(role).toLowerCase()}, mas está há ${p.bench} jogo(s) sem entrar.`);
     });
     w.press = {pending:false, ctx:outcome};   // coletivas desativadas por enquanto
+    w.form = (w.form || []).concat(outcome==='win' ? 3 : outcome==='draw' ? 1 : 0).slice(-8);   // forma recente (pesa na comissão técnica)
     w.mGames = (w.mGames||0) + 1;
     const D = diffOf(d); if(outcome==='loss') M.diretoria = clamp(M.diretoria - 3*(1/D.board - 1), 0, 100);
   }

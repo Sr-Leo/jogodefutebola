@@ -9,6 +9,14 @@ const PALETTES = [
   {id:'vinho',   n:'Vinho e Ouro',   d:'Bordô de clube tradicional com dourado.',         bg:[345, .95, 1.05], ac:[44, 1]},
   {id:'grafite', n:'Grafite e Lima', d:'Cinza escuro neutro com verde-limão.',            bg:[215, .2, 1.12],  ac:[78, 1.05]},
   {id:'oceano',  n:'Petróleo e Coral', d:'Azul-petróleo com coral.',                       bg:[190, 1, 1.05],   ac:[9, 1.08]},
+  {id:'roxo',    n:'Roxo e Ouro',    d:'Roxo real com dourado, cara de final.',             bg:[272, .9, 1.1],   ac:[44, 1]},
+  {id:'prata',   n:'Carbono e Prata', d:'Preto fosco com prata, bem sóbrio.',               bg:[220, .08, 1.15], ac:[220, .06, 1.12]},
+  {id:'celeste', n:'Celeste e Amarelo', d:'Azul celeste escuro com amarelo-canário.',      bg:[203, .95, 1.15], ac:[52, 1.15, 1.05]},
+  {id:'rubro',   n:'Rubro-Negro',    d:'Preto com vermelho vivo.',                         bg:[0, .25, .95],    ac:[356, 1.15, .95]},
+  {id:'cafe',    n:'Café e Creme',   d:'Marrom café com creme, estilo retrô.',             bg:[26, .55, 1.12],  ac:[38, .55, 1.12]},
+  {id:'menta',   n:'Menta e Rosa',   d:'Verde-água escuro com rosa choque.',                bg:[170, .85, 1.05], ac:[330, 1.05, 1.05]},
+  {id:'tricolor',n:'Grená e Verde',  d:'Grená com verde-folha, clássico tricolor.',         bg:[350, .7, 1.05],  ac:[140, .9, .95]},
+  {id:'safira',  n:'Safira e Gelo',  d:'Azul safira com branco gelo.',                     bg:[226, 1, 1.1],    ac:[200, .35, 1.25]},
 ];
 function rgb2hsl(r,g,b){ r/=255; g/=255; b/=255; const mx = Math.max(r,g,b), mn = Math.min(r,g,b), l = (mx+mn)/2; if(mx===mn) return [0,0,l];
   const d = mx-mn, s = l>.5 ? d/(2-mx-mn) : d/(mx+mn); let h = mx===r ? (g-b)/d + (g<b?6:0) : mx===g ? (b-r)/d + 2 : (r-g)/d + 4; return [h*60, s, l]; }
@@ -21,7 +29,7 @@ function palRGB(r,g,b,P){
   const [h,s,l] = rgb2hsl(r,g,b);
   if(h>=95 && h<=178 && s>=.1 && l<=.36) return hsl2rgb(P.bg[0] + (h-145)*.4, cl01(s*P.bg[1]), cl01(l*P.bg[2]));       // fundos e placas
   if(h>=95 && h<=178 && s<.36 && l>.36) return hsl2rgb(P.bg[0] + (h-145)*.4, cl01(s*Math.min(1,P.bg[1]+.1)), l);        // textos apagados esverdeados
-  if(h>=28 && h<=62 && s>=.28) return hsl2rgb(P.ac[0] + (h-45)*.5, cl01(s*P.ac[1]), l);                                  // dourados
+  if(h>=28 && h<=62 && s>=.28) return hsl2rgb(P.ac[0] + (h-45)*.5, cl01(s*P.ac[1]), l < .3 ? l : cl01(l*(P.ac[2]||1)));       // dourados
   return [r,g,b];
 }
 const hx2 = v => v.toString(16).padStart(2,'0');
@@ -62,7 +70,7 @@ function visualSheet(){
     <div class="fldg"><button class="palb ${v?'sel':''}" data-f="v">${icon('smartphone')}<span><b>Em pé</b><small>Jogo de baixo para cima</small></span></button>
       <button class="palb ${!v?'sel':''}" data-f="h">${icon('rotate-ccw')}<span><b>Deitado</b><small>Tela gira na partida</small></span></button></div>
     <div class="sec-title">PALETA DE CORES</div>
-    <div class="palg">${PALETTES.map(P=>`<button class="palb ${cur===P.id?'sel':''}" data-p="${P.id}"><span class="sw">${sw(P)}</span><span><b>${P.n}</b><small>${P.d}</small></span></button>`).join('')}</div>
+    <div class="palg">${PALETTES.map(P=>`<button class="palb pc ${cur===P.id?'sel':''}" data-p="${P.id}"><span class="sw">${sw(P)}</span><span><b>${P.n}</b><small>${P.d}</small></span></button>`).join('')}</div>
     <button class="btn-ghost" style="width:100%;margin-top:14px" data-close>Fechar</button>`,
   (bg, close)=>{
     bg.querySelector('[data-close]').onclick = close;

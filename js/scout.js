@@ -53,7 +53,8 @@ function dropFromSources(d, p){
 function scoutSheet(d, p){
   ensureAttrs(p);
   const s = scoutStats(d, p), gk = p.pos==='GOL', w = d.w, t = p.fromId ? teamOf(d, p.fromId) : null;
-  const potTxt = p.age<=23 ? `${clamp(p.pot-3,p.ovr,99)}–${clamp(p.pot+3,p.ovr,99)}` : p.ovr;
+  const olh = staffLvl(d,'olh'), spread = olh >= 3 ? 0 : 3 - olh;   // olheiro bom revela o potencial exato
+  const potTxt = p.age<=23 ? (spread ? `${clamp(p.pot-spread,p.ovr,99)}–${clamp(p.pot+spread,p.ovr,99)}` : `${p.pot}`) : p.ovr;
   const nota = s.j ? s.nota.toFixed(1).replace('.',',') : '-';
   sheet(`
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${posBadge(p.pos)}<div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.name)}</h3><div class="muted">${nation(p.nat)[2]} ${nation(p.nat)[1]} • ${p.age} anos</div><div class="muted">${t?crest(t,18)+' ':''}${esc(p.from)}</div></div><div class="ovr big">${p.ovr}</div></div>

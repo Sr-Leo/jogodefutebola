@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.21.0';
+const APP_VERSION = '0.22.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -174,7 +174,7 @@ function pickerize(root){
       btn.innerHTML = `<span class="pk-v">${sel ? face(sel) : 'Escolher…'}</span><span class="pk-c">${icon('chevron-down')}</span>`; };
     upd();
     ch.style.display = 'none'; ch.after(btn);
-    btn.onclick = ()=> sheet(`<h3>${esc(title)}</h3><div class="pk-grid ${isSw?'sw':''}">${opts.map((o,i)=>`<button class="pk-o ${o.classList.contains('sel')?'sel':''} ${o.classList.contains('pos')?'pos':''}" data-i="${i}">${face(o)}</button>`).join('')}</div>`,
+    btn.onclick = ()=> sheet(`<h3>${esc(title)}</h3><div class="pk-grid ${isSw?'swg':''}">${opts.map((o,i)=>`<button class="pk-o ${o.classList.contains('sel')?'sel':''} ${o.classList.contains('pos')?'pos':''}" data-i="${i}">${face(o)}</button>`).join('')}</div>`,
       (bg, close)=> bg.querySelectorAll('.pk-o').forEach(b=>b.onclick=()=>{ close(); opts[+b.dataset.i].click(); upd(); }));
   });
 }

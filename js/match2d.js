@@ -180,7 +180,17 @@ class View2D {
     if(p.isGK) ax = -PL + 3;
     ax = clamp(ax, -PL+3, PL-9);
     const w = p.lat*(p.grp==='att' ? 31 : p.grp==='def' ? 29 : 27);   // com a bola o time abre o campo
-    const az = w + (baz - w)*PULL_ATT[p.grp];
+    let az = w + (baz - w)*PULL_ATT[p.grp];
+    // instruções individuais: o jeito de jogar aparece no posicionamento
+    const k = p.ins && p.ins.k;
+    if(k==='seg') ax = Math.min(ax, p.role==='ZAG' ? -PL+17 : -PL+28);
+    else if(k==='apo'){ ax = Math.max(ax, Math.min(bax + 7, PL-13)); az = Math.sign(p.lat||1)*(PW-3.5); }
+    else if(k==='che'){ if(bax > -14){ ax = Math.max(ax, PL-15); az *= .45; } }
+    else if(k==='ata') ax = Math.max(ax, PL-17);
+    else if(k==='mar') ax = Math.max(Math.min(ax, bax - 7, 4), -PL+16);
+    else if(k==='arm'){ ax = lerp(ax, bax - 7, .6); az = lerp(az, baz, .45); }
+    else if(k==='sai' && bax < -PL+32){ ax = Math.min(ax, -PL+13); az *= 1.3; }
+    if(!p.isGK) ax = clamp(ax, -PL+3, PL-9);
     return [ax, clamp(az, -PW+2, PW-2)];
   }
   shapeDef(p, bax, baz){
@@ -190,7 +200,14 @@ class View2D {
     if(p.isGK) ax = -PL + 2;
     ax = clamp(ax, -PL+3, PL-12);
     const w = p.lat*(p.grp==='def' ? 22 : p.grp==='att' ? 24 : 20);
-    const az = w + (baz - w)*clamp(PULL_DEF[p.grp]*((p.ins && p.ins.pull) || 1), 0, .7);
+    let az = w + (baz - w)*clamp(PULL_DEF[p.grp]*((p.ins && p.ins.pull) || 1), 0, .7);
+    const k = p.ins && p.ins.k;
+    if(k==='rec'){ ax = Math.min(ax, -PL + 21 + (bax + PL)*.3); az = lerp(az, p.lat*24, .3); }   // volta para perto da própria área
+    else if(k==='ata') ax = Math.max(ax, 5);                                                       // fica no campo de ataque
+    else if(k==='pre' && bax > -12){ ax = Math.max(ax, bax - 5); az = lerp(az, baz, .55); }        // sobe em cima de quem sai jogando
+    else if(k==='seg') ax = Math.min(ax, -PL + 16);
+    else if(k==='mar'){ ax = lerp(ax, bax - 3, .25); }
+    if(!p.isGK) ax = clamp(ax, -PL+3, PL-6);
     return [ax, clamp(az, -PW+3, PW-3)];
   }
 
@@ -219,7 +236,7 @@ class View2D {
         out.forEach(p=>{ if(p.run && p!==c) p.job = {ax:p.run.ax, az:p.run.az, urg:1}; });
         // ultrapassagem do lateral do lado da bola
         if(bax > -5 && Math.abs(baz) > 9){
-          const fb = out.find(p=>p.grp==='def' && p.role!=='ZAG' && Math.sign(p.lat)===Math.sign(baz) && p!==c && !p.job);
+          const fb = out.find(p=>p.grp==='def' && p.role!=='ZAG' && Math.sign(p.lat)===Math.sign(baz) && p!==c && !p.job && !(p.ins && p.ins.k==='seg'));
           if(fb) fb.job = {ax: Math.min(bax + 9, PL-8), az: Math.sign(baz)*(PW-4), urg: .95};
         }
         // dois apoios perto de quem tem a bola, buscando espaço livre
@@ -230,7 +247,7 @@ class View2D {
             .map(([x,z])=>({x, z, free: Math.min(...opp.map(q=>{ const [qx,qz]=this.A(q,side); return Math.hypot(qx-x,qz-z); }))}))
             .sort((a,q)=>q.free-a.free);
           out.filter(p=>p!==c && !p.job).map(p=>{ const [x,z]=this.A(p,side); return {p, dd:Math.hypot(x-cax,z-caz)}; })
-            .filter(s=>s.dd < 24).sort((a,q)=>a.dd-q.dd).slice(0,2).forEach((s,i)=>{ const sp = spots[i]; s.p.job = {ax:sp.x, az:sp.z, urg:.6}; });
+            .map(s=>({...s, dd: s.dd - (s.p.ins && s.p.ins.k==='arm' ? 12 : 0) + (s.p.ins && ['seg','mar'].includes(s.p.ins.k) ? 6 : 0)})).filter(s=>s.dd < 24).sort((a,q)=>a.dd-q.dd).slice(0,2).forEach((s,i)=>{ const sp = spots[i]; s.p.job = {ax:sp.x, az:sp.z, urg:.6}; });
         }
       } else {
         // sem a bola: quem está mais perto pressiona, o segundo cobre, os outros marcam
@@ -238,17 +255,20 @@ class View2D {
         const [tx, tz] = this.A(tgt, side);
         const byDist = out.map(p=>{ const [x,z]=this.A(p,side); return {p, dd:Math.hypot(x-tx,z-tz)}; }).sort((a,q)=>a.dd-q.dd);
         // pressiona quem está perto e é do setor da bola (o atacante não volta até a própria área)
-        const presser = byDist.find(o=>o.dd < 16 && !(o.p.grp==='att' && tx < -15)) || (byDist[0] && byDist[0].dd < 8 ? byDist[0] : null);
+        const kk = o => o.p.ins && o.p.ins.k;
+        const presser = byDist.find(o=>o.dd < 16 && !(o.p.grp==='att' && tx < -15 && kk(o)!=='rec') && !(kk(o)==='ata' && tx < 0)) || (byDist[0] && byDist[0].dd < 8 && kk(byDist[0])!=='ata' ? byDist[0] : null);
         if(presser){ const toGoal = Math.atan2(0 - tz, -PL - tx); presser.p.job = {ax: tx + Math.cos(toGoal)*1.3, az: tz + Math.sin(toGoal)*1.3, urg: presser.dd < 6 ? .95 : .8, press:true}; }
         const cover = byDist.find(o=>o!==presser && o.p.grp!=='att' && o.dd < 20);
         if(cover){ const k = 11/Math.max(11, Math.hypot(-PL-tx, -tz)); cover.p.job = {ax: tx + (-PL-tx)*k, az: tz + (0-tz)*k, urg:.65}; }
+        // pressão na saída: quem tem a instrução sobe junto em cima da bola no campo deles
+        if(tx > -8) out.filter(p=>p.ins && p.ins.k==='pre' && !p.job && (!presser || p!==presser.p)).slice(0,2).forEach((p,i)=>{ p.job = {ax: tx - 3, az: tz + (i ? -1 : 1)*4.5, urg: .9, press:true}; });
         const attackers = opp.filter(q=>!q.isGK).map(q=>{ const [x,z] = this.A(q,side); return {q,x,z}; });
         const taken = new Set();
         out.forEach(p=>{
-          if(p.job || p.grp==='att') return;
+          if(p.job || (p.grp==='att' && !(p.ins && p.ins.k==='rec')) || (p.ins && p.ins.k==='ata')) return;
           const [sx, sz] = this.shapeDef(p, tx, tz);
           // marca por zona: só quem entrou na zona dele, e cada atacante tem um marcador só
-          let near = null, nd = p.grp==='def' ? 7 : 5.5;
+          let near = null, nd = (p.grp==='def' ? 7 : 5.5) * (p.ins && p.ins.k==='mar' ? 1.6 : p.ins && p.ins.k==='rec' ? 1.3 : 1);
           attackers.forEach(a=>{ if(taken.has(a.q)) return; const dd = Math.hypot(a.x-sx, a.z-sz); if(dd<nd){ nd = dd; near = a; } });
           if(near){ taken.add(near.q); p.job = {ax: lerp(sx, near.x-2.2, .45), az: lerp(sz, near.z*.92, .45), urg:.6}; }
         });
@@ -257,7 +277,8 @@ class View2D {
       const gk = this.gkOf(side);
       if(gk && !(gk.anim==='dive' && gk.at<1.2)){
         const [gx, gz] = this.A(b, side), dist = Math.hypot(gx+PL, gz);
-        gk.job = {ax: -PL + clamp(1.2 + dist*.06, 1.2, 6.5), az: clamp(gz*.22, -3, 3), urg:.9};
+        const gi = gk.ins && gk.ins.k, gm = gi==='lib' ? 1.8 : gi==='deb' ? .45 : 1;
+        gk.job = {ax: -PL + clamp(1.2 + dist*.06*gm, 1.2, gi==='lib' ? 14 : gi==='deb' ? 3 : 6.5), az: clamp(gz*.22, -3, 3), urg:.9};
       }
       // alvo final: tarefa especial ou forma do time + balanço individual
       T.forEach(p=>{
@@ -923,6 +944,12 @@ class View2D {
     if(p.face!=null && !p.isRef){ const fa = p.face, [fx, fz] = this.Dv(Math.sin(fa), Math.cos(fa));
       g.fillStyle = p.c2; g.beginPath(); g.moveTo(x + fx*R*1.4, cy + fz*R*1.4); g.lineTo(x + fx*R*.9 - fz*R*.4, cy + fz*R*.9 + fx*R*.4); g.lineTo(x + fx*R*.9 + fz*R*.4, cy + fz*R*.9 - fx*R*.4); g.closePath(); g.fill();
       g.strokeStyle = ink; g.lineWidth = 1.2; g.stroke(); }
+    // instrução: setinha para o ataque (ofensiva) ou para o próprio gol (defensiva); losango nas especiais
+    if(p.ins && p.ins.cat && this.o.showIns !== false){ const sgn = p.ins.cat==='def' ? -1 : 1, [ux, uy] = this.Dv(p.dir*sgn, 0), qx = x + ux*R*1.75, qy = cy + uy*R*1.75, h = R*.55;
+      g.fillStyle = '#f2c94c'; g.strokeStyle = '#0a1d13'; g.lineWidth = 1.2; g.beginPath();
+      if(p.ins.cat==='esp'){ g.moveTo(qx, qy-h*.7); g.lineTo(qx+h*.7, qy); g.lineTo(qx, qy+h*.7); g.lineTo(qx-h*.7, qy); }
+      else { g.moveTo(qx + ux*h, qy + uy*h); g.lineTo(qx - ux*h*.4 - uy*h*.8, qy - uy*h*.4 + ux*h*.8); g.lineTo(qx - ux*h*.4 + uy*h*.8, qy - uy*h*.4 - ux*h*.8); }
+      g.closePath(); g.fill(); g.stroke(); }
     if(p.num!=='' && R > 6){ g.fillStyle = p.numC; g.font = `800 ${Math.round(R*.95)}px 'Barlow Condensed', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.num), x, cy + R*.06); }
     g.globalAlpha = 1;
   }

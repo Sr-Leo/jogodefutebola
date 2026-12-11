@@ -53,6 +53,16 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Treinos de atributo, comissão viva e instruções em campo (v0.22.0)
+- **Mapa de calor** nasce em cima do jogador e esquenta onde ele mais jogou.
+- **Adversário faz substituições** (3 a 5, às vezes já no intervalo): perdendo põe atacantes, ganhando segura com defensores; aparecem em campo com a bola parada.
+- **Instruções visíveis**: pontas que voltam recuam de verdade, quem fica no ataque não volta, quem pressiona sobe em cima da saída de bola, lateral que apoia passa do meio, armador vem buscar a bola. Setinha no jogador mostra a instrução (para frente, para trás ou losango nas especiais).
+- **Grade padrão de instruções**: em todas as posições, mesma ordem — Padrão, Ataque, Defesa, Especial (goleiro incluído: adiantado, embaixo das traves, reposição rápida; zagueiro: linha adiantada, segurar atrás, sair jogando).
+- **Personalização** do técnico/jogador em abas (Rosto, Cabelo, Roupa) com cores em grade; seletores de cor corrigidos em todo o app.
+- **13 paletas** no Visual (novas: Roxo e Ouro, Carbono e Prata, Celeste e Amarelo, Rubro-Negro, Café e Creme, Menta e Rosa, Grená e Verde, Safira e Gelo).
+- **Treinos**: melhorar um atributo (todos, goleiros inclusive) ou aprender posição; sem limite de jogadores; um treino por jogador. Jovens evoluem mais e mais rápido; veteranos evoluem menos e demoram mais.
+- **Comissão técnica** com 8 cargos (novos: Médico, Preparador de goleiros, Analista de desempenho, Psicólogo, Olheiro). Candidatos mudam toda semana (estrelas e salários diferentes). Funcionários têm satisfação (resultados + salário justo), pedem aumento, recebem propostas de outros clubes (cobrir o salário ou liberar com multa) e podem pedir demissão.
+
 ### Campo em pé, instruções e paletas (v0.21.0)
 - **Partida com o campo em pé**: o jogo acontece de baixo para cima, com placar, lances e controles no mesmo lugar. Dá para voltar ao campo deitado em **Visual**.
 - **Troca de lado no intervalo**: no 2º tempo os times atacam para o lado oposto.

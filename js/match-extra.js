@@ -224,10 +224,23 @@ function drawHeat(M, id, slotI){
   const cv = $('#htheat'); if(!cv) return;
   const pw = cv.parentElement, w = pw.clientWidth, h = pw.clientHeight, dpr = Math.min(devicePixelRatio||1, 2);
   cv.width = w*dpr; cv.height = h*dpr; const g = cv.getContext('2d'); g.scale(dpr,dpr); g.clearRect(0,0,w,h);
-  let H = M.heat && M.heat[id]; let tot = H && H.length===HEAT_C*HEAT_R ? H.reduce((a,b)=>a+b,0) : 0;
+  let H = M.heat && M.heat[id] ? M.heat[id].slice() : null; let tot = H && H.length===HEAT_C*HEAT_R ? H.reduce((a,b)=>a+b,0) : 0;
   if(!tot){ // ainda sem dados: mancha leve em volta da posição do esquema
     const [, fx, fy] = FORMATIONS[M.formation][slotI]; H = new Array(HEAT_C*HEAT_R).fill(0);
     for(let r=0;r<HEAT_R;r++) for(let c=0;c<HEAT_C;c++){ const dx = (c+.5)/HEAT_C*100-fx, dy = (r+.5)/HEAT_R*100-fy; H[r*HEAT_C+c] = Math.exp(-(dx*dx/180 + dy*dy/150))*.6; }
+  }
+  // o mapa nasce em cima do jogador: o centro de onde ele andou é levado até o botão dele no campo
+  // (lateral já bate com o esquema; a profundidade varia com a forma do time, então é ela que alinhamos)
+  { const [, fx, fy] = FORMATIONS[M.formation][slotI]; let sr = 0, sc = 0, sw = 0;
+    for(let r=0;r<HEAT_R;r++) for(let c=0;c<HEAT_C;c++){ const v = H[r*HEAT_C+c]; sr += v*r; sc += v*c; sw += v; }
+    if(sw){ const dr = (fy/100*HEAT_R - .5) - sr/sw, dc = ((fx/100*HEAT_C - .5) - sc/sw)*.5, H2 = new Array(HEAT_C*HEAT_R).fill(0);
+      for(let r=0;r<HEAT_R;r++) for(let c=0;c<HEAT_C;c++){ const v = H[r*HEAT_C+c]; if(!v) continue;
+        const rr = r + dr, cc = c + dc, r0 = Math.floor(rr), c0 = Math.floor(cc), ar = rr-r0, ac = cc-c0;
+        [[r0,c0,(1-ar)*(1-ac)],[r0,c0+1,(1-ar)*ac],[r0+1,c0,ar*(1-ac)],[r0+1,c0+1,ar*ac]].forEach(([y,x,k])=>{ y = clamp(y,0,HEAT_R-1); x = clamp(x,0,HEAT_C-1); H2[y*HEAT_C+x] += v*k; }); }
+      H = H2; }
+    // um pouco de calor de base no próprio botão: o mapa sempre começa nele
+    const tot2 = H.reduce((a,b)=>a+b,0) || 1;
+    for(let r=0;r<HEAT_R;r++) for(let c=0;c<HEAT_C;c++){ const dx = (c+.5)/HEAT_C*100-fx, dy = (r+.5)/HEAT_R*100-fy; H[r*HEAT_C+c] += tot2*.012*Math.exp(-(dx*dx/60 + dy*dy/50)); }
   }
   // suaviza de leve (3x3): mantém as zonas onde ele realmente esteve bem marcadas
   const K = [0,1,2,1,0], S = new Array(HEAT_C*HEAT_R).fill(0);
@@ -313,7 +326,7 @@ function injuryMinute(d, M, V, mySide){
   const on = M.slots.map((id,i)=>({id, i})).filter(o=>o.id && pById(d, o.id));
   const w = on.map(o=>1 + Math.max(0, 70 - (M.E[o.id] ?? 100))/25);
   const tot = w.reduce((a,b)=>a+b, 0);
-  if(Math.random() > .00030*tot*(1-nutri*.12)) return;
+  if(Math.random() > .00030*tot*(1-nutri*.12)*(1-staffLvl(d,'med')*.1)) return;
   let r = Math.random()*tot, k = 0; while(k < w.length-1 && (r -= w[k]) > 0) k++;
   const o = on[k], p = pById(d, o.id);
   const out = Math.random() < .55;
@@ -328,7 +341,7 @@ function injuryMinute(d, M, V, mySide){
 function injuryResult(d, M, p, i, out, canSub, V, mySide){
   M.injBusy = false;
   if(!out){ M.E[p.id] = Math.max(20, (M.E[p.id] ?? 100) - 8); addEv(M, 'user-check', `${esc(p.name)} é liberado e volta ao jogo.`, 'muted'); return; }
-  p.injMatch = randi(1, 4);
+  p.injMatch = Math.max(1, randi(1, 4) - (Math.random() < staffLvl(d,'med')*.15 ? 1 : 0));
   addEv(M, 'user-x', `${esc(p.name)} não tem condições de continuar.`, 'bad');
   if(M.slots[i]!==p.id) return;
   if(canSub && V){ M.forceSub = p.id; setTimeout(()=>{ if(MATCH!==M || M.over) return; M.htSel = p.id; managePanel(); }, 2000); return; }

@@ -124,7 +124,12 @@ const OLD_POS = {LAT:['LD','LE'],PON:['PD','PE'],MEI:['MC']};
 const STAFF_ROLES = [
   {id:'prep', name:'Preparador físico', icon:'dumbbell', effect:'Reduz o cansaço nos jogos e entre as rodadas.'},
   {id:'aux',  name:'Auxiliar técnico',  icon:'brain', effect:'Lê o jogo e dá dicas durante a partida. Quanto melhor, mais certeiras.'},
-  {id:'nutri',name:'Nutricionista',     icon:'apple', effect:'Acelera a recuperação e diminui lesões.'}
+  {id:'nutri',name:'Nutricionista',     icon:'apple', effect:'Acelera a recuperação e diminui lesões.'},
+  {id:'med',  name:'Médico',            icon:'bandage', effect:'Lesões mais raras e recuperação mais rápida.'},
+  {id:'gkc',  name:'Preparador de goleiros', icon:'hand', effect:'Goleiros defendem mais e treinam mais rápido.'},
+  {id:'ana',  name:'Analista de desempenho', icon:'target', effect:'Estuda o adversário: o time entra em campo mais preparado.'},
+  {id:'psi',  name:'Psicólogo',         icon:'smile', effect:'Segura a moral do elenco e diminui a insatisfação de quem não joga.'},
+  {id:'olh',  name:'Olheiro',           icon:'telescope', effect:'Traz jogadores melhores ao mercado e revela o potencial exato.'}
 ];
 
 /* Patrocinadores (marcas fictícias) */

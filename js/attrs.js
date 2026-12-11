@@ -91,31 +91,66 @@ function attrsHTML(p){
   return `<div class="attrs">${rows}</div>`;
 }
 
-/* ---------- treino de posição ---------- */
+/* ---------- treinos ----------
+   Dois tipos: aprender uma posição nova (goleiro não muda) ou melhorar um atributo (todos, goleiros inclusive).
+   Sem limite de jogadores treinando; cada jogador faz um treino por vez.
+   Idade: jovens aprendem rápido e ganham mais; veteranos demoram mais e evoluem menos. */
+function ageTrain(age){
+  return age<=20 ? {t:.75, g:1.3, txt:'Jovem: aprende rápido'} : age<=23 ? {t:.85, g:1.15, txt:'Ainda em formação'}
+    : age<=27 ? {t:1, g:1, txt:''} : age<=30 ? {t:1.2, g:.8, txt:'Experiente: evolui um pouco menos'}
+    : age<=33 ? {t:1.5, g:.55, txt:'Veterano: evolui menos e demora mais'} : {t:1.9, g:.35, txt:'Fim de carreira: evolução bem pequena'};
+}
 function trainDays(p, role){
   if(p.pos==='GOL' || role==='GOL') return null;
   const rel = (POS_RELATED[p.pos]||[]).includes(role), same = POS_GROUP[p.pos]===POS_GROUP[role];
   const base = rel ? 21 : same ? 42 : 75;
-  return Math.round(base * (p.age>=30 ? 1.35 : p.age<=21 ? .8 : 1));
+  return Math.round(base * ageTrain(p.age).t);
 }
-const TRAIN_MAX = 3;
+/* treino de atributo: quanto maior o atributo, mais demora e menos sobe */
+function attrPlan(p, k){
+  ensureAttrs(p); const cur = Math.round(p.at[k] ?? 50), A = ageTrain(p.age);
+  if(cur >= 99) return null;
+  let gain = cur < 55 ? 6 : cur < 65 ? 5 : cur < 75 ? 4 : cur < 83 ? 3 : cur < 90 ? 2 : 1;
+  gain *= A.g; if(p.ovr >= (p.pot||p.ovr)) gain *= .6;       // perto do teto dele
+  gain = Math.max(1, Math.round(gain));
+  const days = Math.round((16 + Math.max(0, cur-50)*.55) * A.t);
+  return {cur, gain: Math.min(gain, 99-cur), days};
+}
+const attrName = k => (PATTR.find(a=>a[0]===k) || GATTR.find(a=>a[0]===k) || [k,k])[1];
+function trainOf(d, p){ return (d.w.train||[]).find(t=>t.pid===p.id); }
+function trainLabel(t){ return t.kind==='attr' ? `${attrName(t.attr)} +${t.gain}` : `posição ${t.role}`; }
 function startTraining(d, p, role){
   const w = d.w; w.train = w.train || [];
-  if(w.train.some(t=>t.pid===p.id)){ toast(`${p.name.split(' ')[0]} já está em treino`); return false; }
-  if(w.train.length >= TRAIN_MAX){ toast(`No máximo ${TRAIN_MAX} jogadores treinando posição ao mesmo tempo`); return false; }
+  if(trainOf(d, p)){ toast(`${p.name.split(' ')[0]} já está em treino`); return false; }
   const days = trainDays(p, role); if(!days) return false;
-  w.train.push({pid:p.id, role, total:days, left:days, start:w.date||0});
-  news(d,'dumbbell',`${p.name} começa a treinar como ${role} (cerca de ${Math.round(days/7)} semanas).`);
+  w.train.push({pid:p.id, kind:'pos', role, total:days, left:days, start:w.date||0});
+  news(d,'dumbbell',`${p.name} começa a treinar como ${role} (cerca de ${Math.max(1,Math.round(days/7))} semanas).`);
+  return true;
+}
+function startAttrTraining(d, p, k){
+  const w = d.w; w.train = w.train || [];
+  if(trainOf(d, p)){ toast(`${p.name.split(' ')[0]} já está em treino`); return false; }
+  const P = attrPlan(p, k); if(!P) return false;
+  w.train.push({pid:p.id, kind:'attr', attr:k, gain:P.gain, total:P.days, left:P.days, start:w.date||0});
+  news(d,'dumbbell',`${p.name} começa a treinar ${attrName(k).toLowerCase()} (cerca de ${Math.max(1,Math.round(P.days/7))} semanas).`);
   return true;
 }
 function stepTraining(d, days){
   const w = d.w; if(!w.train || !w.train.length || !days) return;
-  const prep = staffLvl(d,'prep');
-  w.train.forEach(t=>{ t.left -= days * (1 + prep*.05); });
+  const prep = staffLvl(d,'prep'), gkc = staffLvl(d,'gkc');
+  w.train.forEach(t=>{ const p = pById(d, t.pid); const gk = p && p.pos==='GOL';
+    t.left -= days * (1 + prep*.05 + (gk ? gkc*.08 : 0)); });
   w.train.filter(t=>t.left <= 0).forEach(t=>{ const p = pById(d, t.pid); if(!p) return;
-    p.pos2 = p.pos2 || []; if(!p.pos2.includes(t.role) && p.pos!==t.role) p.pos2.push(t.role);
-    news(d,'graduation-cap',`${p.name} concluiu o treino e agora joga também como ${t.role}.`);
-    (w.trainDone = w.trainDone || []).push({name:p.name, role:t.role}); });
+    if(t.kind==='attr'){
+      ensureAttrs(p); const before = Math.round(p.at[t.attr]), o0 = p.ovr;
+      p.at[t.attr] = Math.min(99, (p.at[t.attr]||50) + t.gain);
+      p.ovr = Math.round(attrOvr(p.at, p.pos)); p.pot = Math.max(p.pot||p.ovr, p.ovr);
+      news(d,'trending-up',`${p.name} evoluiu em ${attrName(t.attr).toLowerCase()}: ${before} → ${Math.round(p.at[t.attr])}${p.ovr!==o0?` (geral ${o0} → ${p.ovr})`:''}.`);
+    } else {
+      p.pos2 = p.pos2 || []; if(!p.pos2.includes(t.role) && p.pos!==t.role) p.pos2.push(t.role);
+      news(d,'graduation-cap',`${p.name} concluiu o treino e agora joga também como ${t.role}.`);
+    }
+    (w.trainDone = w.trainDone || []).push({name:p.name, role:t.role, attr:t.attr}); });
   w.train = w.train.filter(t=>t.left > 0 && pById(d, t.pid));
 }
 
@@ -125,18 +160,28 @@ function stepTraining(d, days){
    en: cansaço extra por minuto • pass: risco de errar passe • tk: força no desarme */
 const INSTR = {
   pad:{n:'Padrão', ic:'circle-dashed', d:'Joga como pede a posição.'},
-  seg:{n:'Segurar atrás', ic:'shield', fa:-9, fd:-3, att:-.02, def:.035, d:'Não sobe; protege a defesa.'},
-  sai:{n:'Sair jogando', ic:'repeat', fa:4, att:.015, def:-.005, pass:.8, d:'Começa as jogadas com passe curto.'},
-  apo:{n:'Apoiar o ataque', ic:'trending-up', fa:12, fd:2, att:.03, def:-.025, sc:1.6, as:1.4, en:.05, d:'Sobe pelo lado e chega para cruzar.'},
-  mar:{n:'Focar em marcar', ic:'brick-wall', fa:-7, fd:-2, att:-.02, def:.035, pull:1.5, tk:1.15, d:'Cola no adversário e protege a zaga.'},
-  arm:{n:'Armar o jogo', ic:'brain', fa:-2, att:.03, def:-.01, pass:.75, as:1.7, d:'Vem buscar a bola e distribui o jogo.'},
-  che:{n:'Chegar na área', ic:'crosshair', fa:10, fd:1, att:.03, def:-.02, sc:1.8, en:.04, d:'Entra na área para finalizar.'},
-  ata:{n:'Ir ao ataque', ic:'zap', fa:6, fd:8, att:.03, def:-.02, sc:1.4, en:.03, d:'Fica sempre à frente esperando a bola.'},
-  rec:{n:'Voltar para marcar', ic:'arrow-down', fa:-3, fd:-10, att:-.015, def:.03, pull:1.3, tk:1.08, en:.05, d:'Ajuda a defesa quando o time perde a bola.'},
-  pre:{n:'Pressionar a saída', ic:'flame', fd:9, att:.01, def:.015, pull:1.2, en:.09, d:'Aperta o zagueiro e o goleiro deles. Cansa mais.'},
+  // ofensivas
+  adi:{cat:'off', n:'Linha adiantada', ic:'arrow-up', fa:6, fd:9, att:.01, def:-.012, d:'Sobe a linha e encurta o campo.'},
+  apo:{cat:'off', n:'Apoiar o ataque', ic:'trending-up', fa:12, fd:2, att:.03, def:-.025, sc:1.6, as:1.4, en:.05, d:'Sobe pelo lado e chega para cruzar.'},
+  che:{cat:'off', n:'Chegar na área', ic:'crosshair', fa:10, fd:1, att:.03, def:-.02, sc:1.8, en:.04, d:'Entra na área para finalizar.'},
+  ata:{cat:'off', n:'Ficar no ataque', ic:'zap', fa:6, fd:14, att:.03, def:-.02, sc:1.4, d:'Não volta: fica lá na frente esperando a bola.'},
+  lib:{cat:'off', n:'Goleiro adiantado', ic:'arrow-up', att:.005, def:.004, d:'Joga fora da área e corta lançamentos.'},
+  // defensivas
+  seg:{cat:'def', n:'Segurar atrás', ic:'shield', fa:-9, fd:-3, att:-.02, def:.035, d:'Não sobe; protege a defesa.'},
+  mar:{cat:'def', n:'Focar em marcar', ic:'brick-wall', fa:-7, fd:-2, att:-.02, def:.035, pull:1.6, tk:1.15, d:'Cola no adversário e protege a zaga.'},
+  rec:{cat:'def', n:'Voltar para marcar', ic:'arrow-down', fa:-3, fd:-14, att:-.015, def:.03, pull:1.3, tk:1.08, en:.05, d:'Volta para ajudar a defesa quando perde a bola.'},
+  deb:{cat:'def', n:'Embaixo das traves', ic:'shield', def:.006, d:'Fica no gol e sai menos.'},
+  // especiais
+  sai:{cat:'esp', n:'Sair jogando', ic:'repeat', fa:4, att:.015, def:-.005, pass:.8, d:'Começa as jogadas com passe curto.'},
+  arm:{cat:'esp', n:'Armar o jogo', ic:'brain', fa:-2, att:.03, def:-.01, pass:.75, as:1.7, d:'Vem buscar a bola e distribui o jogo.'},
+  pre:{cat:'esp', n:'Pressionar a saída', ic:'flame', fd:9, att:.01, def:.015, pull:1.2, en:.09, d:'Aperta o zagueiro e o goleiro deles. Cansa mais.'},
+  rap:{cat:'esp', n:'Reposição rápida', ic:'fast-forward', att:.01, def:-.004, d:'Repõe a bola rápido para o contra-ataque.'},
 };
-const INSTR_BY = {GOL:[], ZAG:['seg','sai'], LD:['seg','apo'], LE:['seg','apo'], VOL:['mar','arm','che'], MC:['mar','arm','che'],
-  MD:['arm','che','rec'], ME:['arm','che','rec'], MEI:['arm','che','rec'], PD:['ata','rec','pre'], PE:['ata','rec','pre'], SA:['ata','arm','pre'], ATA:['ata','rec','pre']};
+const INSTR_CAT = {off:['Ataque','arrow-up'], def:['Defesa','arrow-down'], esp:['Especial','sparkles']};
+// mesma ordem em todas as posições: [ofensiva, defensiva, especial]
+const INSTR_BY = {GOL:['lib','deb','rap'], ZAG:['adi','seg','sai'], LD:['apo','seg','sai'], LE:['apo','seg','sai'], VOL:['che','mar','arm'], MC:['che','mar','arm'],
+  MD:['che','rec','arm'], ME:['che','rec','arm'], MEI:['che','rec','arm'], PD:['ata','rec','pre'], PE:['ata','rec','pre'], SA:['ata','rec','pre'], ATA:['ata','rec','pre']};
+Object.keys(INSTR).forEach(k=>INSTR[k].k = k);
 function instrOf(d, pid, role){
   const k = ((d.w && d.w.lineup && d.w.lineup.instr) || {})[pid];
   if(!INSTR[k]) return 'pad';
@@ -155,5 +200,6 @@ function instrChips(d, p, role){
   const opts = INSTR_BY[role] || []; if(!opts.length) return '';
   const cur = instrOf(d, p.id, role);
   return `<div class="ins"><small>INSTRUÇÃO PARA ${esc(p.name.split(' ').slice(-1)[0].toUpperCase())} (${role})</small>
-    <div class="insg">${['pad', ...opts].map(k=>`<button class="insb ${cur===k?'sel':''}" data-ins="${k}">${icon(INSTR[k].ic)}<b>${INSTR[k].n}</b><small>${INSTR[k].d}</small></button>`).join('')}</div></div>`;
+    <div class="insg">${['pad', ...opts].map(k=>{ const I = INSTR[k], C = I.cat ? INSTR_CAT[I.cat] : ['Normal','circle-dashed'];
+      return `<button class="insb c-${I.cat||'pad'} ${cur===k?'sel':''}" data-ins="${k}"><span class="ih">${icon(I.ic)}<em>${C[0]}</em></span><b>${I.n}</b><small>${I.d}</small></button>`; }).join('')}</div></div>`;
 }

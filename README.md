@@ -53,6 +53,11 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Cada jogador negocia do seu jeito (v0.25.1)
+- **Perfil de cada jogador** (mercenário, ambicioso, família, competidor + idade e momento): pesa diferente salário, luvas, garantia de jogar, duração, bônus, cláusula de saída e projeto para títulos. O empresário adianta o que ele valoriza; as respostas falam do que falta para ELE.
+- **Novas cláusulas**: cláusula de saída (um clube maior pode pagar e levar o jogador) e promessa de brigar por títulos (cobrada no fim da temporada: cumprida melhora a moral, quebrada derruba).
+- **Correções**: o valor digitado vale na hora (no celular, mexer nas luvas logo depois de digitar o salário voltava o salário antigo); contrapropostas são ditas no mesmo arredondamento da tela, então digitar o valor mostrado sempre fecha.
+
 ### Negociação de verdade e trocas (v0.25.0)
 - **Clubes negociam**: o pedido nunca sobe; sem limite de rodadas. Respostas variadas: aceitar, "por X fechamos", "à vista a gente fecha", "com 20% de revenda", "topamos se o fulano entrar no negócio", "está perto", "está longe", "nem vamos considerar". Insistir faz o clube ceder aos poucos; igualar a contraproposta fecha.
 - **Clubes que não vendem** ("não está à venda", só uma proposta irrecusável abre conversa) e **clubes que não emprestam**; no empréstimo pedem taxa e uma parte mínima do salário.

@@ -10,6 +10,10 @@
    • Nada de dicas de quanto o outro lado quer: só a ficha e as respostas.
    ========================================================= */
 const NEG_SELLON = .2;   // cláusula de revenda oferecida (20% de uma venda futura)
+/* valores ditos numa conversa batem com o que aparece na tela: quem pede arredonda para cima, quem oferece para baixo */
+function shownStep(v){ const R = Math.abs(v)*curOf().rate; return (R >= 1000 ? 10 : R >= 100 ? 1 : R >= 1 ? .1 : .001)/curOf().rate; }
+const ceilShown = v => { const s = shownStep(v); return Math.ceil(v/s - 1e-9)*s; };
+const floorShown = v => { const s = shownStep(v); return Math.floor(v/s + 1e-9)*s; };
 
 /* estado da conversa com o clube dono do jogador (fica salvo: sair e voltar não zera) */
 function clubNeg(d, p){
@@ -72,7 +76,7 @@ function buySheet(d, p){
       <div class="nrow"><span>Taxa oferecida</span>${moneyInput('lfee', loanFee, true)}</div>
       <div class="nrow"><span>Seu clube paga do salário</span><div class="stepper sm"><button data-sh="-10">−</button><div class="val">${share}%</div><button data-sh="10">+</button></div></div>`;
     const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = !reply; rb.className = `fi-reply cl ${tone}`; rb.querySelector('p').innerHTML = reply;
-    bindMoneyInputs(bg.querySelector('.bsx'), (k, vM)=>{ if(k==='cash'){ cash = vM==null ? cash : r3(Math.max(0, vM)); } else { loanFee = vM==null ? 0 : r3(Math.max(0, vM)); } draw(bg); },
+    bindMoneyInputs(bg.querySelector('.bsx'), (k, vM, live)=>{ if(k==='cash'){ cash = vM==null ? cash : r3(Math.max(0, vM)); } else { loanFee = vM==null ? 0 : r3(Math.max(0, vM)); } if(!live) draw(bg); },
       (k, dir)=>{ if(k==='cash') cash = r3(Math.max(0, cash + dir*Math.max(.05, V*.025))); else loanFee = r3(Math.max(0, loanFee + dir*Math.max(.01, V*.005))); draw(bg); });
     bg.querySelectorAll('#pay .chip').forEach(b=>b.onclick=()=>{ pay = b.dataset.v; draw(bg); });
     bg.querySelectorAll('#lt .chip').forEach(b=>b.onclick=()=>{ loanType = b.dataset.v; draw(bg); });
@@ -96,7 +100,7 @@ function buySheet(d, p){
       const need = newA - E, cand = pool.map(q=>({q, v:swapValue(d, q, owner)})).filter(o=>o.v >= need && o.v <= need*2.2).sort((a,b)=>a.v-b.v)[0];
       if(cand && Math.random() < .45) return {say:`"Topamos se o ${esc(cand.q.name)} (${cand.q.pos}, ${cand.q.ovr}) entrar no negócio."`};
       if(E >= newA*.95) return {say: pick(['"Está perto. Melhore um pouco e a gente fecha."','"Falta pouco. Uma última melhora e assinamos."'])};
-      const c = r3(Math.max(0, (newA - swapEff() - (sellOn ? V*.1 : 0)) / payF()));
+      const c = ceilShown(Math.max(0, (newA - swapEff() - (sellOn ? V*.1 : 0)) / payF()));
       return {say:`"Por ${moneyM(c)}${pay!=='vista'?' nessas parcelas':''}${swaps.length?' com esses jogadores':''}, fechamos."`};
     }
     N.A = r3(Math.max(N.R, N.A - (N.A - N.R)*.12));   // insistência: eles cedem um pouco, mas nunca sobem
@@ -189,16 +193,42 @@ function plyNeg(d, p, opts){
     let I = opts.renew ? clamp(((p.mor ?? 70) - 30)/60, 0, 1) : clamp(.55 + (myRep - hisRep)*.14 + roleAdj + rnd(-.15, .15), 0, 1);
     const refuse = !opts.renew && !opts.loan && I < .18;
     const D = curWage * (opts.renew ? 1.1 : opts.pre ? 1.15 : 1.2) * (p.age<=21 ? .95 : 1) * (1 + (.5 - I)*.35) * (refuse ? 1.6 : 1);
-    P = p.neg[key] = {s:w.season, D:r3(D), I, refuse, exp, said:0};
+    P = p.neg[key] = {s:w.season, D:r3(D), I, refuse, exp, said:0, pf: playerProfile(d, p, exp, myRep, hisRep)};
   }
+  if(!P.pf) P.pf = playerProfile(d, p, P.exp, myTeam(d).rep||2, myTeam(d).rep||2);
   return P;
+}
+/* o que ESTE jogador valoriza (cada um é de um jeito): idade, nível, momento e personalidade */
+const PERSONAS = {
+  merc:{n:'mercenário', money:1.4, luvas:1.6, play:.8, sec:.8, amb:.6, bonus:1},
+  amb: {n:'ambicioso',  money:1,   luvas:.9,  play:1.1, sec:.7, amb:1.6, bonus:1.1},
+  est: {n:'família',    money:.9,  luvas:.8,  play:1,   sec:1.5, amb:.7, bonus:.8},
+  comp:{n:'competidor', money:.9,  luvas:.7,  play:1.6, sec:.9, amb:1.1, bonus:1.4},
+};
+function playerProfile(d, p, exp, myRep, hisRep){
+  const h = hashId(p.id+'pf'), keys = Object.keys(PERSONAS), P = {...PERSONAS[keys[h % keys.length]]};
+  if(p.age <= 23){ P.play *= 1.25; P.sec *= .8; P.luvas *= .8; }
+  if(p.age >= 30){ P.sec *= 1.35; P.luvas *= 1.25; P.amb *= .85; }
+  if(['imp','tit'].includes(exp)) P.amb *= 1.15;
+  P.desY = p.age >= 31 ? 3 : p.age >= 28 ? 4 : p.age <= 21 ? 4 : P.n==='ambicioso' ? 2 : 3;
+  if(P.n==='família') P.desY = Math.min(5, P.desY + 1);
+  P.rel = P.amb >= 1.3 || (p.ovr >= startersAvg(d) + 4 && myRep < 4);     // quer cláusula de saída para um clube maior
+  P.tit = P.amb >= 1.2 || (myRep < hisRep);                               // quer ouvir que o time vai brigar por títulos
+  return P;
+}
+const PF_TXT = {money:'salário alto', luvas:'dinheiro na assinatura (luvas)', play:'garantia de jogar', amb:'um projeto para brigar por títulos', bonus:'bônus por desempenho'};
+function profileTalk(P){
+  const top = ['money','luvas','play','amb','bonus'].sort((a,b)=>P[b]-P[a]).slice(0,2).map(k=>PF_TXT[k]);
+  const yrs = P.desY >= 4 ? 'contrato longo' : P.desY <= 2 ? 'contrato curto' : null;
+  return `O empresário adianta: ele valoriza ${top.join(' e ')}${yrs && P.sec >= 1.1 ? `, e quer ${yrs}` : ''}${P.rel ? '. Pode pedir cláusula de saída' : ''}.`;
 }
 function negotiate(d, p, opts){
   const w = d.w, P = plyNeg(d, p, opts), exp = P.exp, demand = () => P.D;
   const curWage = p.ctr && p.ctr.wage ? p.ctr.wage : pWage(p);
   const attacker = ['ATA','SA','PD','PE','MEI'].includes(p.pos);
-  const st = {type: p.ctr && p.ctr.type==='prod' ? 'prod' : 'fixo', y: opts.loan ? 0 : (p.age>=31 ? 1 : 3), wage: r3(curWage), luvas:0, role:exp, bGoal:false, bTitle:false, base: r3(curWage*.55), game: r3(curWage*.13*1.2), goal: r3(curWage*.2*(attacker?1:.6))};
-  let reply = opts.renew && P.I < .3 ? `"${esc(p.name.split(' ')[0])} anda insatisfeito. Vai ser difícil convencê-lo."` : '', tone = '';
+  const pf = P.pf;
+  const st = {type: p.ctr && p.ctr.type==='prod' ? 'prod' : 'fixo', y: opts.loan ? 0 : (p.age>=31 ? 1 : 3), wage: r3(curWage), luvas:0, role:exp, bGoal:false, bTitle:false, rel:false, pTit:false, base: r3(curWage*.55), game: r3(curWage*.13*1.2), goal: r3(curWage*.2*(attacker?1:.6))};
+  let reply = opts.renew && P.I < .3 ? `"${esc(p.name.split(' ')[0])} anda insatisfeito. Vai ser difícil convencê-lo." ${profileTalk(pf)}` : profileTalk(pf), tone = 'info';
   const luvasOpts = [[0,'Sem luvas'],[3,'3 salários'],[6,'6 salários'],[12,'12 salários']];
   const playShare = {imp:.95, tit:.8, rod:.55, res:.3, jov:.4};
   const gpm = attacker ? 1.6 : ['MC','MD','ME','VOL'].includes(p.pos) ? .6 : .2;
@@ -207,16 +237,22 @@ function negotiate(d, p, opts){
   const luv = () => monthly()*st.luvas;
   const rk = id => (CROLES.find(r=>r.id===id)||{rank:2}).rank;
   // pontuação da proposta (≥ 0 = ele assina). Sem sorte: igualar o que ele pediu é suficiente.
-  const score = (o=st) => {
+  // cada parte da proposta pesa conforme o perfil dele (salário, luvas, jogar, segurança, ambição, bônus)
+  const parts = (o=st) => {
     const offer = o.type==='prod' ? (o.base + o.game*4*playShare[o.role] + o.goal*gpm*playShare[o.role]) : o.wage;
-    let s = (offer/demand() - 1)*2.4 + [0,.14,.28,.48][[0,3,6,12].indexOf(o.luvas)];
-    if(o.type==='fixo') s += (o.bGoal ? (attacker ? .07 : .03) : 0) + (o.bTitle ? .05 : 0);
-    else { s += (p.age<=24 ? .05 : p.age>=30 ? -.1 : 0) + (playShare[o.role] - .6)*.25 - (o.base < offer*.4 ? .1 : 0); }
-    const dr = rk(o.role) - rk(exp); s += dr >= 0 ? Math.min(dr,1)*.12 : dr*.32;
-    if(!opts.loan) s += p.age>=30 ? (o.y>=2 ? .08 : -.12) : p.age<=23 ? (o.y>=4 ? -.06 : .04) : 0;
-    if(opts.pre) s += o.luvas >= 6 ? .05 : o.luvas >= 3 ? -.04 : -.14;
-    return s;
+    const months = opts.loan ? 12 : Math.max(12, o.y*12), mon = o.type==='prod' ? o.base : o.wage;
+    const x = {};
+    x.money = (offer/demand() - 1)*2.4*pf.money;
+    x.luvas = 2.4*pf.money*Math.pow(pf.luvas, 1.6)*.45*(opts.pre ? 1.4 : 1)*(o.luvas*mon)/(demand()*months);   // luvas valem conforme o gosto dele por dinheiro na mão
+    x.bonus = o.type==='fixo' ? ((o.bGoal ? (attacker ? .06 : .02) : 0) + (o.bTitle ? .03 : 0))*pf.bonus
+      : ((p.age<=24 ? .05 : p.age>=30 ? -.1 : 0) + (playShare[o.role] - .6)*.25 - (o.base < offer*.4 ? .1 : 0))*pf.bonus;
+    const dr = rk(o.role) - rk(exp); x.play = (dr >= 0 ? Math.min(dr,1)*.08 : dr*.3)*pf.play;
+    x.sec = opts.loan ? 0 : -Math.abs(o.y - pf.desY)*.07*pf.sec;
+    x.rel = o.rel ? .06*pf.amb : pf.rel ? -.16*pf.amb : 0;
+    x.amb = o.pTit ? .05*pf.amb : pf.tit ? -.07*pf.amb : 0;
+    return x;
   };
+  const score = (o=st) => Object.values(parts(o)).reduce((a,b)=>a+b, 0);
   const tog = (k, title, sub) => `<button class="tog sm ${st[k]?'on':''}" data-b="${k}"><span class="tt"><b>${title}</b><small>${sub}</small></span><span class="tsw"><i></i></span></button>`;
   const draw = bg => {
     bg.querySelector('.neg').innerHTML = `
@@ -230,11 +266,12 @@ function negotiate(d, p, opts){
         ${opts.loan ? '' : `<div><small class="flab">Luvas ${st.luvas ? `(${moneyM(luv())})` : ''}</small><div class="chips" id="luv" data-title="Luvas na assinatura">${luvasOpts.map(([k,v])=>`<button class="chip ${st.luvas===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div></div>`}
         <div><small class="flab">Função no elenco</small><div class="chips" id="rol" data-title="Função no elenco">${CROLES.map(r=>`<button class="chip ${st.role===r.id?'sel':''}" data-v="${r.id}">${r.name}</button>`).join('')}</div></div>
       </div>
-      ${st.type==='fixo' ? `<div class="fgrid2">${tog('bGoal','Bônus por gol', moneyM(st.wage*.12))}${tog('bTitle','Bônus por título', moneyM(st.wage*2))}</div>` : ''}`;
+      ${st.type==='fixo' ? `<div class="fgrid2">${tog('bGoal','Bônus por gol', moneyM(st.wage*.12))}${tog('bTitle','Bônus por título', moneyM(st.wage*2))}</div>` : ''}
+      ${opts.loan ? '' : `<div class="fgrid2">${tog('rel','Cláusula de saída', `sai por ${moneyM(pValue(p)*2)}`)}${tog('pTit','Promessa', 'brigar por títulos')}</div>`}`;
     const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = !reply; rb.className = `fi-reply cl ${tone}`; rb.querySelector('p').innerHTML = reply;
     bg.querySelectorAll('.neg [data-t]').forEach(b=>b.onclick=()=>{ st.type = b.dataset.t; draw(bg); });
     bg.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{ st.y = clamp(st.y + +b.dataset.y, 1, 5); draw(bg); });
-    bindMoneyInputs(bg.querySelector('.neg'), (k, vM)=>{ if(vM!=null) st[k] = r3(Math.max(0, vM)); draw(bg); },
+    bindMoneyInputs(bg.querySelector('.neg'), (k, vM, live)=>{ if(vM!=null) st[k] = r3(Math.max(0, vM)); if(!live) draw(bg); },
       (k, dir)=>{ const u = k==='wage'||k==='base' ? Math.max(.002, curWage*.05) : Math.max(.001, curWage*.02); st[k] = r3(Math.max(0, st[k] + dir*u)); draw(bg); });
     bg.querySelectorAll('#luv .chip').forEach(b=>b.onclick=()=>{ st.luvas = +b.dataset.v; draw(bg); });
     bg.querySelectorAll('#rol .chip').forEach(b=>b.onclick=()=>{ st.role = b.dataset.v; draw(bg); });
@@ -247,13 +284,27 @@ function negotiate(d, p, opts){
     const nm = esc(p.name.split(' ')[0]);
     if(P.refuse && s < -.5) return {say: pick([`"${nm} agradece, mas não pretende jogar no ${esc(myTeam(d).name)}."`, `"Ele quer continuar onde está. Só uma proposta muito acima mudaria isso."`]), tone:'bad'};
     P.D = r3(Math.max(P.D*.9, P.D - (P.D*.012)));   // cada rodada ele cede um pouquinho
-    if(rk(st.role) < rk(exp) && Math.random() < .7) return {say:`"${nm} só vem se for ${roleName(exp).toLowerCase()} no elenco."`};
-    if(!opts.loan && p.age>=30 && st.y < 2 && Math.random() < .6) return {say:`"Na idade dele, quer pelo menos 2 anos de contrato."`};
-    if(!opts.loan && st.luvas < 6 && score({...st, luvas:6}) >= 0 && Math.random() < .45) return {say:`"Com luvas de 6 salários ele assina hoje."`};
-    if(st.type==='fixo' && !st.bGoal && attacker && score({...st, bGoal:true}) >= 0 && Math.random() < .5) return {say:`"Coloca um bônus por gol e ele assina."`};
-    if(s > -.1) return {say: pick([`"Estamos perto. Um pequeno ajuste e ${nm} assina."`, `"Quase lá. Ele quer só mais um detalhe."`])};
-    // quanto de salário fixo faria ele assinar com o resto como está
-    if(st.type==='fixo' && Math.random() < .6){ const need = r3(st.wage + (-s)/2.4*demand() + .0005); return {say:`"${nm} assina por ${moneyM(need)} por mês."`}; }
+    // fala do que mais pesa PARA ELE e ainda não foi atendido
+    const x = parts(), gaps = [];
+    if(rk(st.role) < rk(exp)) gaps.push(['play', -x.play]);
+    if(!opts.loan && Math.abs(st.y - pf.desY) >= 1) gaps.push(['sec', -x.sec]);
+    if(pf.rel && !st.rel) gaps.push(['rel', .16*pf.amb]);
+    if(pf.tit && !st.pTit) gaps.push(['amb', .07*pf.amb]);
+    if(!opts.loan && pf.luvas >= 1.1 && st.luvas < 12) gaps.push(['luvas', .05*pf.luvas]);
+    if(attacker && st.type==='fixo' && !st.bGoal && pf.bonus >= 1.1) gaps.push(['bonus', .04*pf.bonus]);
+    if(x.money < 0) gaps.push(['money', -x.money]);
+    gaps.sort((a,b)=>b[1]-a[1]);
+    const g = gaps[0] ? gaps[0][0] : 'money';
+    if(s > -.06) return {say: pick([`"Estamos perto. Um pequeno ajuste e ${nm} assina."`, `"Quase lá. Ele quer só mais um detalhe."`])};
+    if(g==='play') return {say:`"${nm} só vem se for ${roleName(exp).toLowerCase()} no elenco."`};
+    if(g==='sec') return {say: st.y < pf.desY ? `"Ele quer mais segurança: contrato de ${pf.desY} anos."` : `"Ele não quer se prender tanto tempo. Prefere ${pf.desY} anos."`};
+    if(g==='rel') return {say:`"Ele quer uma cláusula de saída caso um clube maior apareça."`};
+    if(g==='amb') return {say:`"${nm} quer ouvir que o clube vai montar um time para brigar por títulos."`};
+    if(g==='luvas'){ const L = [3,6,12].find(v=>v > st.luvas && score({...st, luvas:v}) >= 0); return {say: L ? `"Com luvas de ${L} salários ele assina hoje."` : `"Ele quer mais dinheiro na assinatura."`}; }
+    if(g==='bonus') return {say:`"Ele quer ganhar por gol marcado."`};
+    // salário: quanto de fixo faria ele assinar com o resto como está (linear no salário)
+    if(st.type==='fixo'){ const s1 = score(), s2 = score({...st, wage: st.wage*1.1 + .001}), slope = (s2 - s1)/(st.wage*.1 + .001);
+      if(slope > 0 && Math.random() < .7){ const need = ceilShown(st.wage + (-s1)/slope + .0002); return {say:`"${nm} assina por ${moneyM(need)} por mês."`}; } }
     return {say: pick([`"Está abaixo do que ${nm} espera."`, `"O empresário dele achou a proposta baixa."`, `"Ele quer uma proposta melhor para mudar de clube."`]), tone: s < -.5 ? 'bad' : ''};
   };
   const origin = p.from || (p.loanIn && p.loanIn.from) || (opts.renew ? myTeam(d).name : p.joinFrom) || '—';
@@ -289,6 +340,8 @@ function negotiate(d, p, opts){
         p.ctr = st.type==='prod'
           ? {type:'prod', y: opts.loan ? 1 : st.y, wage:r3(st.base), role:st.role, bApp:r3(st.game), bGoal:r3(st.goal), bTitle:0}
           : {type:'fixo', y: opts.loan ? 1 : st.y, wage:r3(st.wage), role:st.role, bApp:0, bGoal: st.bGoal ? r3(st.wage*.12) : 0, bTitle: st.bTitle ? r3(st.wage*2) : 0};
+        if(st.rel) p.ctr.release = r3(pValue(p)*2);
+        if(st.pTit) p.ctr.promTit = w.season + (opts.pre ? 1 : 0);
         p.mor = clamp((p.mor??70) + (st.role===exp ? 6 : rk(st.role)>rk(exp) ? 10 : -6), 0, 100);
         opts.onDone && opts.onDone();
       });

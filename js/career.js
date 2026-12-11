@@ -318,6 +318,16 @@ function playerMessages(d){
 function transferOffers(d){
   const w = d.w; if(!w.window) return;
   aiTransfers(d);
+  // cláusula de saída: um clube maior pode pagar e levar o jogador
+  w.squad.slice().forEach(p=>{
+    if(!p.ctr || !p.ctr.release || p.loanIn || Math.random() > .025) return;
+    const c = buyerClub(d, p), fee = p.ctr.release;
+    if((c.rep||2) <= (myTeam(d).rep||2)) return;
+    w.money += fee; addTransfer(d, fee); removeFromSquad(d, p);
+    logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:c.name, fee, kind:'venda'});
+    news(d,'arrow-left-right',`O ${c.name} paga a cláusula de saída de ${p.name} (${moneyM(fee)}) e leva o jogador.`);
+    addMsg(d,{kind:'info', icon:'arrow-left-right', from:c.name, tag:'Cláusula de saída', text:`O ${esc(c.name)} depositou ${moneyM(fee)} e acionou a cláusula de saída de ${esc(p.name)}. Ele já se despediu do elenco.`});
+  });
   w.squad.forEach(p=>{
     const open = inbox(d).some(m=>m.kind==='offer' && m.pid===p.id && !m.done);
     if(open) return;
@@ -607,6 +617,11 @@ function careerSeasonEnd(d, lines){
   const w = d.w;
   const ob = evalObjectives(d, lines);
   w.meters.diretoria = clamp(w.meters.diretoria + ob, 0, 100);
+  // promessa de brigar por títulos: cobrada no fim da temporada
+  { const pos = w.round ? myPos(d) : 99, tit = (w.trophies||[]).some(t=>t.season===w.season && t.comp!=='award');
+    w.squad.forEach(p=>{ if(!p.ctr || p.ctr.promTit !== w.season) return;
+      if(pos <= 4 || tit){ p.mor = clamp((p.mor??70) + 6, 0, 100); }
+      else { p.mor = clamp((p.mor??70) - 18, 0, 100); lines.push(['frown',`${p.name} cobra a promessa: o time não brigou por títulos.`]); } }); }
   if(w.meters.diretoria < 15 && !w.nextClub){ w.fired = true; lines.push(['user-x','A diretoria decidiu não renovar com você. Hora de procurar outro clube.']); }
   else { const C = ensureCoachCtr(d); if(C && ctrUntil(C) <= w.season && !w.nextClub){ w.fired = true; lines.push(['file-x','Seu contrato terminou e não foi renovado. Hora de procurar outro clube.']); } }
   w.squad.filter(p=>p.ctr && !p.loanIn && p.ctr.y<=1 && p.leaving).forEach(p=>lines.push(['file-signature',`${p.name} sai de graça: contrato encerrado.`]));

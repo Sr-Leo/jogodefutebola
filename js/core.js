@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.25.0';
+const APP_VERSION = '0.25.1';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -115,7 +115,8 @@ function moneyInput(key, vM, small){
 function bindMoneyInputs(root, set, step){
   root.querySelectorAll('.mfield').forEach(f=>{
     const k = f.dataset.key, inp = f.querySelector('input');
-    inp.oninput = ()=>{ const dg = inp.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,13); inp.value = dg ? fmtInt(+dg) : ''; };
+    // o valor vale enquanto digita (no celular tocar num botão nem sempre tira o foco do campo)
+    inp.oninput = ()=>{ const dg = inp.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,13); inp.value = dg ? fmtInt(+dg) : ''; if(dg) set(k, fromCurUnits(+dg), true); };
     inp.onfocus = ()=>setTimeout(()=>{ try { inp.select(); } catch(e){} }, 0);
     inp.onkeydown = e=>{ if(e.key==='Enter') inp.blur(); };
     inp.onchange = ()=>{ const dg = inp.value.replace(/\D/g,''); set(k, dg ? fromCurUnits(+dg) : null); };

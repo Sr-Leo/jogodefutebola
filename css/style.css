@@ -2220,3 +2220,4 @@ body.vmatch .htside{order:2} body.vmatch .htdet{order:3;overflow:visible}
 .swc button .ic{width:13px;height:13px}
 .swadd{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:5px;border:1.5px dashed #1f2a22;background:transparent;color:#14201a;font-weight:700;font-size:13px}
 .swadd .ic{width:15px;height:15px;color:#7a5c17}
+.fi-reply.info{background:#eef3f7;border-color:#9fb6c8;border-left-color:#3f6e94}

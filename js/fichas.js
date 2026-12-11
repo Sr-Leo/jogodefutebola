@@ -26,7 +26,7 @@ function sellSheet(d, p, buyerName, amount, o={}){
       ${moneyInput('ask', ask)}
       ${p.sellOn ? `<p class="hint">${icon('percent')} O ${esc(p.sellOn.club)} fica com ${Math.round(p.sellOn.pct*100)}% desta venda (cláusula de revenda).</p>` : ''}
       ${reply ? `<div class="fi-reply ${tone}">${icon('message-square')}<p>${reply}</p></div>` : ''}`;
-    bindMoneyInputs(bg.querySelector('.svx'), (k, vM)=>{ if(vM!=null) ask = r3(Math.max(offer, vM)); draw(bg); }, (k, dir)=>{ ask = r3(Math.max(offer, ask + dir*Math.max(.05, pValue(p)*.05))); draw(bg); });
+    bindMoneyInputs(bg.querySelector('.svx'), (k, vM, live)=>{ if(vM!=null) ask = r3(live ? vM : Math.max(offer, vM)); if(!live) draw(bg); }, (k, dir)=>{ ask = r3(Math.max(offer, ask + dir*Math.max(.05, pValue(p)*.05))); draw(bg); });
   };
   sheet(`<div class="ficha">
       ${fichaHead('Proposta de compra recebida', 'Registro de negociação entre clubes')}
@@ -56,6 +56,7 @@ function sellSheet(d, p, buyerName, amount, o={}){
       if(ask <= offer + .0005){ toast('Digite uma pedida maior que a oferta'); return; }
       tone = '';
       if(ask <= top){ offer = ask; reply = `"Fechado: ${moneyM(ask)}." Toque em Aceitar para assinar.`; draw(bg); return; }
+      offer = floorShown(offer);
       if(offer >= top - .0005){ reply = pick(['"Não temos como subir mais."','"Esse é o nosso limite. Aceita ou fica com o jogador."']); tone = 'bad'; draw(bg); return; }
       const up = r3(Math.min(top, offer + (Math.min(ask, top*1.3) - offer)*rnd(.3,.55)));
       reply = up - offer < pValue(p)*.02 ? pick(['"Melhoramos um pouco, mas estamos chegando no limite."','"Dá para subir só um pouco."']) : pick(['"Esse valor é alto para nós. Podemos melhorar a oferta."','"Vamos fazer um esforço."']);
@@ -79,7 +80,7 @@ function listSheet(d, p){
   (bg,close)=>{
     const upd = ()=>{ bg.querySelector('#lvw').innerHTML = moneyInput('price', pValue(p)*pct/100);
       bg.querySelector('#lh').innerHTML = `<b>${Math.round(pct)}%</b> do valor de mercado • ${pct<=100?'propostas rápidas':pct<=125?'algumas propostas':'poucos interessados'}`;
-      bindMoneyInputs(bg.querySelector('#lvw'), (k, vM)=>{ if(vM!=null) pct = clamp(vM/pValue(p)*100, 60, 200); upd(); }, (k, dir)=>{ pct = clamp(Math.round(pct/5)*5 + dir*5, 60, 200); upd(); }); };
+      bindMoneyInputs(bg.querySelector('#lvw'), (k, vM, live)=>{ if(vM!=null) pct = clamp(vM/pValue(p)*100, 60, 200); if(!live) upd(); }, (k, dir)=>{ pct = clamp(Math.round(pct/5)*5 + dir*5, 60, 200); upd(); }); };
     upd();
     const c = bg.querySelector('[data-close]'); if(c) c.onclick = close;
     const off = bg.querySelector('[data-off]'); if(off) off.onclick = ()=>{ delete p.listed; close(); save(); refresh(); toast('Retirado da lista'); };
@@ -106,7 +107,7 @@ function loanOutSheet(d, p){
       <div class="fi-row">${ff(`${esc(to.short || to.name)} paga`, `${moneyM(wage*share/100)}/mês`)}${ff(`${esc(me.short || me.name)} paga`, `${moneyM(wage*(100-share)/100)}/mês`)}</div>`;
     bg.querySelectorAll('#lt .chip').forEach(b=>b.onclick=()=>{ type = b.dataset.v; draw(bg); });
     bg.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{ share = clamp(share + +b.dataset.sh, 0, 100); draw(bg); });
-    bindMoneyInputs(bg.querySelector('.lox'), (k, vM)=>{ fee = vM==null ? 0 : clamp(r3(vM), 0, feeMax()*2); draw(bg); }, (k, dir)=>{ fee = clamp(r3(fee + dir*Math.max(.01, feeMax()/8)), 0, feeMax()*2); draw(bg); });
+    bindMoneyInputs(bg.querySelector('.lox'), (k, vM, live)=>{ fee = vM==null ? 0 : clamp(r3(vM), 0, feeMax()*2); if(!live) draw(bg); }, (k, dir)=>{ fee = clamp(r3(fee + dir*Math.max(.01, feeMax()/8)), 0, feeMax()*2); draw(bg); });
   };
   sheet(`<div class="ficha">
       ${fichaHead('Oferta de empréstimo', 'Registro de negociação entre clubes')}
@@ -198,7 +199,7 @@ function coachContractSheet(d, clubId, o={}){
       <p class="hint">Cada meta vira o objetivo principal da diretoria naquela temporada. Não cumprir derruba a confiança.</p>
       ${reply ? `<div class="fi-reply">${icon('message-square')}<p>${reply}</p></div>` : ''}`;
     bg.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{ years = clamp(years + +b.dataset.y, 1, 4); agreed = false; draw(bg); });
-    bindMoneyInputs(bg.querySelector('.ccx'), (k, vM)=>{ if(vM!=null) wage = r3(clamp(vM, base*.5, base*3)); agreed = false; draw(bg); }, (k, dir)=>{ wage = r3(clamp(wage + dir*base*.05, base*.5, base*3)); agreed = false; draw(bg); });
+    bindMoneyInputs(bg.querySelector('.ccx'), (k, vM, live)=>{ if(vM!=null) wage = r3(clamp(vM, base*.5, base*3)); agreed = false; if(!live) draw(bg); }, (k, dir)=>{ wage = r3(clamp(wage + dir*base*.05, base*.5, base*3)); agreed = false; draw(bg); });
   };
   sheet(`<div class="ficha">
       ${fichaHead(o.renew ? 'Renovação do técnico' : 'Contrato de técnico', 'Ficha de contratação da comissão técnica')}
@@ -222,7 +223,7 @@ function coachContractSheet(d, clubId, o={}){
     bg.querySelector('[data-send]').onclick = ()=>{
       const ok = wage <= lim + .0005 && !(years === 4 && c.rep >= 4 && coachRep(d) < 7);
       if(!ok){
-        if(wage > lim){ const cnt = r3(Math.min(lim, (wage + base)/2)); lim = Math.max(base, lim - (lim-base)*.1);
+        if(wage > lim){ const cnt = floorShown(Math.min(lim, (wage + base)/2)); lim = Math.max(cnt, base, lim - (lim-base)*.1);
           reply = wage > top*1.4 ? pick(['"Esse salário está fora da nossa realidade."','"Não conseguimos pagar isso."']) : pick([`"Podemos chegar a ${moneyM(cnt)} por mês."`, `"Que tal ${moneyM(cnt)}? É o que cabe no orçamento."`, '"Ainda está acima do que podemos pagar."']); }
         else reply = '"Quatro anos é muito para começar. Topamos até três."';
         draw(bg); return;

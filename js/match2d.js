@@ -28,6 +28,9 @@ function shade(hex, k){
 const MAXSP = {GOL:6.2,ZAG:7.3,LD:8.3,LE:8.3,VOL:7.5,MC:7.7,MD:8.1,ME:8.1,MEI:7.9,PD:8.7,PE:8.7,SA:8.3,ATA:8.4};
 // quanto cada setor puxa para o lado da bola (com e sem a bola)
 // quanto cada setor desliza para o lado da bola (menos = time mais aberto e espaçado)
+/* velocidade em campo pela Velocidade do jogador (e o duelo drible × desarme) */
+function spOf(role, at){ const b = MAXSP[role] || 7; if(!at) return b + rnd(-.35,.35); return role==='GOL' ? b : b * (.8 + at.vel/100*.36) + rnd(-.15,.15); }
+function duel(tackler, carrier){ const t = tackler && tackler.at, c = carrier && carrier.at; if(!t || !c) return 1; return clamp(1 + ((t.des*.6 + t.mar*.2 + t.for*.2) - (c.dri*.75 + c.for*.25))/45, .45, 1.9); }
 const PULL_ATT = {gk:0, def:.12, mid:.22, att:.12};
 const PULL_DEF = {gk:0, def:.26, mid:.32, att:.16};
 const segD2 = (px,pz, ax,az, bx,bz) => { const dx=bx-ax, dz=bz-az, L=dx*dx+dz*dz||1; const t = clamp(((px-ax)*dx+(pz-az)*dz)/L,0,1); return Math.hypot(px-(ax+dx*t), pz-(az+dz*t)); };
@@ -72,7 +75,7 @@ class View2D {
         const isGK = role==='GOL', c1 = isGK ? gk : shirt, c2 = isGK ? '#111827' : ring;
         this.players.push({c1, c2, num: isGK?1:i+1, numC: isLight(c1)?'#111111':'#ffffff',
           side, dir, role, idx:i, isGK, grp:POS_GROUP[role]||'mid', name:(T.names&&T.names[i])||role,
-          d:(100-fy)/100, lat:(fx-50)/50, maxSp: MAXSP[role] + rnd(-.35,.35),
+          d:(100-fy)/100, lat:(fx-50)/50, at:(T.attrs||[])[i] || null, maxSp: spOf(role, (T.attrs||[])[i]),
           ph1:Math.random()*6, ph2:Math.random()*6, f1:rnd(.25,.5), f2:rnd(.2,.45),
           x:0, z:0, vx:0, vz:0, tx:0, tz:0, urg:.5, rot:0, anim:'run', at:0, stun:0, job:null});
       });
@@ -89,6 +92,7 @@ class View2D {
   setName(side, idx, name){ const p = this.teams[side].find(q=>q.idx===idx); if(p){ p.name = name;
     if(p.med){ p.med = false; p.off = false; p.stun = 0; p.urg = .8; p.anim = null; }
     if(this.b.owner===p && this.o.onCarrier) this.o.onCarrier(p); } }
+  setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.at = at; p.maxSp = spOf(p.role, at); } }
   setEnergy(side, idx, E){ const f = .72 + .28*energyFactor(E); this.teams[side].forEach(p=>{ if(idx<0 || p.idx===idx) p.ef = f; }); }
   setPossession(share){ this.posShare = clamp(share, .25, .75); }
   get busy(){ return !!(this.intro || this.celebrate || this.replay || this.fadeDir || this.hold > 0 || this.pfoul || (this.seq && this.seq.type==='injury')) || (!!this.seq && this.seq.t < (this.timeScale>1.2 ? 4.5 : 6) && this.queueList.length >= (this.timeScale>1.2 ? 2 : 1)); }
@@ -356,7 +360,7 @@ class View2D {
   turnoverBias(side){ return clamp((1-this.shareOf(side))*2, .55, 1.6); }
   pass(c, P, opts={}){
     const b = this.b, side = c.side, ev = this.seq && this.seq.side===side && this.seq.stage===1;
-    let risk = clamp(.03 + Math.max(0, 3.2-P.open)*.11 + (P.lofted?.06:0), 0, .55) * this.turnoverBias(side);
+    let risk = clamp(.03 + Math.max(0, 3.2-P.open)*.11 + (P.lofted?.06:0), 0, .55) * this.turnoverBias(side) * (c.at ? clamp(1 + (66 - (P.lofted ? (c.at.cru*.6+c.at.pas*.4) : c.at.pas))/55, .55, 1.6) : 1);
     if(ev) risk *= .15; if(opts.safe) risk *= .5;
     if(this.seq && this.seq.type==='shot' && this.seq.stage===0 && this.seq.side!==side && this.seq.t > 1.2) risk = Math.max(risk, .55);
     if(opts.clear) risk = .8;
@@ -428,7 +432,7 @@ class View2D {
     const sideStep = (Math.random()<.5?-1:1)*3.2, [cax, caz] = this.A(c, side), [x, z] = this.Wd(side, cax+3.5, clamp(caz+sideStep, -PW+2, PW-2));
     c.tx = x; c.tz = z; c.urg = 1; c.dec = .55; c.feintT = .5; this.setAnim(c, 'touch');
     if(!def) return;
-    if(Math.random() < .38*this.turnoverBias(side)) c.pend = {q:def, t:.28};
+    if(Math.random() < .38*this.turnoverBias(side)*duel(def, c)) c.pend = {q:def, t:.28};
     else { def.stun = .9; this.setAnim(def, 'beaten'); }
   }
   // a cada 0,25 s quem pressiona de perto pode roubar a bola
@@ -439,7 +443,7 @@ class View2D {
     const forced = this.seq && this.seq.stage===0 && this.seq.side!==side && this.seq.t > 1;
     const pr = this.teams[1-side].filter(q=>!q.isGK && q.stun<=0 && !q.off).map(q=>({q, d:Math.hypot(q.x-c.x, q.z-c.z)})).sort((a,b)=>a.d-b.d)[0];
     if(!pr || pr.d > 3.1) return;
-    if(forced || Math.random() < .1*this.turnoverBias(side)*(S ? .1 : 1)) this.tackle(pr.q, c);
+    if(forced || Math.random() < .1*this.turnoverBias(side)*(S ? .1 : 1)*duel(pr.q, c)) this.tackle(pr.q, c);
   }
   tackle(t, c){
     c.feintT = 0; c.pend = null;

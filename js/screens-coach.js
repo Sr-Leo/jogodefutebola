@@ -50,6 +50,7 @@ function coachHub(){
           ['staff','briefcase','Comissão técnica', Object.values(w.staff).filter(Boolean).length+'/3 contratados'],
           ['sponsors','handshake','Patrocinadores',`${w.sponsors.length}/4 no uniforme`],
           ['calendar','calendar-days','Calendário','Agenda do ano'],
+          ['training','dumbbell','Treinos','Posições em treino'],
           ['comps','trophy','Competições','Tabelas e estatísticas'],
           ['awardsHist','medal','Premiações','Vencedores ano a ano'],
           ['news','newspaper','Notícias', `${w.news.length} manchetes`]
@@ -67,6 +68,8 @@ function bindDelete(d){
 
 /* ---------------- ELENCO ---------------- */
 function posBadge(pos){ return `<span class="pb pb-${pos}">${pos}</span>`; }
+/* posições que ele também joga (naturais ou aprendidas em treino) */
+function pos2Tags(p){ return (p.pos2||[]).length ? `<span class="p2s">${p.pos2.map(r=>`<i class="pb pb-${r}">${r}</i>`).join('')}</span>` : ''; }
 function energyBar(e){ return `<span class="en"><i style="width:${e}%;background:${e>70?'var(--accent2)':e>45?'var(--accent)':'#ef4444'}"></i></span>`; }
 SCREENS.squad = () => {
   const d = draft, w = d.w; d._pf = d._pf || 'all';
@@ -82,7 +85,7 @@ SCREENS.squad = () => {
       <div class="chips" id="pf" style="margin-bottom:12px">${[['all','Todos'],...POSITIONS].map(([k,v])=>`<button class="chip ${d._pf===k?'sel':''}" data-v="${k}">${k==='all'?v:k}</button>`).join('')}</div>
       ${list.map(p=>`<button class="prow" data-id="${p.id}">
         ${posBadge(p.pos)}
-        <div class="pi"><b>${esc(p.name)} ${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}${starters.has(p.id)?'<span class="st">TIT</span>':''}${(p.mor??70)<40?`<span class="st sad">${icon('frown')} INSATISFEITO</span>`:(p.mor??70)>=85?`<span class="st happy">${icon('smile')}</span>`:''}</b>
+        <div class="pi"><b>${esc(p.name)} ${pos2Tags(p)}${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}${starters.has(p.id)?'<span class="st">TIT</span>':''}${(p.mor??70)<40?`<span class="st sad">${icon('frown')} INSATISFEITO</span>`:(p.mor??70)>=85?`<span class="st happy">${icon('smile')}</span>`:''}</b>
           <small>${nation(p.nat)[2]} ${p.age} anos • ${moneyM(pValue(p))}</small>${energyBar(p.energy)}</div>
         <div class="ovr">${p.ovr}</div></button>`).join('')}`,
     mount(){
@@ -103,16 +106,21 @@ function playerSheet(d, p){
     ${p.listed?`<p class="muted" style="margin:10px 0 0">${icon('tag')} Na lista de transferências por ${moneyM(p.listed)}</p>`:''}${p.loanIn?`<p class="muted" style="margin:10px 0 0">${icon('repeat')} Emprestado pelo ${esc(p.loanIn.from)}</p>`:''}
     <div class="kpis card" style="margin-top:10px"><div><small>Jogos</small><b>${p.apps}</b></div><div><small>Gols</small><b>${p.goals}</b></div><div><small>Média</small><b>${avg}</b></div></div>
     <div class="bars" style="margin:14px 0">${meterBar('Energia',p.energy,'battery-medium')}</div>
+    <div class="sec-title">POSIÇÕES</div>
+    <div class="posrow">${posBadge(p.pos)}<small>principal</small>${(p.pos2||[]).map(r=>`${posBadge(r)}`).join('')}${(d.w.train||[]).filter(t=>t.pid===p.id).map(t=>`<span class="trn">${icon('dumbbell')} treinando ${t.role} • ${Math.round((1-t.left/t.total)*100)}%</span>`).join('')}</div>
+    <div class="sec-title">ATRIBUTOS</div>${attrsHTML(p)}
     ${p.inj?`<p class="muted" style="margin-bottom:12px">${icon('bandage')} Lesionado por mais ${p.inj} rodada(s).</p>`:''}${p.susp?`<p class="muted" style="margin-bottom:12px"><span class="susp">SUSP</span> Suspenso por ${p.susp} jogo(s).</p>`:''}
     ${p.loanIn ? `<button class="btn-ghost" style="width:100%" data-close>Fechar</button>` : `<div class="pacts">
       <button class="pact" data-a="sell">${icon('coins')}<span>Vender já</span></button>
       <button class="pact" data-a="list">${icon('tag')}<span>${p.listed?'Lista (editar)':'Pôr na lista'}</span></button>
       <button class="pact" data-a="loan">${icon('repeat')}<span>Emprestar</span></button>
       <button class="pact" data-a="renew">${icon('file-signature')}<span>Renovar</span></button></div>
+    ${p.pos!=='GOL'?`<button class="btn-ghost" style="width:100%;margin-top:10px" data-a="train">${icon('dumbbell')} Treinar nova posição</button>`:''}
     <button class="btn-ghost" style="width:100%;margin-top:10px" data-close>Fechar</button>`}`,
   (bg,close)=>{
     bg.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
     bg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); const a = b.dataset.a;
+      if(a==='train'){ trainSheet(d, p); return; }
       if(a==='sell') sellNow(d, p); else if(a==='list') listSheet(d, p); else if(a==='loan') loanOutSheet(d, p);
       else negotiate(d, p, {renew:true, onDone:()=>{ delete p.leaving; news(d,'file-signature',`${p.name} renova até ${d.w.season+p.ctr.y-1}.`); save(); refresh(); toast('Contrato renovado'); }, onFail:()=>{ save(); }}); });
   });
@@ -153,16 +161,45 @@ SCREENS.lineup = () => {
     }
   };
 };
-function pickForSlot(d, i){
+/* treino de posição: escolhe a nova posição; quanto mais diferente da de origem, mais demora */
+function trainSheet(d, p){
+  if(p.pos==='GOL'){ toast('Goleiro não muda de posição'); return; }
+  const cur = (d.w.train||[]).find(t=>t.pid===p.id);
+  const opts = POSITIONS.map(([k])=>k).filter(k=>k!=='GOL' && !playsAt(p,k));
+  sheet(`<h3>${icon('dumbbell')} TREINAR POSIÇÃO • ${esc(p.name.toUpperCase())}</h3>
+    <p class="muted" style="margin:-4px 0 10px">Ele continua jogando normalmente. Posições parecidas levam ~3 semanas; do mesmo setor ~6; de outro setor ~11. Até ${TRAIN_MAX} jogadores ao mesmo tempo.</p>
+    ${cur ? `<div class="holewarn" style="background:#173a26;color:var(--ink)">${icon('dumbbell')} Treinando ${cur.role}: ${Math.round((1-cur.left/cur.total)*100)}% • faltam ~${Math.max(1,Math.ceil(cur.left/7))} semana(s)</div><button class="btn-ghost" style="width:100%" data-stop>Parar treino</button>`
+    : opts.map(k=>{ const days = trainDays(p,k), now = Math.round(roleOvr(p,k)), after = Math.round(attrOvr(p.at,k) - 1);
+        return `<button class="row prow-s" data-r="${k}">${posBadge(k)}<span style="flex:1;text-align:left">${POSITIONS.find(x=>x[0]===k)[1]}<small class="muted"> • ${Math.round(days/7)} semana(s)</small></span><small class="muted">${now} → </small><b>${after}</b></button>`; }).join('')}`,
+  (bg,close)=>{ const st = bg.querySelector('[data-stop]'); if(st) st.onclick = ()=>{ d.w.train = d.w.train.filter(t=>t.pid!==p.id); save(); close(); toast('Treino interrompido'); };
+    bg.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ if(startTraining(d, p, b.dataset.r)){ save(); close(); refresh(); toast(`Treino de ${b.dataset.r} iniciado`); } }); });
+}
+/* ---------------- TREINOS ---------------- */
+SCREENS.training = () => {
+  const d = draft, w = d.w, T = w.train || [];
+  const list = w.squad.slice().sort(bySquadOrder);
+  return { title:'Treinos',
+    html:`<div class="card"><div class="mh2">${icon('dumbbell')}<div><b>Treino de posição</b><small>${T.length}/${TRAIN_MAX} vagas em uso • goleiros não mudam de posição</small></div></div>
+      ${T.length ? T.map(t=>{ const p = pById(d,t.pid); const pc = Math.round((1-t.left/t.total)*100);
+        return `<div class="trw">${posBadge(p.pos)}${icon('arrow-right')}${posBadge(t.role)}<div class="pi"><b>${esc(p.name)}</b><div class="tbar"><i style="width:${pc}%"></i></div><small>${pc}% • faltam ~${Math.max(1,Math.ceil(t.left/7))} semana(s)</small></div></div>`; }).join('') : '<p class="muted" style="margin:10px 0 0">Nenhum treino em andamento. Toque num jogador abaixo para escolher a nova posição.</p>'}</div>
+      <div class="sec-title">ELENCO</div>
+      ${list.map(p=>`<button class="prow" data-id="${p.id}" ${p.pos==='GOL'?'disabled':''}>${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)} ${pos2Tags(p)}</b><small>${p.pos==='GOL'?'Goleiro: não muda de posição':(T.find(t=>t.pid===p.id)?`Treinando ${T.find(t=>t.pid===p.id).role}`:'Toque para treinar outra posição')}</small></div><div class="ovr">${p.ovr}</div></button>`).join('')}`,
+    mount(){ $$('.prow[data-id]').forEach(b=>b.onclick=()=>trainSheet(d, pById(d, b.dataset.id))); } };
+};
+function pickForSlot(d, i, all){
   const L = d.w.lineup, role = FORMATIONS[L.formation][i][0];
-  const list = d.w.squad.slice().sort(bySquadOrder);
-  sheet(`<h3>ESCOLHER • ${role}</h3>${list.map(p=>{ const at = L.slots.indexOf(p.id);
-      return `<button class="row prow-s" data-id="${p.id}" ${p.inj||p.susp?'disabled':''}>${posBadge(p.pos)}<span style="flex:1;text-align:left">${esc(p.name)} ${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}<small class="muted"> ${at>=0?'• em campo':''}</small></span><b>${Math.round(effOvr(p,role))}</b></button>`; }).join('')}`,
-    (bg,close)=>bg.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>{
+  const fit = d.w.squad.filter(p=>playsAt(p, role)), others = d.w.squad.filter(p=>!playsAt(p, role));
+  const list = (all ? others : fit).slice().sort((a,b)=>roleOvr(b,role)-roleOvr(a,role));
+  sheet(`<h3>ESCOLHER • ${role}</h3><p class="muted" style="margin:-6px 0 10px">${all ? 'Improvisando: jogadores de outras posições (rendem menos aqui).' : `Jogadores que atuam como ${role}.`}</p>
+    ${!list.length ? `<p class="empty">Ninguém do elenco joga como ${role}. Treine alguém na posição ou improvise.</p>` : ''}${list.map(p=>{ const at = L.slots.indexOf(p.id);
+      return `<button class="row prow-s" data-id="${p.id}" ${p.inj||p.susp?'disabled':''}>${posBadge(p.pos)}<span style="flex:1;text-align:left">${esc(p.name)} ${pos2Tags(p)}${p.inj?icon('bandage','inj'):''}${p.susp?'<span class="susp">SUSP</span>':''}<small class="muted"> ${at>=0?'• em campo':''}</small></span><b>${Math.round(effOvr(p,role))}</b></button>`; }).join('')}
+    <button class="btn-ghost" style="width:100%;margin-top:10px" data-imp>${all ? `${icon('arrow-left')} Só quem joga de ${role}` : `${icon('shuffle')} Improvisar outro jogador`}</button>`,
+    (bg,close)=>{ bg.querySelector('[data-imp]').onclick = ()=>{ close(); setTimeout(()=>pickForSlot(d, i, !all), 260); };
+      bg.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>{
       const id = r.dataset.id, from = L.slots.indexOf(id);
       if(from>=0) L.slots[from] = L.slots[i];
       L.slots[i] = id; if(L.out) delete L.out[i]; save(); close(); refresh();
-    }));
+    }); });
 }
 
 /* ---------------- MERCADO ---------------- */

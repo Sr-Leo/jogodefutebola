@@ -829,7 +829,7 @@ function careerNewSeason(d){
   // emprestados que voltam (ou são comprados)
   (w.loanedOut||[]).forEach(x=>{ const bought = x.type==='mand' || (x.type==='opt' && Math.random() < .5);
     if(bought){ w.money += x.buy; news(d,'coins',`${x.to} compra ${x.p.name} em definitivo por ${moneyM(x.buy)}.`); }
-    else { x.p.age++; x.p.energy = 100; if(x.p.age<=23) x.p.ovr = Math.min(x.p.pot, x.p.ovr + randi(1,4)); w.squad.push(x.p); news(d,'repeat',`${x.p.name} volta do empréstimo ao ${x.to}.`); } });
+    else { x.p.age++; x.p.energy = 100; if(x.p.age<=23) setOvr(x.p, Math.min(x.p.pot, x.p.ovr + randi(1,4))); w.squad.push(x.p); news(d,'repeat',`${x.p.name} volta do empréstimo ao ${x.to}.`); } });
   w.loanedOut = [];
   // contratos
   w.squad.slice().forEach(p=>{ if(!p.ctr || p.loanIn) return; p.ctr.y--;

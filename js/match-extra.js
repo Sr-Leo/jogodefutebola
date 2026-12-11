@@ -88,11 +88,11 @@ function playerMinute(d, M, ps){
   M.slots.forEach(id=>{ if(!id) return; const st = pst(M,id), role = slotRole(M,id), e = (M.E[id]||80)/100;
     st.min++; st.km += (role==='GOL' ? .045 : .1 + (['MC','VOL','LD','LE','MD','ME'].includes(role)?.022:0)) * (.72 + .28*e) * rnd(.9,1.1); });
   spread(M, STAT_W.pass, ps*10.5, (id, role)=>{ const p = pById(d,id), st = pst(M,id);
-    const acc = clamp(.62 + ((p?p.ovr:60)-55)*.007 + (PASS_ACC[role]||0) + sty - ((M.E[id]||80)<50?.05:0), .5, .95);
+    const acc = clamp(.62 + ((p?ensureAttrs(p).at.pas:60)-55)*.008 + (PASS_ACC[role]||0) + sty - ((M.E[id]||80)<50?.05:0), .5, .95);
     st.pa++; if(Math.random()<acc) st.pc++; });
-  spread(M, STAT_W.tkl, (1-ps)*.9, (id)=>{ const p = pById(d,id), st = pst(M,id); st.tka++; if(Math.random() < clamp(.5 + ((p?p.ovr:60)-55)*.008, .4, .85)) st.tk++; });
+  spread(M, STAT_W.tkl, (1-ps)*.9, (id)=>{ const p = pById(d,id), st = pst(M,id); st.tka++; if(Math.random() < clamp(.5 + ((p?ensureAttrs(p).at.des:60)-55)*.009, .35, .88)) st.tk++; });
   spread(M, STAT_W.int, (1-ps)*.6, id=>pst(M,id).int++);
-  spread(M, STAT_W.drb, ps*.45, (id)=>{ const p = pById(d,id), st = pst(M,id); st.dra++; if(Math.random() < clamp(.45 + ((p?p.ovr:60)-55)*.008, .3, .8)) st.dr++; });
+  spread(M, STAT_W.drb, ps*.45, (id)=>{ const p = pById(d,id), st = pst(M,id); st.dra++; if(Math.random() < clamp(.45 + ((p?ensureAttrs(p).at.dri:60)-55)*.009, .25, .85)) st.dr++; });
   spread(M, STAT_W.crs, ps*.32, (id)=>{ const st = pst(M,id); st.cr++; if(Math.random()<.3) st.crc++; });
 }
 function shotStat(d, M, s, goal, kind){
@@ -149,7 +149,9 @@ function managePanel(title){
   const bench = d.w.squad.filter(p=>!M.slots.includes(p.id) && !p.inj && !p.susp && !M.played.has(p.id));
   const selI = sel ? M.slots.indexOf(sel) : -1, selRole = selI>=0 ? f[selI][0] : null, selP = sel ? pById(d, sel) : null;
   // banco em ordem de posição: goleiro → atacante
-  const benchSorted = bench.slice().sort(bySquadOrder);
+  // com um jogador selecionado, o banco mostra só quem joga na posição dele (ou todos, se pedir para improvisar)
+  const fitBench = selRole ? bench.filter(p=>playsAt(p, selRole)) : bench;
+  const benchSorted = (selRole && !M.htAll ? fitBench : bench).slice().sort(selRole ? (a,b)=>effOvr(b,selRole)-effOvr(a,selRole) : bySquadOrder);
   const aux = d.w.staff.aux, isHT = !!title;
   if(aux && isHT && !M.htTips) M.htTips = halftimeTips(d, M, aux);
   const st = sel ? pst(M, sel) : null, nota = sel ? liveRating(st, selRole) : null;
@@ -177,7 +179,7 @@ function managePanel(title){
       </div>
       <div class="htside">
         ${sel ? `<div class="card htbench htin"><div class="sec">${icon('arrow-left-right')} QUEM ENTRA <small>no lugar de ${esc(selP.name.split(' ').slice(-1)[0])} (${selRole})</small><button class="hx" id="hbx" aria-label="Fechar">${icon('x')}</button></div>
-            <div class="hbl">${M.subs>=5 ? '<p class="muted">Você já fez as 5 substituições.</p>' : benchSorted.length ? benchSorted.map(p=>`<button class="hb" data-in="${p.id}">${posBadge(p.pos)}<span>${esc(p.name)}</span><span class="hben"><span class="enbig sm ${enCls(M.E[p.id]??p.energy)}"><i style="width:${Math.round(M.E[p.id]??p.energy)}%"></i></span><small>${Math.round(M.E[p.id]??p.energy)}%</small></span><b>${Math.round(effOvr(p,selRole))}</b></button>`).join('') : '<p class="muted">Ninguém disponível no banco.</p>'}</div></div>`
+            <div class="hbl">${M.subs>=5 ? '<p class="muted">Você já fez as 5 substituições.</p>' : (benchSorted.length ? benchSorted.map(p=>`<button class="hb" data-in="${p.id}">${posBadge(p.pos)}<span>${esc(p.name)}</span><span class="hben"><span class="enbig sm ${enCls(M.E[p.id]??p.energy)}"><i style="width:${Math.round(M.E[p.id]??p.energy)}%"></i></span><small>${Math.round(M.E[p.id]??p.energy)}%</small></span><b>${Math.round(effOvr(p,selRole))}</b></button>`).join('') : `<p class="muted">${selRole && !M.htAll ? `Ninguém no banco joga como ${selRole}.` : 'Ninguém disponível no banco.'}</p>`) + (selRole && bench.length > fitBench.length ? `<button class="hb imp" id="htimp">${icon(M.htAll?'arrow-left':'shuffle')}<span>${M.htAll ? `Só quem joga de ${selRole}` : 'Improvisar outro jogador'}</span></button>` : '')}</div></div>`
         : `<div class="card httip htin"><div class="sec">${icon('brain')} AUXILIAR TÉCNICO${aux?` <small>${esc(aux.name)} <span class="stars">${stars(aux.lvl)}</span></small>`:''}</div>
             ${!aux ? '<p class="muted">Sem auxiliar técnico. Contrate um na Comissão técnica para receber dicas no intervalo.</p>'
               : !isHT ? '<p class="muted">As dicas do auxiliar ficam para o intervalo.</p>'
@@ -187,7 +189,7 @@ function managePanel(title){
             <div class="stygrid">${COACH_STYLES.map(x=>`<button class="stb ${M.style===x.id?'sel':''}" data-sty="${x.id}">${icon(x.icon)}<span>${x.name}</span></button>`).join('')}</div></div>`}
       </div>
     </div>`;
-  box.querySelectorAll('.tok').forEach(t=>t.onclick=()=>{ M.htSel = M.htSel===t.dataset.id ? null : t.dataset.id; managePanel(title); });
+  box.querySelectorAll('.tok').forEach(t=>t.onclick=()=>{ M.htAll = false; M.htSel = M.htSel===t.dataset.id ? null : t.dataset.id; managePanel(title); });
   const setStyle = v => { if(v===M.style) return; M.style = v;
     const T = (M.htTips||[]).find(t=>t.kind==='style' && !t.used); if(T && T.style===v){ T.used = true; M.tipBonus += T.right ? 2.5 : -1; } addEv(M,'clipboard-list',`Mudança tática: ${COACH_STYLES.find(x=>x.id===v).name}.`,'tipev'); toast(`Estilo: ${COACH_STYLES.find(x=>x.id===v).name}`); managePanel(title); };
   box.querySelectorAll('[data-sty]').forEach(b=>b.onclick=()=>setStyle(b.dataset.sty));
@@ -199,11 +201,12 @@ function managePanel(title){
     const inn = pById(d, b.dataset.in), out = selP;
     (M.roleOf = M.roleOf || {})[M.slots[selI]] = FORMATIONS[M.formation][selI][0];
     // a troca entra no campo (nome, aviso e destaque) só quando a bola sair; no intervalo, na volta
-    (M.subBanners = M.subBanners || []).push({out:out.name, inn:inn.name, team:myTeam(d).short, idx:selI});
+    (M.subBanners = M.subBanners || []).push({out:out.name, inn:inn.name, inId:inn.id, team:myTeam(d).short, idx:selI});
     M.slots[selI] = inn.id; M.played.add(inn.id); M.subs++;
     M.htSel = null; toast(`Entra ${inn.name.split(' ').slice(-1)[0]}`); managePanel(title);
   });
-  $('#htgo').onclick = ()=>{ if(M.forceSub && M.slots.includes(M.forceSub)){ const fp = pById(d, M.forceSub); toast(`Substitua ${fp.name.split(' ').slice(-1)[0]}: ele não tem condições de jogo`); M.htSel = M.forceSub; managePanel(title); return; } M.forceSub = null; box.remove(); M.cmd = false; M.htSel = null; M.htTips = null; flushSubBanners(d, M, !!title); M.paused = false; if(title){ M.resumed = true; if(M.view) M.view.kickoff(1); } if(M.view) M.view.paused = false; $('#tip') && ($('#tip').innerHTML=''); drawControls(); loop(); };
+  const imp = $('#htimp'); if(imp) imp.onclick = ()=>{ M.htAll = !M.htAll; managePanel(title); };
+  $('#htgo').onclick = ()=>{ M.htAll = false; if(M.forceSub && M.slots.includes(M.forceSub)){ const fp = pById(d, M.forceSub); toast(`Substitua ${fp.name.split(' ').slice(-1)[0]}: ele não tem condições de jogo`); M.htSel = M.forceSub; managePanel(title); return; } M.forceSub = null; box.remove(); M.cmd = false; M.htSel = null; M.htTips = null; flushSubBanners(d, M, !!title); M.paused = false; if(title){ M.resumed = true; if(M.view) M.view.kickoff(1); } if(M.view) M.view.paused = false; $('#tip') && ($('#tip').innerHTML=''); drawControls(); loop(); };
   if(sel) requestAnimationFrame(()=>drawHeat(M, sel, selI));
 }
 /* mapa de calor no campo vertical (próprio gol embaixo) */
@@ -336,7 +339,7 @@ function injuryResult(d, M, p, i, out, canSub, V, mySide){
   (M.roleOf = M.roleOf || {})[p.id] = FORMATIONS[M.formation][i][0]; M.slots[i] = null; (M.injOff = M.injOff || new Set()).add(p.id);
   if(V) V.injuredOut(mySide, i);
 }
-const fitFor = (q, role) => q.ovr - (q.pos===role ? 0 : POS_GROUP && POS_GROUP[q.pos]===POS_GROUP[role] ? 4 : 12);
+const fitFor = (q, role) => roleOvr(q, role);
 function minuteEvents(d, M, share, V, mySide, shotMine, shotOpp){
   const sh = [share, 1-share], sideOf = t => t===0 ? mySide : 1-mySide;
   for(const t of [0,1]){

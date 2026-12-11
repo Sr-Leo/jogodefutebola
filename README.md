@@ -53,6 +53,13 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Atributos, posições e treinos (v0.19.0)
+- **Atributos**: 13 para jogadores de linha (Velocidade, Resistência, Força, Drible, Passe, Visão de jogo, Cruzamento, Finalização, Chute de longe, Cabeceio, Marcação, Desarme, Posicionamento) e 6 para goleiros (Reflexos, Elasticidade, Pegada, Saída do gol, Posicionamento, Reposição). O geral é a média ponderada pelo que cada posição pede; cada jogador tem pontos fortes e fracos próprios.
+- **Desempenho pelos atributos**: velocidade do botão em campo, erro de passe e de cruzamento, duelo drible × desarme, quem finaliza mais e a chance de gol (finalização de quem chuta × goleiro), além das estatísticas de passe, desarme e drible na partida.
+- **Mais de uma posição**: parte dos jogadores (nunca goleiros) já joga numa segunda posição parecida; aparece ao lado do nome. Fora das posições que conhece, o jogador rende pelos atributos e perde pela falta de costume.
+- **Escolher substituto** (Escalação, intervalo e Comandar): aparecem só os jogadores daquela posição, com o botão "Improvisar outro jogador" para ver os demais.
+- **Treinos**: novo bloco no hub. Escolha um jogador e a nova posição; parecida leva ~3 semanas, do mesmo setor ~6, de outro setor ~11 (mais para veteranos, menos com bom preparador físico). Até 3 ao mesmo tempo; goleiros não mudam de posição. A ficha do jogador mostra atributos, posições e o treino em andamento.
+
 ### Partida cadenciada, indisponíveis, satisfação e negociação digitável (v0.18.0)
 - **Partida mais espaçada**: cada jogador cumpre a função da posição. Só quem está perto pressiona; a cobertura é de um meio-campista; a marcação é por zona (um marcador por atacante); os atacantes ficam adiantados esperando o contra-ataque; o time abre o campo com a bola; quem conduz segura um pouco mais antes de decidir.
 - **Mais cansaço**: desgaste maior em campo e recuperação de ~3% por dia (mais com nutricionista). Jogos na quarta e no domingo derrubam a energia e pedem rodízio.

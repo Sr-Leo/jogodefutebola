@@ -3,12 +3,18 @@
    ========================================================= */
 let MATCH = null;
 
+const SCORER_W = {ATA:6,SA:5,PD:4,PE:4,MEI:3.5,MD:2.5,ME:2.5,MC:2,VOL:1.2,LD:.8,LE:.8,ZAG:.7,GOL:0};
+/* quem finaliza: a posição pesa, e quem finaliza melhor aparece mais */
 function scorerPick(d, ids){
-  const wgt = {ATA:6,SA:5,PD:4,PE:4,MEI:3.5,MD:2.5,ME:2.5,MC:2,VOL:1.2,LD:.8,LE:.8,ZAG:.7,GOL:0};
-  const ps = ids.map(id=>pById(d,id)).filter(Boolean);
-  const tot = ps.reduce((s,p)=>s+wgt[p.pos],0); let r = Math.random()*tot;
-  for(const p of ps){ r -= wgt[p.pos]; if(r<=0) return p; } return ps[0];
+  const ps = ids.map(id=>pById(d,id)).filter(Boolean).map(p=>ensureAttrs(p));
+  const w = p => SCORER_W[p.pos] * Math.pow(Math.max(20, Math.max(p.at.fin, p.at.chu*.9, p.at.cab*.85))/70, 1.5);
+  const tot = ps.reduce((s,p)=>s+w(p),0); let r = Math.random()*tot;
+  for(const p of ps){ r -= w(p); if(r<=0) return p; } return ps[0];
 }
+/* chance de o chute virar gol: finalização de quem chuta × goleiro adversário */
+// relativo ao nível do time (a força do time já entra na chance; aqui pesa quem chuta e quem defende)
+const finF = (at, lvl=70) => at ? clamp(Math.pow(Math.max(at.fin, at.chu*.92, at.cab*.88)/Math.max(40, lvl), 1.6), .55, 1.5) : 1;
+const gkF = (at, lvl=70) => at ? clamp(1 - ((at.ref*.5 + at.ela*.25 + at.gpo*.25) - lvl)/90, .7, 1.3) : 1;
 function oppStyleFor(min, oppGoals, myGoals){
   if(min>=70 && oppGoals<myGoals) return 'ofensivo';
   if(min>=75 && oppGoals>myGoals) return 'retranca';
@@ -41,7 +47,7 @@ SCREENS.match = () => {
       const ost = teamStars(d, M.opp); let oi2 = 0;
       const oppNames = FORMATIONS[M.oppFormation].map(r=>['ATA','SA','PD','PE','MEI'].includes(r[0]) ? ost[oi2++ % 4] : genName(M.opp.cc||'br').name);
       M.oppNames = oppNames;
-      const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name};
+      const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
       try {
         VIEW = new View2D($('#m3d'), { home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, title:`${M.compName} • ${M.label}`,
           idOf: p => p.side===mySide ? M.slots[p.idx] : null,
@@ -111,9 +117,11 @@ function preMatchHTML(d, fx){
 function newMatch(d){
   const fx = curFixture(d), isCoach = d.mode==='treinador';
   const M = {goalLog:[], evId:d.w.ci, comp:fx.comp, compName:fx.compName, label:fx.label, cup:!!fx.cup, k:fx.k, i:fx.i, stI:fx.st, md:fx.md, gk:fx.gk, gi:fx.gi, penRule:fx.penRule, round:d.w.round, season:d.w.season, home:fx.home, opp:fx.opp, min:0, sc:[0,0], shots:[0,0], events:[], started:false, over:false,
-    speed: SPEEDS[d.speed] ? d.speed : 1, oppE: randi(78,100), paused:false, extra:randi(1,5), oppFormation:pick(['4-4-2','4-3-3','4-2-3-1','4-5-1']), oppStyle:pick(COACH_STYLES).id, possSum:0, possN:0, tipBonus:0, ratings:{}, decisions:[], half:false};
+    speed: SPEEDS[d.speed] ? d.speed : 1, oppE: randi(78,100), oppAt:null, paused:false, extra:randi(1,5), oppFormation:pick(['4-4-2','4-3-3','4-2-3-1','4-5-1']), oppStyle:pick(COACH_STYLES).id, possSum:0, possN:0, tipBonus:0, ratings:{}, decisions:[], half:false};
   if(isCoach){
     fixLineup(d);
+    M.oppAt = oppAttrs(fx.opp.str, M.oppFormation);   // atributos dos 11 adversários
+    { const ids = d.w.lineup.slots.filter(Boolean); M.myLvl = ids.length ? ids.reduce((t,id)=>t+(pById(d,id)||{ovr:60}).ovr,0)/ids.length : myTeam(d).str; }
     M.style = d.w.lineup.style; M.slots = d.w.lineup.slots.slice(); M.formation = d.w.lineup.formation;
     M.E = {}; d.w.squad.forEach(p=>M.E[p.id]=p.energy);
     M.played = new Set(M.slots); M.subs = 0; M.goalsBy = {};
@@ -177,7 +185,7 @@ function flushSubBanners(d, M, now){
   // com a bola parada: o reinício espera todas as trocas (uma por vez, com destaque)
   const show = ()=>{
     if(V && !V.dead) V.hold = Math.max(V.hold||0, L.length*1.45 + .25);
-    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ V.setName(ms, o.idx, o.inn); V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
+    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ V.setName(ms, o.idx, o.inn); const ip = pById(d, o.inId); if(ip) V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
         addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'); };
       if(V) setTimeout(go, i*1450); else go(); });
   };
@@ -261,6 +269,7 @@ function step(d, M){
   const shotMine = (goal, origin='open', foul=null) => { M.shots[mi]++;
     if(isCoach){
       let s = scorerPick(d, M.slots);
+      if(goal===null){ const ogk = (M.oppAt||[])[(FORMATIONS[M.oppFormation]||[]).findIndex(x=>x[0]==='GOL')]; goal = Math.random() < p.cA * finF(s.at, M.myLvl) * gkF(ogk, M.opp.str); }
       const apply = (kind, idx)=>{ if(idx!=null && M.slots[idx] && pById(d, M.slots[idx])) s = pById(d, M.slots[idx]); shotStat(d, M, s, goal, kind); if(goal){ M.sc[mi]++; M.goalsBy[s.id]=(M.goalsBy[s.id]||0)+1; M.goalLog.push({m:M.min, t:d.clubId, n:s.name}); addEv(M,'ball',`GOL! ${esc(s.name)} marca para o ${esc(myTeam(d).short)}${origin==='penalty'?' de pênalti':origin==='freekick'?' de falta':''}!`,'goal'); }
         else if(V3 || Math.random()<.35){ const n = esc(s.name);
           addEv(M, kind==='save'?'hand':'circle-dashed', ({save:`Defesaça! O goleiro para o ${origin==='penalty'?'pênalti':'chute'} de ${n}.`, post:`Na trave! ${n} quase marca.`, wide:`${n} chuta para fora.`, over:`${n} manda por cima do gol.`})[kind] || `${n} finaliza, mas não entra.`,'muted'); }
@@ -274,16 +283,19 @@ function step(d, M){
   };
   const shotOpp = (goal, origin='open', foul=null) => { M.shots[oi]++;
     const of = M.oppFormation ? FORMATIONS[M.oppFormation] : null;
-    let si = of ? of.findIndex((x,k)=>x[0]==='ATA' && !(M.oppOff && M.oppOff.has(k))) : -1;
-    if(si<0 && of) si = of.findIndex((x,k)=>x[0]!=='GOL' && !(M.oppOff && M.oppOff.has(k)));
+    let si = -1;
+    if(of){ const cand = of.map((x,k)=>({k, w: x[0]==='GOL' || (M.oppOff && M.oppOff.has(k)) ? 0 : SCORER_W[x[0]] * Math.pow(Math.max(20, ((M.oppAt||[])[k]||{fin:60}).fin)/70, 2.2)}));
+      let r = Math.random()*cand.reduce((s,c)=>s+c.w,0); for(const c of cand){ r -= c.w; if(r<=0 && c.w>0){ si = c.k; break; } } }
+    if(goal===null){ const myGk = isCoach ? pById(d, M.slots[FORMATIONS[M.formation].findIndex(x=>x[0]==='GOL')]) : null;
+      goal = Math.random() < p.cB * finF((M.oppAt||[])[si], M.opp.str) * gkF(myGk && ensureAttrs(myGk).at, M.myLvl); }
     let who = M.oppNames && si>=0 ? M.oppNames[si] : pick(teamStars(d, M.opp));
     const apply = (kind, idx)=>{ if(idx!=null && M.oppNames && M.oppNames[idx]) who = M.oppNames[idx]; if(isCoach) gkStat(d, M, goal, kind); if(goal){ M.sc[oi]++; M.goalLog.push({m:M.min, t:M.opp.id, n:who}); addEv(M,'ball',`Gol do ${esc(M.opp.name)}${who?` (${esc(who)}${origin==='penalty'?', de pênalti':origin==='freekick'?', de falta':''})`:''}.`,'bad'); }
       else if(V3 || Math.random()<.3) addEv(M,'hand', ({save:`Nosso goleiro faz grande defesa em ${origin==='penalty'?'pênalti':'chute'} de ${esc(who)}.`, post:`Na trave! ${esc(M.opp.short)} quase marca.`, wide:`${esc(who)} chuta para fora.`, over:`${esc(who)} isola a bola.`})[kind] || `${esc(M.opp.short)} assusta, mas a defesa segura.`,'muted');
       setScore(); drawStats(); };
     if(V3) V3.queue({side:1-mySide, goal, shooter:si, origin, foul, apply}); else { if(foul) foul.apply(null); apply(); }
   };
-  if(Math.random()<p.pA){ const o = shotOrigin(d, M, 0, V3); shotMine(Math.random()<p.cA, o.origin, o.foul); }
-  if(Math.random()<p.pB){ const o = shotOrigin(d, M, 1, V3); shotOpp(Math.random()<p.cB, o.origin, o.foul); }
+  if(Math.random()<p.pA){ const o = shotOrigin(d, M, 0, V3); shotMine(isCoach ? null : Math.random()<p.cA, o.origin, o.foul); }
+  if(Math.random()<p.pB){ const o = shotOrigin(d, M, 1, V3); shotOpp(isCoach ? null : Math.random()<p.cB, o.origin, o.foul); }
   minuteEvents(d, M, poss/100, V3, mySide, shotMine, shotOpp);
   if(!M.skip){ setScore(); drawStats(); }
   if(M.min===45 && !M.half){ M.half=true; addEv(M,'pause','Fim do primeiro tempo.','muted');
@@ -716,14 +728,14 @@ function newSeason(d){
   let rebuild = false;
   if(d.mode==='treinador'){
     w.squad.forEach(p=>{ p.age++;
-      if(p.age<=23) p.ovr = Math.min(p.pot, p.ovr + randi(1,4));
-      else if(p.age>=31) p.ovr = Math.max(35, p.ovr - randi(0,3));
-      else p.ovr = clamp(p.ovr + randi(-1,1), 35, p.pot);
+      if(p.age<=23) setOvr(p, Math.min(p.pot, p.ovr + randi(1,4)));
+      else if(p.age>=31) setOvr(p, Math.max(35, p.ovr - randi(0,3)));
+      else setOvr(p, clamp(p.ovr + randi(-1,1), 35, p.pot));
       p.energy = 100; p.inj = 0; });
     const retire = w.squad.filter(p=>p.age>=35 && Math.random()<.6);
     retire.forEach(p=>news(d,'hand',`${p.name} se aposenta aos ${p.age} anos.`));
     w.squad = w.squad.filter(p=>!retire.includes(p));
-    w.youth.forEach(p=>{ p.age++; p.ovr = Math.min(p.pot, p.ovr + randi(2,6)); });
+    w.youth.forEach(p=>{ p.age++; setOvr(p, Math.min(p.pot, p.ovr + randi(2,6))); });
     w.youth.filter(p=>p.age>=19).forEach(p=>{ w.youth = w.youth.filter(x=>x!==p); if(w.squad.length<32){ delete p.potLo; delete p.potHi; w.squad.push(p); news(d,'sprout',`${p.name} sobe da base para o profissional.`); } });
     const cc = myTeam(d).cc||'br'; for(let i=0;i<3;i++) w.youth.push(genYouth(cc));
     w.press = {pending:false, ctx:'general'};

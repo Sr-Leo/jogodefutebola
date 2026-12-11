@@ -65,7 +65,7 @@ function genPlayer(pos, base, cc, aMin=18, aMax=33){
   const n = genName(cc), age = randi(aMin,aMax);
   const ovr = clamp(Math.round(base + rnd(-5,5)), 30, 92);
   const pot = clamp(ovr + Math.max(0, Math.round((25-age)*rnd(.8,2.6))), ovr, 95);
-  return {id:nid(), name:n.name, nat:n.nat, pos, age, ovr, pot, energy:100, inj:0, goals:0, apps:0, rsum:0};
+  return ensureAttrs({id:nid(), name:n.name, nat:n.nat, pos, age, ovr, pot, energy:100, inj:0, goals:0, apps:0, rsum:0});
 }
 function pValue(p){
   const af = p.age<=21?1.4:p.age<=25?1.2:p.age<=29?1:p.age<=32?.7:.4;
@@ -91,8 +91,8 @@ function genYouth(cc){
 function energyFactor(E){ E = E ?? 100; return clamp(1 - .0025*(100-E) - .00012*Math.max(0, 70-E)**2, .5, 1); }
 function effOvr(p, role){
   if(!p) return 30;
-  const pen = p.pos===role ? 0 : (role==='GOL'||p.pos==='GOL') ? 35 : POS_RELATED[role].includes(p.pos) ? 4 : 12;
-  return (p.ovr - pen) * energyFactor(p.energy) + ((p.mor ?? 70) - 70)/11;   // insatisfeito rende menos
+  // pelos atributos na posição (quem não conhece a posição perde por falta de costume)
+  return roleOvr(p, role) * energyFactor(p.energy) + ((p.mor ?? 70) - 70)/11;   // insatisfeito rende menos
 }
 /* ordem do elenco em qualquer tela: goleiro → atacante, e o melhor primeiro */
 const bySquadOrder = (a,b) => (POS_ORDER[a.pos]??99)-(POS_ORDER[b.pos]??99) || b.ovr-a.ovr || a.name.localeCompare(b.name);

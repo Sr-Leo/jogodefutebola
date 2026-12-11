@@ -120,6 +120,7 @@ function stepDate(d, day){
   for(let m=m0+1; m<=m1; m++) monthTick(d);
   const days = Math.max(0, day - (w.date||0));
   if(days && d.mode==='treinador' && w.squad){ const nutri = staffLvl(d,'nutri'); w.squad.forEach(p=>{ p.energy = clamp((p.energy??100) + days*(3.2 + nutri*.7), 0, 100); }); }   // recuperação por dia: sequência de jogos desgasta
+  if(days) stepTraining(d, days);
   w.date = Math.max(w.date||0, day); syncLeagues(d);
 }
 function compSubtitle(c){

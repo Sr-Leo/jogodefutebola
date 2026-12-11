@@ -53,6 +53,14 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Negociação de verdade e trocas (v0.25.0)
+- **Clubes negociam**: o pedido nunca sobe; sem limite de rodadas. Respostas variadas: aceitar, "por X fechamos", "à vista a gente fecha", "com 20% de revenda", "topamos se o fulano entrar no negócio", "está perto", "está longe", "nem vamos considerar". Insistir faz o clube ceder aos poucos; igualar a contraproposta fecha.
+- **Clubes que não vendem** ("não está à venda", só uma proposta irrecusável abre conversa) e **clubes que não emprestam**; no empréstimo pedem taxa e uma parte mínima do salário.
+- **Trocas**: inclua até 3 jogadores do seu elenco na proposta, junto com dinheiro; cada clube avalia o jogador pelo encaixe e pela idade. Cláusula de revenda: se você vender depois, o clube de origem recebe a parte combinada.
+- **Jogadores** têm interesse (ou não) em vir: alguns recusam o seu clube; os outros pedem salário, função, duração, luvas ou bônus. Igualar o que pediram fecha; sem limite de rodadas. Vale também para pré-contrato, empréstimo e renovação.
+- **Sem dicas de valor**: a ficha mostra só os dados (valor de mercado etc.); o mercado deixa de mostrar quanto o clube pede.
+- **Fichas compactas**: compra, empréstimo, contrato, venda, anúncio, empréstimo de saída e contrato do técnico cabem na tela do celular sem rolar.
+
 ### Fichas de venda, contrato do técnico e comissão realista (v0.24.0)
 - **Comissão técnica**: salários realistas (de ~R$ 15 mil a ~R$ 180 mil/mês, conforme estrelas e tamanho do clube); as luvas saem da verba de transferência e o salário do teto salarial. Saves antigos têm os salários ajustados.
 - **Fichas revisadas** (compra, empréstimo, contrato, renovação): menus, contadores, interruptores e campos de valor claros sobre o papel, rótulos sem sobreposição, botões alinhados.

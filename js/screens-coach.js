@@ -262,7 +262,7 @@ function pickForSlot(d, i, all){
    Abas: Mercado (busca com filtros) • Movimentações (quem trocou de clube) • Técnicos (trocas no comando) */
 const MF_AGE = [['all','Todas as idades'],['u21','Até 21'],['22','22 a 27'],['28','28 a 31'],['32','32 ou mais']];
 const MF_OVR = [['0','Qualquer geral'],['65','65 ou mais'],['70','70 ou mais'],['75','75 ou mais'],['80','80 ou mais'],['85','85 ou mais']];
-const MF_PRICE = [['all','Qualquer preço'],['cash','Até o meu caixa'],['half','Até metade do caixa']];
+const MF_PRICE = [['all','Qualquer valor'],['cash','Até a minha verba'],['half','Até metade da verba']];
 const MF_CTR = [['all','Todos os contratos'],['end','Fim de contrato']];
 const MF_SORT = [['ovr','Maior geral'],['cheap','Mais barato'],['young','Mais jovem']];
 SCREENS.market = () => {
@@ -273,11 +273,11 @@ SCREENS.market = () => {
   let body = '';
   if(d._tt==='mercado'){
     const ageOk = p => F.age==='all' || (F.age==='u21' ? p.age<=21 : F.age==='22' ? p.age>=22&&p.age<=27 : F.age==='28' ? p.age>=28&&p.age<=31 : p.age>=32);
-    const priceOk = p => F.price==='all' || p.ask <= (F.price==='cash' ? w.money : w.money/2);
+    const priceOk = p => F.price==='all' || pValue(p) <= (F.price==='cash' ? bud(d).tr : bud(d).tr/2);
     const av = p => F.attr==='all' ? 0 : (ensureAttrs(p).at[F.attr] ?? -1);
     const attrOk = p => F.attr==='all' ? true : av(p) >= Math.max(1, +F.amin);
     const list = w.market.filter(p=>(F.pos==='all'||p.pos===F.pos) && ageOk(p) && p.ovr>=+F.ovr && priceOk(p) && (F.ctr==='all' || p.cy===1) && attrOk(p))
-      .sort((a,b)=> F.sort==='cheap' ? a.ask-b.ask : F.sort==='young' ? a.age-b.age : F.sort==='attr' && F.attr!=='all' ? av(b)-av(a) : b.ovr-a.ovr);
+      .sort((a,b)=> F.sort==='cheap' ? pValue(a)-pValue(b) : F.sort==='young' ? a.age-b.age : F.sort==='attr' && F.attr!=='all' ? av(b)-av(a) : b.ovr-a.ovr);
     const ch = (id, title, arr, v) => `<div class="mfl"><small>${title}</small><div class="chips" id="${id}" data-title="${title}">${arr.map(([k,n])=>`<button class="chip ${v===k?'sel':''}" data-v="${k}">${n}</button>`).join('')}</div></div>`;
     const active = Object.entries(F).filter(([k,v])=>k!=='sort' && v!==({pos:'all',age:'all',ovr:'0',price:'all',ctr:'all',attr:'all',amin:'0'})[k]).length;
     body = `${banned(d)?`<p class="banwarn">${icon('ban')} Transferban: o clube está com caixa negativo e não pode contratar.</p>`:''}
@@ -286,7 +286,7 @@ SCREENS.market = () => {
         <div class="mfg">${ch('mf_pos','Posição',[['all','Todas'],...POSITIONS.map(([k])=>[k,k])],F.pos)}${ch('mf_age','Idade',MF_AGE,F.age)}${ch('mf_ovr','Geral',MF_OVR,F.ovr)}${ch('mf_price','Preço',MF_PRICE,F.price)}${ch('mf_ctr','Contrato',MF_CTR,F.ctr)}${ch('mf_attr','Atributo',[['all','Qualquer'],...PATTR.map(([k,n])=>[k,n]),...GATTR.map(([k,n])=>[k,n+' (GOL)'])],F.attr)}${ch('mf_amin','Atributo mínimo',[['0','Qualquer'],['60','60+'],['70','70+'],['80','80+'],['85','85+']],F.amin)}${ch('mf_sort','Ordenar',[...MF_SORT,['attr','Maior no atributo']],F.sort)}</div></div>
       <div class="mfc">${list.length} ${list.length===1?'jogador encontrado':'jogadores encontrados'}</div>
       ${list.length?list.map(p=>`<button class="prow" data-id="${p.id}">${posBadge(p.pos)}
-        <div class="pi"><b>${esc(p.name)}${p.cy===1?`<span class="st endc">${preOk(d,p)?'PRÉ-CONTRATO':'FIM DE CONTRATO'}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos • ${esc(p.from)}</small><small class="price">Pedem ${moneyM(p.ask)}${F.attr!=='all'?` • ${aName(F.attr)} <b>${av(p)}</b>`:''}</small></div>
+        <div class="pi"><b>${esc(p.name)}${p.cy===1?`<span class="st endc">${preOk(d,p)?'PRÉ-CONTRATO':'FIM DE CONTRATO'}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos • ${esc(p.from)}</small><small class="price">Valor ${moneyM(pValue(p))}${F.attr!=='all'?` • ${aName(F.attr)} <b>${av(p)}</b>`:''}</small></div>
         <div class="ovr">${p.ovr}</div></button>`).join(''):'<p class="empty">Ninguém com esses filtros. Tente afrouxar a busca.</p>'}
       ${(w.precon||[]).length?`<div class="sec-title">Pré-contratos assinados</div>${w.precon.map(p=>`<div class="prow">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><small>Chega do ${esc(p.joinFrom)} em ${w.season+1}</small></div><div class="ovr">${p.ovr}</div></div>`).join('')}`:''}`;
   } else if(d._tt==='clubes'){
@@ -296,8 +296,8 @@ SCREENS.market = () => {
       const ps = clubSquad(d, ct).slice().sort(bySquadOrder);
       body = `<button class="mini" id="clback">${icon('arrow-left')} Clubes</button>
         <div class="card" style="display:flex;gap:12px;align-items:center;margin:10px 0">${crest(ct,44)}<div style="flex:1"><b>${esc(ct.name)}</b><small class="muted" style="display:block">${esc((leagueOfTeam(d,ct.id)||{}).name||'')} • ${ps.length} jogadores</small></div><span class="rate small">${Math.round(teamStr(d,ct))}</span></div>
-        <p class="hint" style="margin:0 0 10px">Toque num jogador para ver números e atributos. Clube que não colocou o jogador à venda pede mais.</p>
-        ${ps.map(p=>`<button class="prow" data-cid="${p.id}">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}${p.cy===1?`<span class="st endc">${preOk(d,p)?'PRÉ-CONTRATO':'FIM DE CONTRATO'}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos${(p.pos2||[]).length?' • também '+p.pos2.join(', '):''}</small><small class="price">Pedem ${moneyM(p.ask)}</small></div><div class="ovr">${p.ovr}</div></button>`).join('')}`;
+        <p class="hint" style="margin:0 0 10px">Toque num jogador para ver números e atributos. Nem todo clube quer vender, e nem todo jogador quer vir.</p>
+        ${ps.map(p=>`<button class="prow" data-cid="${p.id}">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}${p.cy===1?`<span class="st endc">${preOk(d,p)?'PRÉ-CONTRATO':'FIM DE CONTRATO'}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos${(p.pos2||[]).length?' • também '+p.pos2.join(', '):''}</small><small class="price">Valor ${moneyM(pValue(p))}</small></div><div class="ovr">${p.ovr}</div></button>`).join('')}`;
     } else {
       const L = w.leagues[d._cl];
       body = `${banned(d)?`<p class="banwarn">${icon('ban')} Transferban: o clube está com caixa negativo e não pode contratar.</p>`:''}

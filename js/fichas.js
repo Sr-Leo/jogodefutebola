@@ -17,15 +17,15 @@ function sellSheet(d, p, buyerName, amount, o={}){
   if(!w.squad.includes(p)){ toast('Ele não está mais no elenco'); return; }
   // quanto o comprador topa pagar no máximo (fica igual para esta proposta)
   const top = r3(amount * (1.06 + (hashId(p.id + buyerName) % 30)/100));
-  let offer = r3(amount), ask = r3(Math.max(amount*1.15, p.listed || 0)), tries = 0, reply = '';
+  let offer = r3(amount), ask = r3(Math.max(amount*1.15, p.listed || 0)), reply = '', tone = '';
   const draw = bg => {
     bg.querySelector('.svx').innerHTML = `
       <div class="fi-sec">Oferta do ${esc(buyerName)}</div>
       <div class="fi-big"><small>Eles pagam à vista</small><b>${moneyM(offer)}</b><em class="${offer >= pValue(p) ? 'up' : 'down'}">${Math.round(offer/pValue(p)*100)}% do valor de mercado</em></div>
       <div class="fi-sec">Sua pedida (contraproposta)</div>
       ${moneyInput('ask', ask)}
-      <p class="hint">Rodadas restantes: <b>${3 - tries}</b>. Pedir muito acima do que eles podem pagar faz o clube desistir.</p>
-      ${reply ? `<div class="fi-reply">${icon('message-square')}<p>${reply}</p></div>` : ''}`;
+      ${p.sellOn ? `<p class="hint">${icon('percent')} O ${esc(p.sellOn.club)} fica com ${Math.round(p.sellOn.pct*100)}% desta venda (cláusula de revenda).</p>` : ''}
+      ${reply ? `<div class="fi-reply ${tone}">${icon('message-square')}<p>${reply}</p></div>` : ''}`;
     bindMoneyInputs(bg.querySelector('.svx'), (k, vM)=>{ if(vM!=null) ask = r3(Math.max(offer, vM)); draw(bg); }, (k, dir)=>{ ask = r3(Math.max(offer, ask + dir*Math.max(.05, pValue(p)*.05))); draw(bg); });
   };
   sheet(`<div class="ficha">
@@ -42,7 +42,8 @@ function sellSheet(d, p, buyerName, amount, o={}){
     const lock = ()=>bg.querySelectorAll('.fi-btns button').forEach(b=>b.disabled = true);
     const finish = fee => { lock();
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, buyerName)]], 'Vendido').then(()=>{ close();
-        w.money += fee; addTransfer(d, fee); removeFromSquad(d, p);
+        const cut = p.sellOn ? r3(fee*p.sellOn.pct) : 0, net = r3(fee - cut);
+        w.money += net; addTransfer(d, net); removeFromSquad(d, p); delete p.sellOn;
         logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:me.name, to:buyerName, fee, kind:'venda'});
         news(d,'arrow-left-right',`${p.name} vendido ao ${buyerName} por ${moneyM(fee)}.`);
         if(o.msg){ o.msg.done = `Vendido por ${moneyM(fee)}.`; } save(); refresh(); toast('Venda concluída'); }); };
@@ -53,12 +54,12 @@ function sellSheet(d, p, buyerName, amount, o={}){
       finish(offer); };
     bg.querySelector('[data-counter]').onclick = ()=>{
       if(ask <= offer + .0005){ toast('Digite uma pedida maior que a oferta'); return; }
-      tries++;
-      if(ask <= top){ offer = ask; reply = `"Fechado. Pagamos ${moneyM(ask)}." Toque em Aceitar para assinar.`; draw(bg); return; }
-      if(tries >= 3 || ask > top*1.35){ lock(); stampOnly(bg, 'Desistiu').then(()=>{ close(); if(o.msg){ o.msg.done = `O ${buyerName} desistiu do negócio.`; } save(); refresh(); toast(`${buyerName} desistiu`); }); return; }
-      offer = r3(Math.min(top, offer + (ask - offer)*rnd(.35,.6)));
-      reply = `"Não chegamos a ${moneyM(ask)}. Subimos para ${moneyM(offer)}."`;
-      draw(bg); };
+      tone = '';
+      if(ask <= top){ offer = ask; reply = `"Fechado: ${moneyM(ask)}." Toque em Aceitar para assinar.`; draw(bg); return; }
+      if(offer >= top - .0005){ reply = pick(['"Não temos como subir mais."','"Esse é o nosso limite. Aceita ou fica com o jogador."']); tone = 'bad'; draw(bg); return; }
+      const up = r3(Math.min(top, offer + (Math.min(ask, top*1.3) - offer)*rnd(.3,.55)));
+      reply = up - offer < pValue(p)*.02 ? pick(['"Melhoramos um pouco, mas estamos chegando no limite."','"Dá para subir só um pouco."']) : pick(['"Esse valor é alto para nós. Podemos melhorar a oferta."','"Vamos fazer um esforço."']);
+      offer = up; draw(bg); };
   });
 }
 
@@ -97,10 +98,9 @@ function loanOutSheet(d, p){
     bg.querySelector('.lox').innerHTML = `
       <div class="fi-sec">Tipo de empréstimo</div>
       <div class="chips" id="lt" data-title="Tipo de empréstimo">${[['simple','Simples'],['opt','Com opção de compra'],['mand','Com obrigação de compra']].map(([k,v])=>`<button class="chip ${type===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div>
-      <div class="fi-row f3">${ff('Compra no fim', type==='simple' ? '—' : moneyM(buy()))}${ff('Duração', '1 temporada')}${ff('Chance', `${Math.round(chance()*100)}%`)}</div>
+      <div class="fi-row">${ff('Compra no fim', type==='simple' ? '—' : moneyM(buy()))}${ff('Duração', '1 temporada')}</div>
       <div class="fi-sec">Taxa que você cobra</div>
       ${moneyInput('fee', fee)}
-      <p class="hint">${fee > .0005 ? `Taxa de ${moneyM(fee)} (até ${moneyM(feeMax())} é razoável).` : 'Sem taxa: mais fácil achar quem queira.'}</p>
       <div class="fi-sec">Divisão do salário (${moneyM(wage)}/mês)</div>
       <div class="nrow"><span>O ${esc(to.short || to.name)} paga</span><div class="stepper sm"><button data-sh="-10">−</button><div class="val">${share}%</div><button data-sh="10">+</button></div></div>
       <div class="fi-row">${ff(`${esc(to.short || to.name)} paga`, `${moneyM(wage*share/100)}/mês`)}${ff(`${esc(me.short || me.name)} paga`, `${moneyM(wage*(100-share)/100)}/mês`)}</div>`;
@@ -184,7 +184,7 @@ function coachContractSheet(d, clubId, o={}){
   if(!c){ toast('Clube não encontrado'); return; }
   const base = r3(coachWage(c) * (1 + Math.min(.4, Math.max(0, coachRep(d)-5)*.04)));
   const top = r3(base * (1.12 + (hashId(clubId + w.season) % 25)/100));
-  let wage = base, years = o.renew ? 2 : (c.rep >= 4 ? 2 : 3), tries = 0, reply = '', agreed = false;
+  let wage = base, years = o.renew ? 2 : (c.rep >= 4 ? 2 : 3), reply = '', agreed = false, lim = top;
   const ap = C.j ? Math.round((C.v*3 + C.e)/(C.j*3)*100) : 0, tit = (w.trophies||[]).filter(t=>t.comp!=='award').length;
   const startSeason = o.renew ? w.season + 1 : w.season + 1;
   const draw = bg => {
@@ -193,7 +193,6 @@ function coachContractSheet(d, clubId, o={}){
       <div class="fi-sec">Cláusulas</div>
       <div class="nrow"><span>Salário/mês</span>${moneyInput('wage', wage, true)}</div>
       <div class="nrow"><span>Duração</span><div class="stepper sm"><button data-y="-1">−</button><div class="val">${years} ${years===1?'ano':'anos'}</div><button data-y="1">+</button></div></div>
-      <p class="hint">Proposta do clube: ${moneyM(base)}/mês. Pedir mais é possível, mas a diretoria tem um limite.</p>
       <div class="fi-sec">Expectativas da diretoria</div>
       <div class="fi-goals">${exp.map((e,i)=>`<div class="fg"><span class="fy">${i+1}º ano<small>${startSeason + i}</small></span><b>${e.text}</b></div>`).join('')}</div>
       <p class="hint">Cada meta vira o objetivo principal da diretoria naquela temporada. Não cumprir derruba a confiança.</p>
@@ -221,13 +220,12 @@ function coachContractSheet(d, clubId, o={}){
     draw(bg);
     bg.querySelector('[data-close]').onclick = ()=>{ if(o.msg){ o.msg.done = 'Proposta recusada.'; save(); } close(); refresh(); };
     bg.querySelector('[data-send]').onclick = ()=>{
-      const ok = agreed || (wage <= top + .0005 && !(years === 4 && c.rep >= 4 && coachRep(d) < 7));
+      const ok = wage <= lim + .0005 && !(years === 4 && c.rep >= 4 && coachRep(d) < 7);
       if(!ok){
-        tries++;
-        if(tries >= 3){ bg.querySelectorAll('.fi-btns button').forEach(b=>b.disabled = true); stampOnly(bg, 'Recusado').then(()=>{ close(); if(o.msg){ o.msg.done = `O ${c.name} encerrou a conversa.`; save(); } refresh(); toast(`${c.name} encerrou a negociação`); }); return; }
-        if(wage > top){ const cnt = r3(Math.min(top, (wage + base)/2)); reply = `"Nosso teto é ${moneyM(cnt)} por mês." (${3-tries} rodada(s))`; wage = cnt; }
-        else { years = 3; reply = '"Quatro anos é muito para começar. Topamos três."'; }
-        agreed = true; draw(bg); return;
+        if(wage > lim){ const cnt = r3(Math.min(lim, (wage + base)/2)); lim = Math.max(base, lim - (lim-base)*.1);
+          reply = wage > top*1.4 ? pick(['"Esse salário está fora da nossa realidade."','"Não conseguimos pagar isso."']) : pick([`"Podemos chegar a ${moneyM(cnt)} por mês."`, `"Que tal ${moneyM(cnt)}? É o que cabe no orçamento."`, '"Ainda está acima do que podemos pagar."']); }
+        else reply = '"Quatro anos é muito para começar. Topamos até três."';
+        draw(bg); return;
       }
       bg.querySelectorAll('.fi-btns button').forEach(b=>b.disabled = true);
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, c.name)]], 'Contratado').then(()=>{ close();

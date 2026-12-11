@@ -58,7 +58,7 @@ function scoutSheet(d, p){
   const nota = s.j ? s.nota.toFixed(1).replace('.',',') : '-';
   sheet(`
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">${posBadge(p.pos)}<div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.name)}</h3><div class="muted">${nation(p.nat)[2]} ${nation(p.nat)[1]} • ${p.age} anos</div><div class="muted">${t?crest(t,18)+' ':''}${esc(p.from)}</div></div><div class="ovr big">${p.ovr}</div></div>
-    <div class="kpis card"><div><small>Potencial</small><b>${potTxt}</b></div><div><small>Valor</small><b>${moneyM(pValue(p))}</b></div><div><small>Pedem</small><b>${moneyM(p.ask)}</b></div></div>
+    <div class="kpis card"><div><small>Potencial</small><b>${potTxt}</b></div><div><small>Valor</small><b>${moneyM(pValue(p))}</b></div><div><small>Salário</small><b>${moneyM(pWage(p))}</b></div></div>
     <p class="muted" style="margin:10px 0 0">${icon('file-signature')} ${p.cy===1 ? 'Contrato termina no fim da temporada' : `Contrato até ${w.season+p.cy-1}`} • salário estimado ${moneyM(pWage(p))}/mês</p>
     <div class="sec-title">ESTATÍSTICAS • ${s.label.toUpperCase()}</div>
     <p class="muted" style="margin:-6px 0 6px;font-size:12px">${esc(s.liga)}</p>

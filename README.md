@@ -53,6 +53,14 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Cartões em bloco, substituição animada, fim de jogo e rodada (v0.31.0)
+- Avisos de cartão em bloco sólido (amarelo ou vermelho, com fita adesiva no estilo bullet journal); lesões e trocas em papel creme.
+- Substituição animada: quem sai caminha até a lateral e some; quem entra vem da lateral até a posição.
+- Telão: o placar dos outros jogos fica alinhado ao placar principal (mandante à esquerda, placar no centro, visitante à direita).
+- Ninguém aparece do nada: em faltas, o defensor corre até o lance; em bolas paradas, a cobrança espera o cobrador chegar.
+- Fim de jogo realista: esgotados os acréscimos, o relógio para e o árbitro apita quando a bola está perto do meio-campo, sem lance perigoso em andamento.
+- Depois das notas, nova tela da rodada: todos os resultados (toque para ver gols, linha do tempo e posição na tabela) e a classificação, o grupo ou o mata-mata da competição.
+
 ### Telão completo e nome de quem está com a bola (v0.30.3)
 - O nome de quem está com a bola aparece numa plaquinha logo acima dele no campo.
 - Telão: competição e rodada/fase no topo; placar e tempo no meio; embaixo, os placares dos outros jogos passando um por vez. Quando sai gol em outro jogo, a linha de baixo mostra "GOL", minuto, placar e autor.

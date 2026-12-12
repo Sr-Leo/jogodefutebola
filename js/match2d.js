@@ -94,10 +94,21 @@ class View2D {
   setName(side, idx, name){ const p = this.teams[side].find(q=>q.idx===idx); if(p){ p.name = name;
     if(p.med){ p.med = false; p.off = false; p.stun = 0; p.urg = .8; p.anim = null; }
     if(this.b.owner===p && this.o.onCarrier) this.o.onCarrier(p); } }
+  /* substituição animada: quem sai caminha até a lateral e some; quem entra vem da lateral até o lugar */
+  subSwap(side, idx, name){
+    const p = this.teams[side].find(q=>q.idx===idx); if(!p) return this.setName(side, idx, name);
+    const sz = (p.z>=0 ? 1 : -1), E = [clamp(p.x, -PL+6, PL-6), sz*(PW+2.5)];
+    (this.subFx = this.subFx || []).push({g:{...p, anim:null, ins:null, face:null}, from:[p.x, p.z], to:E, t:0, dur:1.25});
+    p.enter = {from:E, to:[p.x, p.z], t:-.35, dur:1.15};
+    this.setName(side, idx, name);
+  }
   setInstr(side, idx, k){ const p = this.teams[side].find(q=>q.idx===idx); if(p) p.ins = INSTR[k] || INSTR.pad; }
   setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.at = at; p.maxSp = spOf(p.role, at); } }
   setEnergy(side, idx, E){ const f = .72 + .28*energyFactor(E); this.teams[side].forEach(p=>{ if(idx<0 || p.idx===idx) p.ef = f; }); }
   setPossession(share){ this.posShare = clamp(share, .25, .75); }
+  /* bola em zona neutra (perto do meio, sem bola parada perigosa nem lance de chute): é aqui que o árbitro apita o fim */
+  get calm(){ const b = this.b; return !this.restart && !this.seq && !this.pfoul && !this.queueList.length && b.mode!=='shot' && Math.abs(b.x) < PL*.3; }
+  get calmish(){ const b = this.b; return !this.restart && !this.pfoul && b.mode!=='shot' && Math.abs(b.x) < PL*.55; }
   get busy(){ return !!(this.intro || this.celebrate || this.replay || this.fadeDir || this.hold > 0 || this.pfoul || (this.seq && this.seq.type==='injury')) || (!!this.seq && this.seq.t < (this.timeScale>1.2 ? 4.5 : 6) && this.queueList.length >= (this.timeScale>1.2 ? 2 : 1)); }
   queue(ev){
     // fila cheia: chances sem gol que sobraram são contadas direto, sem atrasar o relógio
@@ -313,7 +324,7 @@ class View2D {
     const setA = (p, ax, az, urg=.85) => { [p.tx, p.tz] = this.Wd(R.side, clamp(ax,-PL-1,PL+1), clamp(az,-PW-1,PW+1)); p.urg = urg; };
     const setD = (p, ax, az, urg=.85) => { [p.tx, p.tz] = this.Wd(1-R.side, clamp(ax,-PL-1,PL+1), clamp(az,-PW-1,PW+1)); p.urg = urg; };
     this.players.forEach(p=>{ p.wall = false; });
-    if(R.taker){ const back = R.type==='throw' ? 0 : 1; setA(R.taker, bax - back, baz*(R.type==='throw' ? 1.03 : 1), .8); }
+    if(R.taker){ const back = R.type==='throw' ? 0 : 1; setA(R.taker, bax - back, baz*(R.type==='throw' ? 1.03 : 1), R.t > 3 ? 1.25 : .85); }
     // adversário longe da bola (9,15 m)
     if(['freekick','corner'].includes(R.type)) def.forEach(p=>{ if(p.off) return; const dx = p.tx-b.x, dz = p.tz-b.z, dd = Math.hypot(dx,dz); if(dd < 9.3){ const k = 9.6/Math.max(dd,.1); p.tx = b.x + dx*k; p.tz = b.z + dz*k; } });
     if(R.type==='freekick' && R.direct){
@@ -564,15 +575,18 @@ class View2D {
     let inBox = true;
     if(P.opts.pen){ const [vx, vz] = this.A(V, V.side); inBox = vx > PL-15 && Math.abs(vz) < 18;
       if(!inBox){ const [x,z] = this.Wd(V.side, PL-11, clamp(vz*.4, -8, 8)); V.tx = x; V.tz = z; V.urg = 1; } }   // quem sofre o pênalti segue para dentro da área
-    if((dd < 1.7 && inBox) || P.t > (P.opts.pen ? 4 : 2.2)){
-      if(dd > 2.5){ const k = 1.4/dd; F.x = V.x + (F.x-V.x)*k; F.z = V.z + (F.z-V.z)*k; }   // chegou atrasado: encosta
+    const lim = P.opts.pen ? 4 : 2.2;
+    if(dd > 2.5 && P.t > lim && P.t < lim + 3.5){                          // ainda longe: continua correndo (ninguém aparece do nada)
+      F.urg = 1.45; const nf = this.teams[1-V.side].filter(p=>!p.isGK && !p.off && Math.hypot(p.x-V.x, p.z-V.z) < 1.9)[0];
+      if(nf && nf!==F){ P.F = nf; } return; }
+    if((dd < 1.7 && inBox) || P.t > lim){
       this.pfoul = null; V.dec = .5;
       this.foulOn(V, {...P.opts, fouler:F});
       this.bump = {x:V.x, z:V.z, t:0};
     }
   }
   // destaque na tela: pausa curta (tempo real) para a pessoa ver o cartão ou a troca
-  highlight(kind, data){ this.hold = 1.35; if(this.o.onHighlight) this.o.onHighlight(kind, data); }
+  highlight(kind, data){ this.hold = kind==='card' ? 2 : 1.35; if(this.o.onHighlight) this.o.onHighlight(kind, data); }
   // a bola saiu (lateral, escanteio, tiro de meta, falta): momento de fazer as trocas pendentes
   ballOut(){ const f = this.onBallOut; if(f){ this.onBallOut = null; f(); } }
   /* lesão: o jogo para, ele é atendido fora do campo e depois volta ou sai */
@@ -630,7 +644,9 @@ class View2D {
       const nt = this.teams[R.side].filter(p=>!p.off && !p.isGK).sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z))[0];
       if(nt && nt!==tk){ R.taker = nt; if(S && S.type==='shot' && S.side===R.side) S.shooter = nt; R.t = Math.max(0, (R.wait||1.3) - .6); return; }
     }
-    const ready = R.t > (R.wait || 1.3) && (Math.hypot(tk.x - b.x, tk.z - b.z) < 2.7 || R.t > 9);
+    const near = Math.hypot(tk.x - b.x, tk.z - b.z) < 2.7;
+    if(!near){ tk.urg = Math.max(tk.urg||0, R.t > 3 ? 1.2 : .9); if(R.t > 9){ R.taker = null; R.t = Math.max(0, (R.wait||1.3) - .4); } return; }   // espera o cobrador chegar à bola
+    const ready = R.t > (R.wait || 1.3);
     if(!ready) return;
     const shotSeq = S && S.type==='shot' && S.stage===1 && S.side===R.side ? S : null;
     this.restart = null; this.whistle = null;
@@ -933,7 +949,7 @@ class View2D {
     if(A==='sad') alpha = .7;
     if(A==='beaten' && t < .8) sc = .9;
     const R = r*sc*(1+lift*.35), dy = lift*r*.9;
-    g.globalAlpha = alpha;
+    g.globalAlpha = alpha*g.globalAlpha;
     // botão chapado: sombra dura deslocada, cor sólida, contorno escuro e filete na cor 2 (sem brilho nem degradê)
     const off = r*.24 + dy*.5, cy = y - dy, ink = '#0a1d13';
     g.fillStyle = 'rgba(5,17,10,.85)'; g.beginPath(); g.arc(x + off, y + off, R, 0, Math.PI*2); g.fill();
@@ -975,7 +991,16 @@ class View2D {
     // falta se armando: linha de quem vai no bote
     if(this.pfoul){ const P = this.pfoul; g.save(); g.strokeStyle = 'rgba(255,120,90,.55)'; g.setLineDash([3,4]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(...this.S(P.F.x, P.F.z)); g.lineTo(...this.S(P.V.x, P.V.z)); g.stroke(); g.restore(); }
     if(own){ g.save(); g.strokeStyle = 'rgba(212,175,55,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(...this.S(own.x, own.z), r*1.45, 0, Math.PI*2); g.stroke(); g.restore(); }
-    [...this.players, this.ref].filter(p=>!(this.intro && p.hidden)).map(p=>[p, this.S(p.x, p.z)[1]]).sort((a,c)=>a[1]-c[1]).map(q=>q[0]).forEach(p=>this.drawButton(g, p, p.isRef ? r*.72 : r));
+    // substituições: quem sai vai embora pela lateral, quem entra vem dela
+    if(this.subFx && this.subFx.length){ this.subFx = this.subFx.filter(f=>{ f.t += dt; const k = Math.min(1, f.t/f.dur), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+      const G = f.g; G.x = lerp(f.from[0], f.to[0], e); G.z = lerp(f.from[1], f.to[1], e); g.globalAlpha = Math.max(0, 1 - k*k); const a0 = g.globalAlpha;
+      this.drawButton(g, G, r); g.globalAlpha = 1; return k < 1; }); }
+    const subPos = p => { const E = p.enter; if(!E) return null; E.t += dt; const k = clamp(E.t/E.dur, 0, 1), e = 1-Math.pow(1-k,3);
+      if(k >= 1){ p.enter = null; return null; } return [lerp(E.from[0], E.to[0], e), lerp(E.from[1], E.to[1], e), k]; };
+    [...this.players, this.ref].filter(p=>!(this.intro && p.hidden)).map(p=>[p, this.S(p.x, p.z)[1]]).sort((a,c)=>a[1]-c[1]).map(q=>q[0]).forEach(p=>{
+      const sp = p.enter ? subPos(p) : null;
+      if(sp){ if(sp[2] <= 0) return; const ox = p.x, oz = p.z; p.x = sp[0]; p.z = sp[1]; g.globalAlpha = Math.min(1, sp[2]*2.5); this.drawButton(g, p, r); g.globalAlpha = 1; p.x = ox; p.z = oz; return; }
+      this.drawButton(g, p, p.isRef ? r*.72 : r); });
     if(this.intro) this.drawIntro(g, r);
     if(b.mode!=='dead' || this.restart){
       const bh = Math.max(0, b.y||0), br = Math.max(4.5, .55*this.s*this.zoom)*(1+bh*.06);

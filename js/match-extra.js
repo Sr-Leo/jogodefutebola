@@ -58,7 +58,7 @@ function showOtherAlert(M, o, g, cur){
   const tl = $('#tlAlt');
   if(tl){ M.altHold = Date.now() + 4200;
     tl.className = 'tl-alt gol'; void tl.offsetWidth;
-    tl.innerHTML = `<span class="tl-g">${icon('ball')} GOL ${g.min}'</span>${altScore(H, A, cur)}<span class="tl-gn">${esc(g.n.split(' ').slice(-1)[0])}</span>`;
+    tl.innerHTML = altRow(H, A, cur, `<span class="tl-g">${icon('ball')} ${g.min}'</span>`, `<span class="tl-gn">${esc(g.n.split(' ').slice(-1)[0])}</span>`, g.s);
     return; }
   const box = $('#oth'); if(!box) return;
   const el = document.createElement('div'); el.className = 'oa';
@@ -480,7 +480,9 @@ const tokY = y => Math.round((4 + y*0.86)*10)/10;
 const tokX = x => Math.round((6 + x*0.88)*10)/10;
 
 /* telão: linha de baixo com os placares dos outros jogos (passa um por vez) */
-function altScore(H, A, cur){ return `<span class="tl-gs"><i style="background:${H.c1}"></i>${esc(H.short)} <em>${cur[0]} x ${cur[1]}</em> ${esc(A.short)}<i style="background:${A.c1}"></i></span>`; }
+/* linha alinhada ao placar principal: mandante à esquerda, placar no centro, visitante à direita */
+function altRow(H, A, cur, pre, post, gs){
+  return `<span class="tl-l">${pre||''}<b class="${gs===0?'sc':''}">${esc(H.short)}</b><i style="background:${H.c1}"></i></span><em>${cur[0]} x ${cur[1]}</em><span class="tl-r"><i style="background:${A.c1}"></i><b class="${gs===1?'sc':''}">${esc(A.short)}</b>${post||''}</span>`; }
 function altTicker(M){
   clearInterval(M._altIv); let k = 0;
   const show = () => {
@@ -490,7 +492,7 @@ function altTicker(M){
     if(!L.length){ tl.className = 'tl-alt none'; tl.innerHTML = ''; return; }
     const o = L[k++ % L.length], H = teamOf(draft, o.pair[0]), A = teamOf(draft, o.pair[1]);
     tl.className = 'tl-alt'; void tl.offsetWidth; tl.classList.add('in');
-    tl.innerHTML = `<span class="tl-ol">Outros jogos</span>${altScore(H, A, o.cur || [0,0])}<span class="tl-on">${(k-1) % L.length + 1}/${L.length}</span>`;
+    tl.innerHTML = altRow(H, A, o.cur || [0,0], '', `<span class="tl-on">${(k-1) % L.length + 1}/${L.length}</span>`);
   };
   show(); M._altIv = setInterval(show, 3200);
 }

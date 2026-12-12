@@ -171,9 +171,10 @@ function addEv(M, icon, text, cls=''){ const e = {min:M.min, icon, text, cls}; M
 function showHighlight(d, M, kind, o, mySide){
   const host = $('#m3d'); if(!host) return;
   let el = $('#mhl'); if(!el){ el = document.createElement('div'); el.id = 'mhl'; host.appendChild(el); }
-  let html = '';
+  let html = '', tone = '';
   if(kind==='card'){
     const p = o.p, mine = p.side===mySide, team = mine ? myTeam(d) : M.opp, red = o.card==='r' || o.card==='2y';
+    tone = red ? ' red' : ' yel';
     html = `<div class="mhl-card ${red?'r':'y'}"><i></i>${o.card==='2y'?'<i class="y2"></i>':''}</div><div class="mhl-t"><small>${o.card==='2y'?'Segundo amarelo':red?'Cartão vermelho':'Cartão amarelo'}</small><b>${esc(p.name)}</b><span>${crest(team,18)} ${esc(team.short)}${red?' • expulso':''}</span></div>`;
   } else if(kind==='inj' || kind==='injok' || kind==='injout'){
     const p = o.p, team = p.side===mySide ? myTeam(d) : M.opp;
@@ -182,8 +183,8 @@ function showHighlight(d, M, kind, o, mySide){
   } else if(kind==='sub'){
     html = `<div class="mhl-sub">${icon('arrow-left-right')}</div><div class="mhl-t"><small>Substituição • ${esc(o.team)}</small><b class="in">${icon('arrow-up')} ${esc(o.inn)}</b><b class="out">${icon('arrow-down')} ${esc(o.out)}</b></div>`;
   }
-  el.className = 'mhl'; el.innerHTML = html; void el.offsetWidth; el.className = 'mhl show '+kind;
-  clearTimeout(el._t); el._t = setTimeout(()=>{ el.className = 'mhl'; }, 1350);
+  el.className = 'mhl'; el.innerHTML = html; void el.offsetWidth; el.className = 'mhl show k-'+kind+tone;
+  clearTimeout(el._t); el._t = setTimeout(()=>{ el.className = 'mhl'; }, kind==='card' ? 2000 : 1350);
 }
 /* o adversário também mexe no time: 3 a 5 trocas, a maioria entre 55' e 85' (às vezes já no intervalo).
    Perdendo, ele põe atacantes; ganhando, segura com defensores. Cada troca renova um pouco o fôlego deles. */
@@ -213,7 +214,7 @@ function oppSubMinute(d, M){
   }
   if(!L.length) return;
   const V = M.view && !M.view.dead && !M.skip ? M.view : null, os = M.home?1:0;
-  const show = ()=> L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ V.setName(os, o.idx, o.inn); if(o.at) V.setAttrs(os, o.idx, o.at); V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
+  const show = ()=> L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ (V.subSwap ? V.subSwap(os, o.idx, o.inn) : V.setName(os, o.idx, o.inn)); if(o.at) V.setAttrs(os, o.idx, o.at); V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
       addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted'); };
     if(V) setTimeout(go, i*1450); else go(); });
   if(V){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
@@ -226,7 +227,7 @@ function flushSubBanners(d, M, now){
   // com a bola parada: o reinício espera todas as trocas (uma por vez, com destaque)
   const show = ()=>{
     if(V && !V.dead) V.hold = Math.max(V.hold||0, L.length*1.45 + .25);
-    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ V.setName(ms, o.idx, o.inn); const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); } V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
+    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ (V.subSwap ? V.subSwap(ms, o.idx, o.inn) : V.setName(ms, o.idx, o.inn)); const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); } V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
         addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'); };
       if(V) setTimeout(go, i*1450); else go(); });
   };
@@ -275,7 +276,15 @@ function loop(){
   if(M.paused || M.over || M.inMoment) return;
   const V = M.view && !M.view.dead ? M.view : null;
   if(V && !M.skip){ V.setPossession(M.possN ? (M.home ? M.possSum/M.possN : 100-M.possSum/M.possN)/100 : .5);
-    if(V.busy){ M.timer = setTimeout(loop, 120); return; } }
+    if(V.busy){ M.timer = setTimeout(loop, 120); return; }
+    // acréscimos esgotados: o relógio para e o árbitro apita quando a bola chega perto do meio-campo (sem lance perigoso)
+    if(M.min >= 90+M.extra && M.half){ M.endT0 = M.endT0 || Date.now();
+      const waited = (Date.now() - M.endT0) / (25000/Math.sqrt(Math.max(1, V.timeScale||1)));
+      if(V.calm || (waited > 1 && V.calmish) || waited > 2.2){
+        M.endAt = {calm: V.calm, bx: Math.round(V.b.x), t: Date.now() - M.endT0}; V.paused = true;
+        M.over = true; addEv(M,'flag','Fim de jogo!','muted'); V.whistle = {text:'FIM DE JOGO', t:0, x:V.b.x, z:V.b.z};
+        setScore(); drawStats(); drawControls(); setTimeout(()=>{ if(M.view) M.view.paused = true; showFullTime(d, M); }, 1200); return; }
+      M.timer = setTimeout(loop, 120); return; } }
   step(d, M);
   if(M.over){ setScore(); drawStats(); drawControls(); if(M.view) M.view.paused = true; setTimeout(()=>showFullTime(d, M), M.skip ? 0 : 900); return; }
   if(M.paused || M.inMoment) return;
@@ -338,9 +347,10 @@ function step(d, M){
       setScore(); drawStats(); };
     if(V3) V3.queue({side:1-mySide, goal, shooter:si, origin, foul, apply}); else { if(foul) foul.apply(null); apply(); }
   };
-  if(Math.random()<p.pA){ const o = shotOrigin(d, M, 0, V3); shotMine(isCoach ? null : Math.random()<p.cA, o.origin, o.foul); }
-  if(Math.random()<p.pB){ const o = shotOrigin(d, M, 1, V3); shotOpp(isCoach ? null : Math.random()<p.cB, o.origin, o.foul); }
-  minuteEvents(d, M, poss/100, V3, mySide, shotMine, shotOpp);
+  const late = V3 && M.min > 90+M.extra;   // (segurança)      // acréscimos esgotados: sem lances novos, só termina o que está em andamento
+  if(!late && Math.random()<p.pA){ const o = shotOrigin(d, M, 0, V3); shotMine(isCoach ? null : Math.random()<p.cA, o.origin, o.foul); }
+  if(!late && Math.random()<p.pB){ const o = shotOrigin(d, M, 1, V3); shotOpp(isCoach ? null : Math.random()<p.cB, o.origin, o.foul); }
+  if(!late) minuteEvents(d, M, poss/100, V3, mySide, shotMine, shotOpp);
   if(!M.skip){ setScore(); drawStats(); }
   if(M.min===45 && !M.half){ M.half=true; addEv(M,'pause','Fim do primeiro tempo.','muted');
     if(isCoach && !M.skip){ M.paused=true; if(M.view) M.view.paused=true; drawControls(); managePanel('Intervalo'); return; } }
@@ -348,7 +358,8 @@ function step(d, M){
     if(M.enter && M.min===M.enter) addEv(M,'arrow-left-right',`Você entra em campo! Camisa ${d.look.number}.`,'me');
     if(M.moments.includes(M.min)){ M.moments = M.moments.filter(x=>x!==M.min); M.inMoment=true; setScore(); openMoment(d,M); return; }
   }
-  if(M.min>=90+M.extra && !(V3 && V3.busy)){ M.over=true; addEv(M,'flag','Fim de jogo!','muted'); }
+  // com o campo ao vivo, quem apita o fim é o laço (espera a bola chegar perto do meio)
+  if(M.min>=90+M.extra && !V3){ M.over=true; addEv(M,'flag','Fim de jogo!','muted'); }
 }
 
 /* ---------- dicas do auxiliar ---------- */
@@ -626,7 +637,7 @@ SCREENS.matchEnd = () => {
     mount(){
       $$('.rrow').forEach(b=>b.onclick=()=>matchPlayerSheet(d, M, b.dataset.rid));
       if(M.trophy && !M.partied){ M.partied = true; championParty(d, M); }
-      $('#ok').onclick=()=>{ MATCH=null; resetTo(d.mode==='treinador' && d.w.fired ? ['home','modeMenu','fired'] : ['home','modeMenu','hub']); };
+      $('#ok').onclick=()=>{ LAST_M = M; MATCH=null; go('roundRes', true); };   // depois das notas: rodada e tabela
     }
   };
 };

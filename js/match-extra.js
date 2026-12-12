@@ -311,7 +311,7 @@ function foulBy(d, M, t, card, pen){ let done = false; return {card, pen, apply:
 /* de onde nasce a finalização: jogada, escanteio ou falta perto da área */
 function shotOrigin(d, M, t, V){
   const r = Math.random();
-  if(r < .09) return {origin:'freekick', foul: foulBy(d, M, 1-t, Math.random()<.25 ? 'y' : null)};
+  if(r < .09) return {origin:'freekick', foul: foulBy(d, M, 1-t, Math.random()<.18 ? 'y' : null)};
   if(r < .22){ if(!V) cornerFor(d, M, t); return {origin:'corner'}; }   // com o campo, o escanteio é contado quando é cobrado
   return {origin:'open'};
 }
@@ -322,10 +322,10 @@ function injuryMinute(d, M, V, mySide){
   const on = M.slots.map((id,i)=>({id, i})).filter(o=>o.id && pById(d, o.id));
   const w = on.map(o=>1 + Math.max(0, 70 - (M.E[o.id] ?? 100))/25);
   const tot = w.reduce((a,b)=>a+b, 0);
-  if(Math.random() > .00030*tot*(1-nutri*.12)*(1-staffLvl(d,'med')*.1)) return;
+  if(Math.random() > .00016*tot*(1-nutri*.12)*(1-staffLvl(d,'med')*.1)) return;
   let r = Math.random()*tot, k = 0; while(k < w.length-1 && (r -= w[k]) > 0) k++;
   const o = on[k], p = pById(d, o.id);
-  const out = Math.random() < .55;
+  const out = Math.random() < .42;
   const benchOk = d.w.squad.some(q=>!M.slots.includes(q.id) && !q.inj && !q.susp && !M.played.has(q.id) && onBench(M, q));
   const canSub = out && M.subs < 5 && benchOk;
   M.injBusy = true; M.injN = (M.injN||0) + 1;
@@ -337,7 +337,7 @@ function injuryMinute(d, M, V, mySide){
 function injuryResult(d, M, p, i, out, canSub, V, mySide){
   M.injBusy = false;
   if(!out){ M.E[p.id] = Math.max(20, (M.E[p.id] ?? 100) - 8); addEv(M, 'user-check', `${esc(p.name)} é liberado e volta ao jogo.`, 'muted'); return; }
-  p.injMatch = Math.max(1, randi(1, 4) - (Math.random() < staffLvl(d,'med')*.15 ? 1 : 0));
+  const r = Math.random(); p.injMatch = Math.max(1, (r < .55 ? 1 : r < .85 ? 2 : r < .96 ? 3 : 4) - (Math.random() < staffLvl(d,'med')*.15 ? 1 : 0));   // a maioria fica fora só 1 jogo
   addEv(M, 'user-x', `${esc(p.name)} não tem condições de continuar.`, 'bad');
   if(M.slots[i]!==p.id) return;
   if(canSub && V){ M.forceSub = p.id; setTimeout(()=>{ if(MATCH!==M || M.over) return; M.htSel = p.id; managePanel(); }, 2000); return; }
@@ -357,7 +357,7 @@ function minuteEvents(d, M, share, V, mySide, shotMine, shotOpp){
   for(const t of [0,1]){
     // faltas: quem defende mais comete mais
     if(Math.random() < .06 + .12*(1-sh[t])){
-      const card = Math.random() < .13 ? 'y' : Math.random() < .008 ? 'r' : null;
+      const card = Math.random() < .078 ? 'y' : Math.random() < .004 ? 'r' : null;
       if(Math.random() < .013){ const f = foulBy(d, M, t, card || (Math.random()<.4?'y':null), true); (t===0 ? shotOpp : shotMine)(Math.random() < .77, 'penalty', f); }
       else if(V && (card || Math.random() < .5)) V.queue({type:'foul', side: sideOf(1-t), card, apply: foulBy(d, M, t, card).apply});
       else { QUIET_EV = !!V; try { bookPlayer(d, M, t, null, card); } finally { QUIET_EV = false; } }
@@ -379,7 +379,7 @@ function applyDiscipline(d, M){
   if(d.mode!=='treinador' || !M.cardsOf) return;
   Object.entries(M.cardsOf).forEach(([id, c])=>{
     const p = pById(d, id); if(!p) return;
-    if(c==='r'){ p.susp = M.redType[id]==='r' ? 2 : 1; news(d,'square',`${p.name} foi expulso e cumpre ${p.susp} jogo(s) de suspensão.`); }
+    if(c==='r'){ p.susp = M.redType[id]==='r' && Math.random() < .35 ? 2 : 1; news(d,'square',`${p.name} foi expulso e cumpre ${p.susp} jogo(s) de suspensão.`); }
     else if(c==='y'){ p.yc = (p.yc||0) + 1; if(p.yc >= 3){ p.yc = 0; p.susp = 1; news(d,'square',`${p.name} recebeu o 3º amarelo e está suspenso no próximo jogo.`); } }
   });
 }

@@ -370,7 +370,7 @@ SCREENS.staff = () => {
             if(w.money < luvas){ toast(`Caixa insuficiente para as luvas (${moneyM(luvas)})`); return; }
             if(!fitsTransfer(d, luvas)) return;
             if(!fitsWage(d, c.sal)) return;
-            w.money -= luvas; spendTransfer(d, luvas); w.staff[role] = {...c, mor:72, wk:0};
+            w.money -= luvas; spendTransfer(d, luvas); w.staff[role] = {...c, mor:72, wk:0, hiredS:w.season, calmS:w.season};
             w.staffPool.by[role] = cands.filter(x=>x!==c);
             news(d,'briefcase',`${c.name} é o novo ${STAFF_ROLES.find(x=>x.id===role).name.toLowerCase()} (luvas de ${moneyM(luvas)}).`); save(); close(); refresh(); toast(`Contratado! Luvas: ${moneyM(luvas)}`);
           }));

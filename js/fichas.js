@@ -2,7 +2,7 @@
    FICHAS DE NEGOCIAÇÃO (papel): venda, anúncio, empréstimo de saída
    e contrato do técnico com as metas da diretoria por ano.
    ========================================================= */
-const r3 = v => Math.round(v*1000)/1000;
+const r3 = v => Math.round(v*1e9)/1e9;   // valor exato (sem arredondar o que foi digitado)
 const fichaBtns = (no, yes, extra='') => `<div class="fi-btns">${`<button class="btn-ghost" data-close>${no}</button>`}${extra}<button class="btn-next" data-send>${yes}</button></div>`;
 function athleteRows(d, p){
   return `<div class="fi-row">${ff('Atleta', esc(p.name), 'wide')}${ff('Posição', posBadge(p.pos))}</div>
@@ -89,12 +89,12 @@ function listSheet(d, p){
 }
 
 /* ---------- emprestar um jogador nosso: taxa e divisão do salário ---------- */
-function loanOutSheet(d, p){
-  let type = 'simple', fee = 0, share = 100, len = 2;   // share = quanto do salário o outro clube paga
-  const me = myTeam(d), to = buyerClub(d, p), wage = wageOf(p);
+function loanOutSheet(d, p, o={}){
+  let type = 'simple', fee = 0, share = o.msg && o.msg.share || 100, len = 2;   // share = quanto do salário o outro clube paga
+  const me = myTeam(d), to = (o.club && [...(d.w.league ? d.w.league.teams : []), ...CLUBS].find(c=>c.name===o.club)) || buyerClub(d, p), wage = wageOf(p);
   const buy = () => Math.round(pValue(p)*({simple:0,opt:1.1,mand:.95})[type]*100)/100;
   const feeMax = () => r3(pValue(p)*.08*loanFeeF(len));
-  const chance = () => clamp(({simple:.8, opt:.65, mand:.45})[type] - fee/Math.max(.01, feeMax())*.35 - (100-share)/100*.15 + (share<100 ? 0 : 0), .05, .95);
+  const chance = () => clamp(({simple:.8, opt:.65, mand:.45})[type] + (o.club ? .15 : 0) - fee/Math.max(.01, feeMax())*.35 - (100-share)/100*.15 + (share<100 ? 0 : 0), .05, .95);
   const draw = bg => {
     bg.querySelector('.lox').innerHTML = `
       <div class="fi-sec">Tipo de empréstimo</div>
@@ -129,7 +129,7 @@ function loanOutSheet(d, p){
       bg.querySelectorAll('.fi-btns button').forEach(b=>b.disabled = true);
       if(Math.random() > chance()){ stampOnly(bg, 'Recusado').then(()=>{ close(); toast(`O ${to.name} não topou esse empréstimo`); }); return; }
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, to.name)]], 'Emprestado').then(()=>{ close();
-        removeFromSquad(d, p); delete p.listed;
+        removeFromSquad(d, p); delete p.listed; delete p.loanListed; if(o.msg){ o.msg.done = `Emprestado ao ${to.name}.`; }
         (w.loanedOut = w.loanedOut || []).push({p, to:to.name, type, buy:buy(), share, len, halves:len});
         if(fee > .0005){ w.money += fee; addTransfer(d, fee); }
         logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:me.name, to:to.name, fee, kind:'empréstimo'});

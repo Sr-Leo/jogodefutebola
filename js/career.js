@@ -164,13 +164,23 @@ function answerMsg(d, m, i){
     case 'minutes':
       if(i===0){ mor(10); p.promise = (w.date||0) + 45; done('Você prometeu mais minutos.'); }
       else if(i===1){ mor(-8); w.meters.elenco = clamp(w.meters.elenco-1,0,100); done('Você pediu paciência.'); }
-      else { p.listed = Math.round(pValue(p)*100)/100; mor(5); done('Ele entrou na lista de transferências.'); }
+      else if(i===2){ p.listed = Math.round(pValue(p)*100)/100; mor(5); done('Ele entrou na lista de transferências.'); }
+      else { p.loanListed = true; mor(6); done('Ele entrou na lista de empréstimos.'); }
       break;
+    case 'loanReq':
+      if(i===0){ p.loanListed = true; mor(10); done('Ele entrou na lista de empréstimos. As propostas chegam na caixa de mensagens.'); }
+      else { mor(-10); done('Você segurou o jogador no elenco.'); }
+      break;
+    case 'loanOffer': {
+      if(!p || !w.squad.includes(p)){ done('O jogador não está mais no elenco.'); break; }
+      if(i===1){ done('Proposta recusada.'); break; }
+      loanOutSheet(d, p, {club:m.club, msg:m}); return; }
     case 'position':
       if(i===0){ mor(8); p.promisePos = true; done(`Você vai usá-lo como ${p.pos}.`); } else { mor(-6); done('Ele vai continuar na função atual.'); }
       break;
     case 'sale':
-      if(i===0){ p.listed = Math.round(pValue(p)*100)/100; mor(10); done('Ele foi colocado na lista.'); }
+      if(i===0){ p.listed = Math.round(pValue(p)*100)/100; mor(10); done('Ele foi colocado na lista de transferências.'); }
+      else if(i===1){ p.loanListed = true; mor(8); done('Ele foi colocado na lista de empréstimos.'); }
       else { mor(-12); w.meters.elenco = clamp(w.meters.elenco-3,0,100); done('Você segurou o jogador.'); }
       break;
     case 'offer': {
@@ -209,14 +219,14 @@ function answerMsg(d, m, i){
       if(!s || s.id!==m.sid){ done('Ele já não está mais no clube.'); break; }
       const title = STAFF_ROLES.find(r=>r.id===m.role).name.toLowerCase();
       if(m.kind==='staffOffer'){
-        if(i===0){ if(!fitsWage(d, m.amount - s.sal)) return; s.sal = m.amount; s.mor = clamp(s.mor + 15, 0, 100); news(d,'handshake',`${s.name} fica no clube com salário de ${moneyM(m.amount)}.`); done(`Você cobriu a oferta: ${moneyM(m.amount)}/mês.`); }
+        if(i===0){ if(!fitsWage(d, m.amount - s.sal)) return; s.sal = m.amount; s.calmS = w.season; s.mor = clamp(s.mor + 15, 0, 100); news(d,'handshake',`${s.name} fica no clube com salário de ${moneyM(m.amount)}.`); done(`Você cobriu a oferta: ${moneyM(m.amount)}/mês.`); }
         else { const fine = s.sal*3; w.money += fine; w.staff[m.role] = null; news(d,'arrow-left-right',`${s.name} sai para ser ${title} do ${m.club}. O clube recebe ${moneyM(fine)}.`); done(`Liberado. O clube recebeu ${moneyM(fine)}.`); }
         break; }
-      if(i===0){ if(!fitsWage(d, m.amount - s.sal)) return; s.sal = m.amount; s.mor = clamp(s.mor + 20, 0, 100); done(`Aumento dado: ${moneyM(m.amount)}/mês.`); }
+      if(i===0){ if(!fitsWage(d, m.amount - s.sal)) return; s.sal = m.amount; s.calmS = w.season; s.mor = clamp(s.mor + 20, 0, 100); done(`Aumento dado: ${moneyM(m.amount)}/mês.`); }
       else if(i===1){ s.mor = clamp(s.mor - 18, 0, 100); done('Você recusou. Ele ficou chateado.'); }
       else { const mid = Math.round((s.sal + m.amount)/2*1000)/1000;
         if(!fitsWage(d, mid - s.sal)) return;
-        if(Math.random() < .55 + (s.mor-50)/200){ s.sal = mid; s.mor = clamp(s.mor + 8, 0, 100); done(`Ele aceitou o meio-termo: ${moneyM(mid)}/mês.`); }
+        if(Math.random() < .55 + (s.mor-50)/200){ s.sal = mid; s.calmS = w.season; s.mor = clamp(s.mor + 8, 0, 100); done(`Ele aceitou o meio-termo: ${moneyM(mid)}/mês.`); }
         else { s.mor = clamp(s.mor - 10, 0, 100); done('Ele não aceitou o meio-termo.'); } }
       break; }
     default: done(label);
@@ -305,13 +315,16 @@ function playerMessages(d){
     if(p.promise && today > p.promise && apps < games*.4){ p.mor = clamp(p.mor-18,0,100); p.promise = null; }
     if(['imp','tit'].includes(role) && games >= 2 && apps < games*.4 && Math.random() < .6){
       p.lastMsg = today; addMsg(d,{kind:'minutes', pid:p.id, icon:'message-square', from:p.name, tag:'Quer jogar',
-        text:`Professor, meu contrato diz que sou <b>${roleName(role).toLowerCase()}</b>, mas joguei só ${apps} de ${games} partidas. Preciso de mais minutos.`, opts:['Você vai ter chances','Continue treinando','Pode procurar outro clube']});
+        text:`Professor, meu contrato diz que sou <b>${roleName(role).toLowerCase()}</b>, mas joguei só ${apps} de ${games} partidas. Preciso de mais minutos.`, opts:['Você vai ter chances','Continue treinando','Liberar para venda','Liberar por empréstimo']});
     } else if(at>=0 && f[at][0]!==p.pos && !POS_RELATED[f[at][0]].includes(p.pos) && !p.promisePos && Math.random() < .45){
       p.lastMsg = today; addMsg(d,{kind:'position', pid:p.id, icon:'message-square', from:p.name, tag:'Posição',
         text:`Estou jogando como <b>${f[at][0]}</b>, mas rendo mais como <b>${p.pos}</b>. Posso voltar para a minha posição?`, opts:[`Vou te usar de ${p.pos}`,'Preciso de você aí']});
     } else if((p.mor??70) < 40 && Math.random() < .65){
       p.lastMsg = today; addMsg(d,{kind:'sale', pid:p.id, icon:'frown', from:p.name, tag:'Quer sair',
-        text:'Não estou feliz no clube. Gostaria de ser negociado na próxima janela.', opts:['Vou te colocar na lista','Você fica']});
+        text:'Não estou feliz no clube. Gostaria de ser negociado na próxima janela.', opts:['Liberar para venda','Liberar por empréstimo','Você fica']});
+    } else if(p.age <= 23 && !p.loanListed && games >= 4 && apps < games*.25 && p.ovr < startersAvg(d) - 3 && Math.random() < .25){
+      p.lastMsg = today; addMsg(d,{kind:'loanReq', pid:p.id, icon:'repeat', from:p.name, tag:'Quer ser emprestado',
+        text:`Professor, quase não tenho jogado (${apps} de ${games} partidas). Com ${p.age} anos eu preciso de minutos: posso ir emprestado para ganhar ritmo e voltar mais forte?`, opts:['Liberar por empréstimo','Você fica']});
     }
     p.mApps = 0;
   });
@@ -334,6 +347,11 @@ function transferOffers(d){
   w.squad.forEach(p=>{
     const open = inbox(d).some(m=>m.kind==='offer' && m.pid===p.id && !m.done);
     if(open) return;
+    if(p.loanListed && w.window && !inbox(d).some(m=>m.kind==='loanOffer' && m.pid===p.id && !m.done) && Math.random() < .3){
+      const c = buyerClub(d, p), sh = pick([50, 70, 100, 100]);
+      addMsg(d,{kind:'loanOffer', pid:p.id, club:c.name, share:sh, icon:'repeat', from:c.name, tag:'Lista de empréstimos',
+        text:`O ${esc(c.name)} quer ${esc(p.name)} (${p.pos}, ${p.ovr}) emprestado e se propõe a pagar ${sh}% do salário. Abra a ficha para definir duração, taxa e opção de compra.`, opts:['Abrir ficha','Recusar']});
+    }
     const listed = p.listed, chance = listed ? .32*clamp(1.6 - listed/pValue(p), .2, 1.2) : (p.ovr >= startersAvg(d)+4 ? .03 : 0);
     if(Math.random() >= chance) return;
     const c = buyerClub(d, p), amount = Math.round((listed || pValue(p)*rnd(1.05,1.35))*rnd(.82,1.08)*100)/100;
@@ -650,8 +668,10 @@ function careerSeasonEnd(d, lines){
   // promessa de brigar por títulos: cobrada no fim da temporada
   { const pos = w.round ? myPos(d) : 99, tit = (w.trophies||[]).some(t=>t.season===w.season && t.comp!=='award');
     w.squad.forEach(p=>{ if(!p.ctr || p.ctr.promTit !== w.season) return;
-      if(pos <= 4 || tit){ p.mor = clamp((p.mor??70) + 6, 0, 100); }
-      else { p.mor = clamp((p.mor??70) - 18, 0, 100); lines.push(['frown',`${p.name} cobra a promessa: o time não brigou por títulos.`]); } }); }
+      const k = p.ctr.prom || 'tit', ok = k==='tit' ? (pos <= 4 || tit) : k==='cont' ? (pos <= 6 || tit) : k==='start' ? (p.apps||0) >= Math.max(1, (w.round||1)*.55) : true;
+      if(k==='proj'){ p.mor = clamp((p.mor??70) + 3, 0, 100); return; }
+      if(ok){ p.mor = clamp((p.mor??70) + 6, 0, 100); }
+      else { p.mor = clamp((p.mor??70) - 18, 0, 100); lines.push(['frown',`${p.name} cobra a promessa: ${PROM_TXT[k]} não foi cumprido.`]); } }); }
   if(w.meters.diretoria < 15 && !w.nextClub){ w.fired = true; lines.push(['user-x','A diretoria decidiu não renovar com você. Hora de procurar outro clube.']); }
   else { const C = ensureCoachCtr(d); if(C && ctrUntil(C) <= w.season && !w.nextClub){ w.fired = true; lines.push(['file-x','Seu contrato terminou e não foi renovado. Hora de procurar outro clube.']); } }
   w.squad.filter(p=>p.ctr && !p.loanIn && p.ctr.y<=1 && p.leaving).forEach(p=>lines.push(['file-signature',`${p.name} sai de graça: contrato encerrado.`]));

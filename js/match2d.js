@@ -98,16 +98,27 @@ class View2D {
      quem sai caminha até lá, os dois se cumprimentam e quem entra vai até a posição dele */
   subSwap(side, idx, name){ return this.subCeremony(side, [{idx, name}]); }
   subCeremony(side, list, onStart){
-    // uma troca de cada vez: se o outro time também mexeu, a dele vem logo depois
-    if(this.subCers && this.subCers.length){ (this.subQ = this.subQ || []).push([side, list, onStart]); this.hold = Math.max(this.hold||0, 1); return 0; }
+    // todas as trocas pedidas no mesmo momento (dos dois times) saem juntas: junta o lote e começa no próximo quadro
+    if(!this._subBatch){ this._subBatch = []; setTimeout(()=>this.startSubBatch(), 0); }
+    this._subBatch.push([side, list, onStart]); this.hold = Math.max(this.hold||0, 1);
+    return 0;
+  }
+  startSubBatch(){
+    const B = this._subBatch || []; this._subBatch = null;
+    [0,1].forEach(sd=>{ const parts = B.filter(x=>x[0]===sd); if(!parts.length) return;
+      const list = [].concat(...parts.map(x=>x[1])), cbs = parts.map(x=>x[2]).filter(Boolean);
+      this.subCeremonyNow(sd, list, T=>cbs.forEach(cb=>cb(T))); });
+  }
+  subCeremonyNow(side, list, onStart){
     const ZL = PW, items = [];
+    const k0 = (this.subCers||[]).filter(C=>C.side===side).reduce((a,C)=>a+C.items.length, 0);   // troca já em andamento do mesmo time: fica ao lado
     const used = new Set(this.teams[side].map(q=>q.num));
     list.forEach((o,k)=>{
       let p = this.teams[side].find(q=>q.idx===o.idx), gone = false;
       if(!p){ const g0 = (this.gone||{})[side+'_'+o.idx]; if(!g0) return; p = g0; delete this.gone[side+'_'+o.idx];
         Object.assign(p, {off:false, med:false, stun:0, anim:'run', x:0, z:PW+5, vx:0, vz:0}); this.players.push(p); this.teams[side].push(p); gone = true; }
       const ghost = {...p, anim:null, ins:null, face:null, enter:null}; if(gone) ghost.gone = true;
-      const bx = (side===0 ? -1 : 1)*(5 + k*4.4);                       // cada time troca do seu lado do meio-campo
+      const bx = (side===0 ? -1 : 1)*(5 + (k+k0)*4.4);                       // cada time troca do seu lado do meio-campo
       let n = 12 + Math.floor(Math.random()*14); while(used.has(n)) n++; used.add(n);
       this.setName(side, o.idx, o.name); p.num = n;
       const hurt = gone || p.med || (p.off && !p.red);
@@ -154,7 +165,7 @@ class View2D {
       const done = C.t >= C.total; if(done) C.items.forEach(it=>{ if(it.p.cer===C) it.p.cer = null; });
       return !done;
     });
-    if(!this.subCers.length && this.subQ && this.subQ.length){ const [sd, ls, cb] = this.subQ.shift(); this.subCeremony(sd, ls, cb); }
+
   }
   /* quarto árbitro (com a placa durante as trocas) e bandeirinhas acompanhando a linha de impedimento */
   drawOfficials(g, r, dt){
@@ -743,7 +754,7 @@ class View2D {
   // destaque na tela: pausa curta (tempo real) para a pessoa ver o cartão ou a troca
   highlight(kind, data){ this.hold = Math.max(this.hold||0, kind==='card' ? 2 : 1.35); if(this.o.onHighlight) this.o.onHighlight(kind, data); }
   // a bola saiu (lateral, escanteio, tiro de meta, falta): momento de fazer as trocas pendentes
-  ballOut(){ if(this.fadeDir || this.fade > 0 || this.celebrate || this.varCk || this.pendingVar || this.hold > 0 || (this.restart && this.restart.t < 1.7)){ clearTimeout(this._boT); this._boT = setTimeout(()=>this.ballOut(), 150); return; }
+  ballOut(){ if(this.fadeDir || this.fade > 0 || this.celebrate || this.varCk || this.pendingVar || this.hold > 0 || (this.restart && this.restart.t < 1.7)){ clearTimeout(this._boT); this._boT = setTimeout(()=>{ this._boT = null; this.ballOut(); }, 150); return; }
     const f = this.onBallOut; if(f){ this.onBallOut = null; f(); } }
   /* lesão: o jogo para, ele é atendido fora do campo e depois volta ou sai */
   stepInjury(S, dt){
@@ -780,7 +791,8 @@ class View2D {
   sendOff(p){ p.off = true; p.job = null; p.tx = p.x; p.tz = (p.z>0?1:-1)*(PW+5); p.urg = .5; p.anim = 'sad'; p.at = 0; this.rec = []; }
   stepRestart(dt){
     const R = this.restart; R.t += dt; const b = this.b, S = this.seq;
-    if(this.onBallOut || (this.subCers && this.subCers.length) || (this.subQ && this.subQ.length)) return;   // trocas pendentes: a bola só volta a rolar depois delas
+    if(this.onBallOut && !this._boT && R.t > 1.7){ this._boT = setTimeout(()=>{ this._boT = null; this.ballOut(); }, 0); }   // troca pedida com a bola já parada: dispara agora (antes ficava esperando para sempre)
+    if(this.onBallOut || this._subBatch || (this.subCers && this.subCers.length)){ if(R.t > 30){ this.onBallOut = null; } return; }   // trocas pendentes: a bola só volta a rolar depois delas
     if(R.type==='goalkick'){
       const gk = this.gkOf(R.side); if(!gk){ this.restart = null; return; }
       const [x,z] = this.Wd(R.side, -PL+5.5, gk.z>0?6:-6);

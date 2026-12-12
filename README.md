@@ -53,6 +53,14 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Correções, empréstimos e negociação sob medida (v0.35.0)
+- Escanteio não trava mais a partida quando uma troca é pedida com a bola já parada.
+- Substituições pedidas juntas (dos dois times) acontecem ao mesmo tempo, com um só aviso.
+- Auxiliares não pedem aumento nem recebem propostas na temporada em que chegam (ou depois de um aumento); no máximo um pedido e uma proposta por temporada.
+- Lista de empréstimos: jogadores podem pedir para sair emprestados; "Liberar por empréstimo" os coloca na lista e as propostas chegam nas mensagens.
+- Menos desfalques: lesões mais raras e mais curtas, menos cartões.
+- Contratos: valores exatos como digitados, multa de saída e bônus por gol/título definidos por você, promessa escolhida numa lista.
+
 ### Atendimento, regras, propostas realistas e premiação (v0.34.0)
 - Atendimento médico: o jogo só recomeça quando o jogador sai do campo, no ritmo da substituição; depois volta à velocidade escolhida.
 - Lesionado substituído: quem entra vai direto para a posição.

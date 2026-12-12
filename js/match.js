@@ -198,8 +198,12 @@ function showHighlight(d, M, kind, o, mySide){
     const T = {inj:['Lesão • atendimento', 'bandage', 'Sente a pancada e sai para ser atendido'], injok:['Liberado pelo médico', 'user-check', 'Volta ao jogo'], injout:['Sem condições de jogo', 'user-x', o.sub ? 'Precisa ser substituído' : 'Sem substituições: o time fica com um a menos']}[kind];
     html = `<div class="mhl-sub ${kind}">${icon(T[1])}</div><div class="mhl-t"><small>${T[0]}</small><b>${esc(p.name)}</b><span>${crest(team,18)} ${esc(T[2])}</span></div>`;
   } else if(kind==='subs'){
-    html = `<div class="mhl-sub">${icon('arrow-left-right')}</div><div class="mhl-t"><small>${o.list.length>1 ? `${o.list.length} substituições` : 'Substituição'} • ${esc(o.team)}</small>
-      <div class="mhl-subs">${o.list.map(x=>`<div><b class="out">${icon('arrow-down')} ${esc(shortNm(x.out))}</b><b class="in">${icon('arrow-up')} ${esc(shortNm(x.inn))}</b></div>`).join('')}</div></div>`;
+    // trocas dos dois times no mesmo momento: um só destaque com os dois blocos
+    const now = Date.now(), G = (el._subsUntil > now && el._subs) ? el._subs.filter(g=>g.team!==o.team) : [];
+    G.push({team:o.team, list:o.list}); el._subs = G; el._subsUntil = now + (o.ms||2600);
+    const n = G.reduce((a,g)=>a+g.list.length,0);
+    html = `<div class="mhl-sub">${icon('arrow-left-right')}</div><div class="mhl-t"><small>${n>1 ? `${n} substituições` : 'Substituição'}${G.length===1 ? ' • '+esc(o.team) : ''}</small>
+      ${G.map(g=>`${G.length>1 ? `<em class="mhl-team">${esc(g.team)}</em>` : ''}<div class="mhl-subs">${g.list.map(x=>`<div><b class="out">${icon('arrow-down')} ${esc(shortNm(x.out))}</b><b class="in">${icon('arrow-up')} ${esc(shortNm(x.inn))}</b></div>`).join('')}</div>`).join('')}</div>`;
   } else if(kind==='sub'){
     html = `<div class="mhl-sub">${icon('arrow-left-right')}</div><div class="mhl-t"><small>Substituição • ${esc(o.team)}</small><b class="in">${icon('arrow-up')} ${esc(o.inn)}</b><b class="out">${icon('arrow-down')} ${esc(o.out)}</b></div>`;
   }

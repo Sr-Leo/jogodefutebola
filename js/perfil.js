@@ -101,7 +101,8 @@ function playerSheet(d, p, tab){
       <div class="fi-row f3">${ff(p.ctr && p.ctr.type==='prod' ? 'Produtividade' : 'Contrato', p.loanIn ? 'Empréstimo' : p.ctr ? `até ${ctrEnd(d, p.ctr)}` : '—')}${ff('Função', p.ctr ? roleName(p.ctr.role) : '—')}${ff('Salário', `${moneyM(wageOf(p))}/mês`)}</div>
       <div class="fi-row f3">${ff('Perna', info.foot)}${ff('Altura', info.height)}${ff('No clube desde', p.joinS || ensureBackstory(d,p).hist.filter(r=>r.c===me.name).reduce((m,r)=>Math.min(m,r.s), w.season))}</div>
       ${p.ctr && p.ctr.type==='prod' && !p.loanIn ? `<p class="fi-note">${icon('trending-up')} Base ${moneyM(p.ctr.wage)} + ${moneyM(p.ctr.bApp)} por jogo + ${moneyM(p.ctr.bGoal)} por gol</p>` : ''}
-      ${p.ctr && p.ctr.release ? `<p class="fi-note">${icon('door-open')} Cláusula de saída: ${moneyM(p.ctr.release)}${p.ctr.promTit ? ' • prometemos brigar por títulos' : ''}</p>` : p.ctr && p.ctr.promTit ? `<p class="fi-note">${icon('trophy')} Prometemos brigar por títulos</p>` : ''}
+      ${p.ctr && p.ctr.promTit ? `<p class="fi-note">${icon('handshake')} Promessa: ${PROM_TXT[p.ctr.prom || 'tit']} (${p.ctr.promTit})</p>` : ''}
+      ${p.ctr && p.ctr.release ? `<p class="fi-note">${icon('door-open')} Cláusula de saída: ${moneyM(p.ctr.release)}</p>` : p.ctr && p.ctr.promTit ? `<p class="fi-note">${icon('trophy')} Prometemos brigar por títulos</p>` : ''}
       <div class="fi-sec">Temporada ${w.season} • todas as competições</div>
       <div class="pf-k">${[['Jogos', s.j], ...(gk ? [['Sem sofrer gol', s.cs], ['Defesas', s.sv]] : [['Gols', s.g], ['Assist.', s.a]]), ['Nota', nota1(s.j ? s.rs/s.j : 0)]].map(([l,v])=>`<div><small>${l}</small><b>${v}</b></div>`).join('')}</div>
       <div class="pf-bars">
@@ -110,7 +111,7 @@ function playerSheet(d, p, tab){
       </div>
       ${tr ? `<p class="fi-note">${icon('dumbbell')} Treinando ${trainLabel(tr)} • ${Math.round((1-tr.left/tr.total)*100)}%</p>` : ''}
       ${p.inj ? `<p class="fi-note bad">${icon('bandage')} Lesionado por mais ${p.inj} rodada(s).</p>` : ''}${p.susp ? `<p class="fi-note bad">${icon('ban')} Suspenso por ${p.susp} jogo(s).</p>` : ''}
-      ${p.listed ? `<p class="fi-note">${icon('tag')} Na lista de transferências por ${moneyM(p.listed)}</p>` : ''}${p.loanIn ? `<p class="fi-note">${icon('repeat')} Emprestado pelo ${esc(p.loanIn.from)}</p>` : ''}`;
+      ${p.listed ? `<p class="fi-note">${icon('tag')} Na lista de transferências por ${moneyM(p.listed)}</p>` : ''}${p.loanListed ? `<p class="fi-note">${icon('repeat')} Na lista de empréstimos</p>` : ''}${p.loanIn ? `<p class="fi-note">${icon('repeat')} Emprestado pelo ${esc(p.loanIn.from)}</p>` : ''}`;
   } else if(tab==='att'){
     body = `<div class="pf-pos">${posBadge(p.pos)}<small>principal</small>${(p.pos2||[]).map(r=>posBadge(r)).join('')}${(p.pos2||[]).length ? '<small>secundárias</small>' : ''}</div>${attrsHTML(p)}`;
   } else if(tab==='car'){
@@ -139,6 +140,7 @@ function playerSheet(d, p, tab){
       <button class="pact" data-a="sell">${icon('coins')}<span>Vender já</span></button>
       <button class="pact" data-a="list">${icon('tag')}<span>${p.listed?'Lista (editar)':'Pôr na lista'}</span></button>
       <button class="pact" data-a="loan">${icon('repeat')}<span>Emprestar</span></button>
+      <button class="pact" data-a="llist">${icon('clipboard-list')}<span>${p.loanListed?'Sair da lista emp.':'Lista empréstimo'}</span></button>
       <button class="pact" data-a="renew">${icon('file-signature')}<span>Renovar</span></button></div>
     <div class="fi-btns"><button class="btn-ghost" data-close>Fechar</button><button class="btn-ghost dark" data-a="train">${icon('dumbbell')} Treinar</button></div>`;
   sheet(`<div class="ficha pfi">
@@ -160,7 +162,7 @@ function playerSheet(d, p, tab){
       bg.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('sel', x===b)); bg.querySelector('.pf-body').innerHTML = bodyOf(d._pt); });
     bg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); const a = b.dataset.a;
       if(a==='train'){ trainSheet(d, p); return; }
-      if(a==='sell') sellNow(d, p); else if(a==='list') listSheet(d, p); else if(a==='loan') loanOutSheet(d, p);
+      if(a==='sell') sellNow(d, p); else if(a==='list') listSheet(d, p); else if(a==='loan') loanOutSheet(d, p); else if(a==='llist'){ if(p.loanListed) delete p.loanListed; else p.loanListed = true; save(); refresh(); toast(p.loanListed ? 'Na lista de empréstimos: as propostas chegam nas mensagens' : 'Retirado da lista de empréstimos'); }
       else negotiate(d, p, {renew:true, onDone:()=>{ delete p.leaving; news(d,'file-signature',`${p.name} renova até ${ctrEnd(d, p.ctr)}.`); save(); refresh(); toast('Contrato renovado'); }, onFail:()=>{ save(); }}); });
   }, 'fsheet pfs');
 }

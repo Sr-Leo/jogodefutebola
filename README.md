@@ -53,6 +53,11 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Substituição na lateral, bandeirinhas, quarto árbitro e VAR (v0.32.0)
+- Substituição como na TV: o quarto árbitro levanta a placa (número de quem sai em vermelho, de quem entra em verde); quem entra espera na lateral, quem sai caminha até lá, os dois se cumprimentam e quem entra vai para a posição. Trocas simultâneas acontecem juntas, com os reservas lado a lado.
+- Bandeirinhas nas laterais acompanhando a linha de impedimento, com a bandeira levantada nos impedimentos.
+- VAR: alguns gols com impedimento duvidoso e alguns cartões (vermelhos e raros amarelos) são revisados. O árbitro vai ao monitor, o replay aparece com as linhas de impedimento ou o choque em câmera lenta, e a decisão é carimbada (gol confirmado/anulado, cartão mantido/alterado). O placar e as expulsões só valem depois da decisão.
+
 ### Cartões em bloco, substituição animada, fim de jogo e rodada (v0.31.0)
 - Avisos de cartão em bloco sólido (amarelo ou vermelho, com fita adesiva no estilo bullet journal); lesões e trocas em papel creme.
 - Substituição animada: quem sai caminha até a lateral e some; quem entra vem da lateral até a posição.

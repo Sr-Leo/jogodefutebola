@@ -42,7 +42,7 @@ function palCss(text, P){
   return text.replace(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, m=>palHex(m, P))
     .replace(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)/g, (m,r,g,b,a)=>{ const [R,G,B] = palRGB(+r,+g,+b,P); return a!=null ? `rgba(${R}, ${G}, ${B}, ${a})` : `rgb(${R}, ${G}, ${B})`; });
 }
-const PAL_SKIP = /ficha|fi-|pitch|mhl|tl-|telao|dw-|m2d|pl-line|pl-box|pl-circle|htheat|--c-liga|\.c-liga|\.c-copa|\.ovr|crest/;
+const PAL_SKIP = /ficha|fi-|pitch|mhl|var|tl-|telao|dw-|m2d|pl-line|pl-box|pl-circle|htheat|--c-liga|\.c-liga|\.c-copa|\.ovr|crest/;
 function ruleCss(r, P){
   if(r.cssRules && r.media) return `@media ${r.media.mediaText}{${[...r.cssRules].map(x=>ruleCss(x,P)).join('\n')}}`;
   if(r.cssRules && r.conditionText) return `@supports ${r.conditionText}{${[...r.cssRules].map(x=>ruleCss(x,P)).join('\n')}}`;

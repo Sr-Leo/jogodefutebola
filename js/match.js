@@ -65,7 +65,8 @@ SCREENS.match = () => {
             clearTimeout(el._t); el._t = setTimeout(()=>el.className='gban', 2600); },
           onReplay: on => { const el=$('#rpl'); if(el) el.classList.toggle('show', on); },
           onCorner: side => cornerFor(d, M, side===mySide ? 0 : 1),
-          onHighlight: (kind, o) => showHighlight(d, M, kind, o, mySide) });
+          onHighlight: (kind, o) => showHighlight(d, M, kind, o, mySide),
+          onVar: (stage, o) => showVar(d, M, stage, o, mySide) });
       } catch(e){ console.error(e); M.noGL = true; return; }
       M.view = VIEW; VIEW.timeScale = SPEEDS[M.speed].ts; VIEW.paused = M.paused;
       if(M.min===0 && !M.introDone){ M.introDone = true; VIEW.startIntro(); }
@@ -214,9 +215,11 @@ function oppSubMinute(d, M){
   }
   if(!L.length) return;
   const V = M.view && !M.view.dead && !M.skip ? M.view : null, os = M.home?1:0;
-  const show = ()=> L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ (V.subSwap ? V.subSwap(os, o.idx, o.inn) : V.setName(os, o.idx, o.inn)); if(o.at) V.setAttrs(os, o.idx, o.at); V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
+  const show = ()=>{
+    if(V && !V.dead){ V.subCeremony(os, L.map(o=>({idx:o.idx, name:o.inn}))); L.forEach(o=>{ if(o.at) V.setAttrs(os, o.idx, o.at); }); }
+    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead) showHighlight(d, M, 'sub', o);
       addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted'); };
-    if(V) setTimeout(go, i*1450); else go(); });
+    if(V) setTimeout(go, 400 + i*1450); else go(); }); };
   if(V){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
 }
 /* trocas feitas no intervalo/comando aparecem uma a uma quando o jogo volta */
@@ -226,10 +229,11 @@ function flushSubBanners(d, M, now){
   const V = M.view && !M.view.dead && !M.skip ? M.view : null, ms = M.home?0:1;
   // com a bola parada: o reinício espera todas as trocas (uma por vez, com destaque)
   const show = ()=>{
-    if(V && !V.dead) V.hold = Math.max(V.hold||0, L.length*1.45 + .25);
-    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead){ (V.subSwap ? V.subSwap(ms, o.idx, o.inn) : V.setName(ms, o.idx, o.inn)); const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); } V.hold = Math.max(V.hold||0, (L.length-i)*1.45); showHighlight(d, M, 'sub', o); }
+    if(V && !V.dead){ V.subCeremony(ms, L.map(o=>({idx:o.idx, name:o.inn})));
+      L.forEach(o=>{ const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); } }); }
+    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead) showHighlight(d, M, 'sub', o);
         addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'); };
-      if(V) setTimeout(go, i*1450); else go(); });
+      if(V) setTimeout(go, 400 + i*1450); else go(); });
   };
   // como na vida real: a troca só acontece quando a bola sai de jogo (no intervalo, na volta)
   if(V && !now){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
@@ -323,11 +327,14 @@ function step(d, M){
     if(isCoach){
       let s = scorerPick(d, M.slots);
       if(goal===null){ const ogk = (M.oppAt||[])[(FORMATIONS[M.oppFormation]||[]).findIndex(x=>x[0]==='GOL')]; goal = Math.random() < p.cA * finF(s.at, M.myLvl) * gkF(ogk, M.opp.str); }
-      const apply = (kind, idx)=>{ if(idx!=null && M.slots[idx] && pById(d, M.slots[idx])) s = pById(d, M.slots[idx]); shotStat(d, M, s, goal, kind); if(goal){ M.sc[mi]++; M.goalsBy[s.id]=(M.goalsBy[s.id]||0)+1; M.goalLog.push({m:M.min, t:d.clubId, n:s.name}); addEv(M,'ball',`GOL! ${esc(s.name)} marca para o ${esc(myTeam(d).short)}${origin==='penalty'?' de pênalti':origin==='freekick'?' de falta':''}!`,'goal'); }
+      const apply = (kind, idx)=>{ if(idx!=null && M.slots[idx] && pById(d, M.slots[idx])) s = pById(d, M.slots[idx]);
+        if(kind==='annul'){ addEv(M,'monitor',`VAR anula o gol de ${esc(s.name)}: impedimento.`,'bad'); setScore(); drawStats(); return; }
+        shotStat(d, M, s, goal, kind); if(goal){ M.sc[mi]++; M.goalsBy[s.id]=(M.goalsBy[s.id]||0)+1; M.goalLog.push({m:M.min, t:d.clubId, n:s.name}); addEv(M,'ball',`GOL! ${esc(s.name)} marca para o ${esc(myTeam(d).short)}${origin==='penalty'?' de pênalti':origin==='freekick'?' de falta':''}!`,'goal'); }
         else if(V3 || Math.random()<.35){ const n = esc(s.name);
           addEv(M, kind==='save'?'hand':'circle-dashed', ({save:`Defesaça! O goleiro para o ${origin==='penalty'?'pênalti':'chute'} de ${n}.`, post:`Na trave! ${n} quase marca.`, wide:`${n} chuta para fora.`, over:`${n} manda por cima do gol.`})[kind] || `${n} finaliza, mas não entra.`,'muted'); }
         setScore(); drawStats(); };
-      if(V3) V3.queue({side:mySide, goal, shooter:M.slots.indexOf(s.id), origin, foul, apply}); else { if(foul) foul.apply(null); apply(); }
+      const vr = V3 && goal && origin==='open' && Math.random() < .2;   // lance apertado: o VAR checa impedimento
+      if(V3) V3.queue({side:mySide, goal, shooter:M.slots.indexOf(s.id), origin, foul, apply, var: vr, varOff: vr && Math.random() < .4}); else { if(foul) foul.apply(null); apply(); }
     } else {
       if(foul) foul.apply(null);
       if(goal){ const j = randi(0,3); M.sc[mi]++; M.goalLog.push({m:M.min, t:d.clubId, n:M.mateFull[j]}); addEv(M,'ball',`GOL do ${esc(myTeam(d).short)}! ${esc(M.mates[j])} balança a rede${origin==='penalty'?' de pênalti':''}.`,'goal'); }
@@ -342,10 +349,13 @@ function step(d, M){
     if(goal===null){ const myGk = isCoach ? pById(d, M.slots[FORMATIONS[M.formation].findIndex(x=>x[0]==='GOL')]) : null;
       goal = Math.random() < p.cB * finF((M.oppAt||[])[si], M.opp.str) * gkF(myGk && ensureAttrs(myGk).at, M.myLvl) * (1 - staffLvl(d,'gkc')*.025); }
     let who = M.oppNames && si>=0 ? M.oppNames[si] : pick(teamStars(d, M.opp));
-    const apply = (kind, idx)=>{ if(idx!=null && M.oppNames && M.oppNames[idx]) who = M.oppNames[idx]; if(isCoach) gkStat(d, M, goal, kind); if(goal){ M.sc[oi]++; M.goalLog.push({m:M.min, t:M.opp.id, n:who}); addEv(M,'ball',`Gol do ${esc(M.opp.name)}${who?` (${esc(who)}${origin==='penalty'?', de pênalti':origin==='freekick'?', de falta':''})`:''}.`,'bad'); }
+    const apply = (kind, idx)=>{ if(idx!=null && M.oppNames && M.oppNames[idx]) who = M.oppNames[idx];
+      if(kind==='annul'){ addEv(M,'monitor',`VAR anula o gol do ${esc(M.opp.short)}${who?` (${esc(who)})`:''}: impedimento.`,'tipev'); setScore(); drawStats(); return; }
+      if(isCoach) gkStat(d, M, goal, kind); if(goal){ M.sc[oi]++; M.goalLog.push({m:M.min, t:M.opp.id, n:who}); addEv(M,'ball',`Gol do ${esc(M.opp.name)}${who?` (${esc(who)}${origin==='penalty'?', de pênalti':origin==='freekick'?', de falta':''})`:''}.`,'bad'); }
       else if(V3 || Math.random()<.3) addEv(M,'hand', ({save:`Nosso goleiro faz grande defesa em ${origin==='penalty'?'pênalti':'chute'} de ${esc(who)}.`, post:`Na trave! ${esc(M.opp.short)} quase marca.`, wide:`${esc(who)} chuta para fora.`, over:`${esc(who)} isola a bola.`})[kind] || `${esc(M.opp.short)} assusta, mas a defesa segura.`,'muted');
       setScore(); drawStats(); };
-    if(V3) V3.queue({side:1-mySide, goal, shooter:si, origin, foul, apply}); else { if(foul) foul.apply(null); apply(); }
+    const vr = V3 && goal && origin==='open' && Math.random() < .2;
+    if(V3) V3.queue({side:1-mySide, goal, shooter:si, origin, foul, apply, var: vr, varOff: vr && Math.random() < .4}); else { if(foul) foul.apply(null); apply(); }
   };
   const late = V3 && M.min > 90+M.extra;   // (segurança)      // acréscimos esgotados: sem lances novos, só termina o que está em andamento
   if(!late && Math.random()<p.pA){ const o = shotOrigin(d, M, 0, V3); shotMine(isCoach ? null : Math.random()<p.cA, o.origin, o.foul); }

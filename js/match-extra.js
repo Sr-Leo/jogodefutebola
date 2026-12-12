@@ -307,7 +307,7 @@ function bookPlayer(d, M, t, idx, card, pen){
   if(!M.skip) drawStats();
   return res;
 }
-function foulBy(d, M, t, card, pen){ let done = false; return {card, pen, apply: idx => { if(done) return null; done = true; return bookPlayer(d, M, t, idx, card, pen); }}; }
+function foulBy(d, M, t, card, pen){ let done = false; return {card, pen, apply: (idx, ov) => { if(done) return null; done = true; return bookPlayer(d, M, t, idx, ov || card, pen); }}; }
 /* de onde nasce a finalização: jogada, escanteio ou falta perto da área */
 function shotOrigin(d, M, t, V){
   const r = Math.random();

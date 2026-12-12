@@ -62,7 +62,7 @@ class View2D {
     this.cv.style.width = w+'px'; this.cv.style.height = h+'px';
     this.W = w; this.H = h; this.dpr = dpr;
     const V = this.vert, padX = 8, padTop = V ? 146 : 30, padBot = V ? 104 : 34;
-    const LW = V ? 2*PW + 4 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 4;
+    const LW = V ? 2*PW + 11 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 11;
     this.s = Math.min((w - padX*2)/LW, (h - padTop - padBot)/LH);
     this.ox = w/2; this.oy = padTop + (h - padTop - padBot)/2;
   }
@@ -94,13 +94,90 @@ class View2D {
   setName(side, idx, name){ const p = this.teams[side].find(q=>q.idx===idx); if(p){ p.name = name;
     if(p.med){ p.med = false; p.off = false; p.stun = 0; p.urg = .8; p.anim = null; }
     if(this.b.owner===p && this.o.onCarrier) this.o.onCarrier(p); } }
-  /* substituição animada: quem sai caminha até a lateral e some; quem entra vem da lateral até o lugar */
-  subSwap(side, idx, name){
-    const p = this.teams[side].find(q=>q.idx===idx); if(!p) return this.setName(side, idx, name);
-    const sz = (p.z>=0 ? 1 : -1), E = [clamp(p.x, -PL+6, PL-6), sz*(PW+2.5)];
-    (this.subFx = this.subFx || []).push({g:{...p, anim:null, ins:null, face:null}, from:[p.x, p.z], to:E, t:0, dur:1.25});
-    p.enter = {from:E, to:[p.x, p.z], t:-.35, dur:1.15};
-    this.setName(side, idx, name);
+  /* substituição como na TV: o quarto árbitro levanta a placa; quem entra espera na lateral (lado a lado, se forem vários);
+     quem sai caminha até lá, os dois se cumprimentam e quem entra vai até a posição dele */
+  subSwap(side, idx, name){ return this.subCeremony(side, [{idx, name}]); }
+  subCeremony(side, list){
+    const ZL = PW, items = [];
+    const used = new Set(this.teams[side].map(q=>q.num));
+    list.forEach((o,k)=>{
+      const p = this.teams[side].find(q=>q.idx===o.idx); if(!p) return;
+      const ghost = {...p, anim:null, ins:null, face:null, enter:null};
+      const bx = (side===0 ? -1 : 1)*(5 + k*4.4);                       // cada time troca do seu lado do meio-campo
+      let n = 12 + Math.floor(Math.random()*14); while(used.has(n)) n++; used.add(n);
+      this.setName(side, o.idx, o.name); p.num = n;
+      items.push({p, ghost, start:[p.x, p.z], spot:[p.x, p.z], wait:[bx, ZL+2.5], meet:[bx, ZL-1.6], exit:[bx + (side===0?-1:1)*1.2, ZL+5.3]});
+    });
+    if(!items.length) return 0;
+    const far = Math.max(...items.map(it=>Math.hypot(it.start[0]-it.meet[0], it.start[1]-it.meet[1])));
+    const T1 = clamp(far/15, 1.1, 2.6), G = .8, T2 = clamp(far/17, .9, 2.3);
+    const C = {side, items, t:0, T0:.55, T1, G, T2, total:.55 + T1 + G + T2 + .2};
+    items.forEach(it=>{ it.p.cer = C; });
+    (this.subCers = this.subCers || []).push(C);
+    this.hold = Math.max(this.hold||0, C.total);
+    return C.total;
+  }
+  subPose(C, it){
+    const e = k => k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, L = (a,b,k)=>[lerp(a[0],b[0],k), lerp(a[1],b[1],k)];
+    const t = C.t, a = C.T0, b = a + C.T1, c = b + C.G, dd = c + C.T2;
+    let out, inn, oa = 1, shake = 0;
+    if(t < a){ out = it.start; inn = it.wait; }
+    else if(t < b){ out = L(it.start, it.meet, e((t-a)/C.T1)); inn = it.wait; }
+    else if(t < c){ const k = (t-b)/C.G; out = it.meet; inn = L(it.wait, [it.meet[0], it.meet[1]+3.1], Math.min(1, k*2.5)); shake = Math.sin(k*Math.PI); }
+    else { const k = clamp((t-c)/C.T2, 0, 1); out = L(it.meet, it.exit, e(k)); oa = 1 - k; inn = L([it.meet[0], it.meet[1]+3.1], it.spot, e(k)); }
+    return {out, inn, oa, shake, greet: t >= b && t < c};
+  }
+  drawSubs(g, r, dt){
+    if(!this.subCers || !this.subCers.length) return;
+    this.subCers = this.subCers.filter(C=>{
+      C.t += dt;
+      C.items.forEach(it=>{
+        const P = this.subPose(C, it);
+        if(P.oa > .02){ const G = it.ghost; G.x = P.out[0]; G.z = P.out[1]; g.globalAlpha = P.oa; this.drawButton(g, G, r); g.globalAlpha = 1; }
+        if(P.greet){ const [x1,y1] = this.S(P.out[0], P.out[1]), [x2,y2] = this.S(P.inn[0], P.inn[1]), mx = (x1+x2)/2, my = (y1+y2)/2 - r*.2;
+          g.save(); g.strokeStyle = '#ffe38a'; g.lineWidth = 2; g.globalAlpha = P.shake;
+          for(let k=0;k<6;k++){ const a = k*Math.PI/3; g.beginPath(); g.moveTo(mx + Math.cos(a)*r*.55, my + Math.sin(a)*r*.55); g.lineTo(mx + Math.cos(a)*r*(.9+P.shake*.35), my + Math.sin(a)*r*(.9+P.shake*.35)); g.stroke(); }
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(mx, my, r*.32, 0, Math.PI*2); g.fill(); g.restore(); }
+      });
+      const done = C.t >= C.total; if(done) C.items.forEach(it=>{ if(it.p.cer===C) it.p.cer = null; });
+      return !done;
+    });
+  }
+  /* quarto árbitro (com a placa durante as trocas) e bandeirinhas acompanhando a linha de impedimento */
+  drawOfficials(g, r, dt){
+    const ref = this.ref, b = this.b, mk = (x, z) => ({...ref, x, z, anim:null, face:null, num:'', ins:null});
+    // bandeirinhas: um em cada metade, em lados opostos do campo
+    this.lin = this.lin || [{x: PL*.4, z: -(PW+1.5), h: 1}, {x: -PL*.4, z: PW+1.5, h: -1}];
+    this.lin.forEach(L=>{
+      const defs = this.teams[L.h===1 ? 1 : 0].filter(p=>!p.off).map(p=>p.x).sort((a,c)=> L.h===1 ? c-a : a-c);
+      const x2 = defs[1] ?? 0, tgt = L.h===1 ? clamp(Math.max(x2, b.x), 1, PL) : clamp(Math.min(x2, b.x), -PL, -1);
+      L.x = lerp(L.x, tgt, Math.min(1, dt*2.6));
+      const R = this.restart, up = R && R.offside && R.t < 2.8 && Math.sign(b.x||1)===L.h;
+      const o = mk(L.x, L.z); this.drawButton(g, o, r*.62);
+      const [x, y] = this.S(L.x, L.z), sx = x + (L.h===1 ? 1 : -1)*0, h = up ? r*1.9 : r*.9;
+      g.save(); g.strokeStyle = '#2b2b2b'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(sx + r*.45, y); g.lineTo(sx + r*.45, y - h); g.stroke();
+      g.fillStyle = '#f5c518'; g.fillRect(sx + r*.45, y - h, r*.75, r*.55); g.fillStyle = '#d62828'; g.beginPath(); g.moveTo(sx + r*.45, y - h); g.lineTo(sx + r*1.2, y - h); g.lineTo(sx + r*.45, y - h + r*.55); g.fill();
+      g.restore();
+    });
+    // quarto árbitro entre os bancos
+    const fx = 0, fz = PW + 3.4, o4 = mk(fx, fz); this.drawButton(g, o4, r*.62);
+    const C = (this.subCers||[])[0];
+    if(C && C.t < C.T0 + C.T1 + C.G){
+      const [x, y] = this.S(fx, fz), it = C.items, w = r*3.2, h = r*1.5*Math.min(it.length, 3), wy = this.S(it[0].wait[0], it[0].wait[1])[1];
+      const top = wy < y ? y + r*1.1 : y - r*1.1 - h;                   // a placa fica do lado oposto de quem espera
+      g.save(); g.fillStyle = '#0b0f0d'; g.strokeStyle = '#d4af37'; g.lineWidth = 1.4;
+      g.beginPath(); g.roundRect ? g.roundRect(x - w/2, top, w, h, 3) : g.rect(x - w/2, top, w, h); g.fill(); g.stroke();
+      g.font = `800 ${Math.round(r*1.05)}px 'Barlow Condensed', sans-serif`; g.textBaseline = 'middle';
+      it.slice(0,3).forEach((q,k)=>{ const yy = top + r*.75 + k*r*1.5;
+        g.textAlign = 'right'; g.fillStyle = '#ff5a4a'; g.fillText(String(q.ghost.num), x - r*.25, yy);
+        g.textAlign = 'left'; g.fillStyle = '#4cdf7f'; g.fillText(String(q.p.num), x + r*.25, yy); });
+      g.restore();
+    }
+    // monitor do VAR na beira do campo
+    const [mx, my] = this.S(0, -(PW+3.3)); g.save(); g.fillStyle = '#0b0f0d'; g.strokeStyle = '#9fd4ff'; g.lineWidth = 1.2;
+    g.fillRect(mx - r*.9, my - r*.6, r*1.8, r*1.2); g.strokeRect(mx - r*.9, my - r*.6, r*1.8, r*1.2);
+    if(this.varCk){ g.fillStyle = 'rgba(159,212,255,' + (.35 + .35*Math.sin(performance.now()/120)) + ')'; g.fillRect(mx - r*.75, my - r*.45, r*1.5, r*.9); }
+    g.restore();
   }
   setInstr(side, idx, k){ const p = this.teams[side].find(q=>q.idx===idx); if(p) p.ins = INSTR[k] || INSTR.pad; }
   setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.at = at; p.maxSp = spOf(p.role, at); } }
@@ -109,7 +186,7 @@ class View2D {
   /* bola em zona neutra (perto do meio, sem bola parada perigosa nem lance de chute): é aqui que o árbitro apita o fim */
   get calm(){ const b = this.b; return !this.restart && !this.seq && !this.pfoul && !this.queueList.length && b.mode!=='shot' && Math.abs(b.x) < PL*.3; }
   get calmish(){ const b = this.b; return !this.restart && !this.pfoul && b.mode!=='shot' && Math.abs(b.x) < PL*.55; }
-  get busy(){ return !!(this.intro || this.celebrate || this.replay || this.fadeDir || this.hold > 0 || this.pfoul || (this.seq && this.seq.type==='injury')) || (!!this.seq && this.seq.t < (this.timeScale>1.2 ? 4.5 : 6) && this.queueList.length >= (this.timeScale>1.2 ? 2 : 1)); }
+  get busy(){ return !!(this.varCk || this.pendingVar || this.intro || this.celebrate || this.replay || this.fadeDir || this.hold > 0 || this.pfoul || (this.seq && this.seq.type==='injury')) || (!!this.seq && this.seq.t < (this.timeScale>1.2 ? 4.5 : 6) && this.queueList.length >= (this.timeScale>1.2 ? 2 : 1)); }
   queue(ev){
     // fila cheia: chances sem gol que sobraram são contadas direto, sem atrasar o relógio
     // fila cheia: o lance menos interessante é contado direto, sem aparecer
@@ -548,12 +625,17 @@ class View2D {
     const F = opts.fouler && !opts.fouler.off ? opts.fouler : this.teams[1-side].filter(p=>!p.isGK && !p.off).sort((a,c)=>Math.hypot(a.x-victim.x,a.z-victim.z)-Math.hypot(c.x-victim.x,c.z-victim.z))[0];
     if(!F) return;
     this.setAnim(victim, 'beaten'); victim.stun = .8; this.setAnim(F, 'tackle');
-    let card = opts.card || null;
-    if(opts.apply){ const res = opts.apply(F.idx); if(res) card = res; }
+    let card = opts.card || null, review = null;
+    // VAR: alguns vermelhos (e raros amarelos) são revisados no vídeo antes de valer
+    if(opts.apply && card && this.o.onVar){ if(card==='r' && Math.random() < .35) review = Math.random() < .45 ? 'y' : 'r';
+      else if(card==='y' && Math.random() < .06) review = Math.random() < .45 ? 'r' : 'y'; }
+    if(opts.apply && !review){ const res = opts.apply(F.idx); if(res) card = res; }
     let [ax, az] = this.A(victim, side);
     if(opts.pen){ ax = PL-11; az = 0; } else if(ax > PL-16.5 && Math.abs(az) < 20.2) ax = PL-18;   // falta fora da área
     const [x, z] = this.Wd(side, clamp(ax, -PL+1, PL-1), clamp(az, -PW+.6, PW-.6));
-    this.setRestart(opts.pen ? 'penalty' : 'freekick', side, x, z, {shooter: opts.shooter, direct: !!opts.direct, wait: card ? 3 : (opts.pen || opts.direct) ? 1.8 : .9, fouler:F, card});
+    this.setRestart(opts.pen ? 'penalty' : 'freekick', side, x, z, {shooter: opts.shooter, direct: !!opts.direct, wait: card ? 3 : (opts.pen || opts.direct) ? 1.8 : .9, fouler:F, card: review ? null : card});
+    if(review){ const vis = {p:F, c:card, then:null, t:0}; this.cards.push(vis); this.highlight('card', {p:F, card});
+      this.varCk = {kind:'card', F, from:card, to:review, apply:opts.apply, R:this.restart, vis, side:F.side, delay:.3}; return; }
     if(card){ this.cards.push({p:F, c: card==='2y' ? 'y' : card, then: card==='2y' ? 'r' : null, t:0}); this.highlight('card', {p:F, card}); }
   }
   // falta com disputa: o defensor mais próximo corre até quem sofre e só então dá o bote
@@ -586,7 +668,7 @@ class View2D {
     }
   }
   // destaque na tela: pausa curta (tempo real) para a pessoa ver o cartão ou a troca
-  highlight(kind, data){ this.hold = kind==='card' ? 2 : 1.35; if(this.o.onHighlight) this.o.onHighlight(kind, data); }
+  highlight(kind, data){ this.hold = Math.max(this.hold||0, kind==='card' ? 2 : 1.35); if(this.o.onHighlight) this.o.onHighlight(kind, data); }
   // a bola saiu (lateral, escanteio, tiro de meta, falta): momento de fazer as trocas pendentes
   ballOut(){ const f = this.onBallOut; if(f){ this.onBallOut = null; f(); } }
   /* lesão: o jogo para, ele é atendido fora do campo e depois volta ou sai */
@@ -739,9 +821,37 @@ class View2D {
   applyEv(kind){ const S = this.seq; if(!S || S.stage>=2) return; S.stage = 2; if(S.ev.apply) S.ev.apply(kind, S.shooter && S.shooter.side===S.side ? S.shooter.idx : null); }
   endSeq(){ this.seq = null; }
 
+  /* ---------- VAR: o árbitro vai ao monitor, analisa e decide ---------- */
+  stepVar(dt){
+    const V = this.varCk, now = performance.now();
+    if(V.delay > 0){ V.delay -= dt; return; }
+    if(!V.t0){ V.t0 = now; this.whistle = {text:'CHECAGEM DO VAR', t:0, x:0, z:-(PW-4)}; if(this.o.onVar) this.o.onVar('start', V); }
+    const el = (now - V.t0)/1000, ref = this.ref;
+    ref.tx = 0; ref.tz = -(PW+1.6); ref.urg = .7; this.move(ref, dt);                // árbitro vai até o monitor
+    this.players.forEach(q=>{ q.vx *= .9; q.vz *= .9; q.anim = q.anim==='cel_arms' ? 'run' : q.anim; });
+    if(el > 4.2 && !V.decided){ V.decided = true;
+      if(V.kind==='goal'){
+        if(V.off){ V.ev.apply && V.ev.apply('annul', V.idx); V.result = 'annul'; }
+        else { V.ev.apply && V.ev.apply('goal', V.idx); V.result = 'goal'; }
+      } else {
+        const res = V.apply(V.F.idx, V.to) || V.to; V.result = res;
+        V.vis.c = res==='2y' ? 'y' : res; V.vis.then = res==='2y' ? 'r' : null;
+        if(V.R && this.restart===V.R){ V.R.card = res; V.R.cardDone = false; V.R.t = Math.min(V.R.t, .3); }
+      }
+      if(this.o.onVar) this.o.onVar('decide', V);
+    }
+    if(el > 6.4){ this.varCk = null;
+      if(V.kind==='goal'){
+        if(V.result==='goal') this.cutTo(()=>this.kickoff(this.concede ?? 0));
+        else { const ds = 1 - V.side, [x, z] = this.Wd(ds, -PL+22, rnd(-10, 10)); this.cutTo(()=>{ this.setRestart('freekick', ds, x, z, {offside:true, wait:1.2}); }); }
+      }
+    }
+  }
+
   /* ---------- passo da simulação visual ---------- */
   step(dt){
     if(this.hold > 0) return;      // pausa para o destaque (cartão, substituição)
+    if(this.varCk){ this.stepVar(dt); return; }
     this.time += dt;
     if(this.fadeDir){ this.fade = clamp(this.fade + this.fadeDir*dt*3.2, 0, 1);
       if(this.fade>=1 && this.fadeDir>0){ this.fadeDir = -1; const f = this.afterFade; this.afterFade = null; if(f) f(); }
@@ -829,7 +939,9 @@ class View2D {
     const b = this.b, S = this.seq, kind = b.kind, side = b.by.side;
     if(gk.maxSp0){ gk.maxSp = gk.maxSp0; gk.maxSp0 = 0; } gk.dive = null;
     if(kind==='goal'){
-      this.applyEv('goal'); this.ripple = {s: side===0?1:-1, t:0};
+      if(S && S.ev.var && this.o.onVar){ S.stage = 2; this.pendingVar = {kind:'goal', ev:S.ev, side, off:!!S.ev.varOff, idx: S.shooter && S.shooter.side===S.side ? S.shooter.idx : null, name: b.by.name}; }
+      else this.applyEv('goal');
+      this.ripple = {s: side===0?1:-1, t:0};
       this.b.mode = 'dead'; this.b.x = (side===0?1:-1)*(PL+1.5);
       this.endSeq(); this.startCelebrate(b.by); return;
     }
@@ -861,6 +973,7 @@ class View2D {
     this.separate();
     if(C.t > 2.8){
       this.celebrate = null;
+      if(this.pendingVar){ this.varCk = {...this.pendingVar, delay:0}; this.pendingVar = null; this.concede = 1-C.side; return; }
       this.cutTo(()=>this.kickoff(1-C.side));   // sem replay: depois da comemoração, saída de bola
       this.concede = 1-C.side;
     }
@@ -912,8 +1025,8 @@ class View2D {
     const [a,b,c,d] = this.mat(), k = this.s*this.zoom, px = 1/k, dp = this.dpr;
     g.save(); g.setTransform(dp*a, dp*b, dp*c, dp*d, dp*(this.ox - a*this.cx - c*this.cz), dp*(this.oy - b*this.cx - d*this.cz));
     const n = 14, wv = 2*(PL+3.5)/n;
-    for(let i=0;i<n;i++){ g.fillStyle = i%2 ? '#1f6b38' : '#237541'; g.fillRect(-PL-3.5+i*wv, -PW-2, wv + px, 2*PW+4); }
-    g.strokeStyle = 'rgba(212,175,55,.45)'; g.lineWidth = px; g.strokeRect(-PL-3.5, -PW-2, 2*(PL+3.5), 2*PW+4);
+    for(let i=0;i<n;i++){ g.fillStyle = i%2 ? '#1f6b38' : '#237541'; g.fillRect(-PL-3.5+i*wv, -PW-5.5, wv + px, 2*PW+11); }
+    g.strokeStyle = 'rgba(212,175,55,.45)'; g.lineWidth = px; g.strokeRect(-PL-3.5, -PW-5.5, 2*(PL+3.5), 2*PW+11);
     const LWm = Math.max(1.5*px, .14); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = LWm; g.lineJoin = 'round';
     const rect = (x0,z0,x1,z1)=>g.strokeRect(x0, z0, x1-x0, z1-z0);
     rect(-PL,-PW,PL,PW);
@@ -991,15 +1104,11 @@ class View2D {
     // falta se armando: linha de quem vai no bote
     if(this.pfoul){ const P = this.pfoul; g.save(); g.strokeStyle = 'rgba(255,120,90,.55)'; g.setLineDash([3,4]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(...this.S(P.F.x, P.F.z)); g.lineTo(...this.S(P.V.x, P.V.z)); g.stroke(); g.restore(); }
     if(own){ g.save(); g.strokeStyle = 'rgba(212,175,55,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(...this.S(own.x, own.z), r*1.45, 0, Math.PI*2); g.stroke(); g.restore(); }
-    // substituições: quem sai vai embora pela lateral, quem entra vem dela
-    if(this.subFx && this.subFx.length){ this.subFx = this.subFx.filter(f=>{ f.t += dt; const k = Math.min(1, f.t/f.dur), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
-      const G = f.g; G.x = lerp(f.from[0], f.to[0], e); G.z = lerp(f.from[1], f.to[1], e); g.globalAlpha = Math.max(0, 1 - k*k); const a0 = g.globalAlpha;
-      this.drawButton(g, G, r); g.globalAlpha = 1; return k < 1; }); }
-    const subPos = p => { const E = p.enter; if(!E) return null; E.t += dt; const k = clamp(E.t/E.dur, 0, 1), e = 1-Math.pow(1-k,3);
-      if(k >= 1){ p.enter = null; return null; } return [lerp(E.from[0], E.to[0], e), lerp(E.from[1], E.to[1], e), k]; };
+    this.drawOfficials(g, r, dt);
+    this.drawSubs(g, r, dt);
     [...this.players, this.ref].filter(p=>!(this.intro && p.hidden)).map(p=>[p, this.S(p.x, p.z)[1]]).sort((a,c)=>a[1]-c[1]).map(q=>q[0]).forEach(p=>{
-      const sp = p.enter ? subPos(p) : null;
-      if(sp){ if(sp[2] <= 0) return; const ox = p.x, oz = p.z; p.x = sp[0]; p.z = sp[1]; g.globalAlpha = Math.min(1, sp[2]*2.5); this.drawButton(g, p, r); g.globalAlpha = 1; p.x = ox; p.z = oz; return; }
+      const C = p.cer;
+      if(C){ const it = C.items.find(q=>q.p===p); if(it){ const P = this.subPose(C, it), ox = p.x, oz = p.z; p.x = P.inn[0]; p.z = P.inn[1]; this.drawButton(g, p, r); p.x = ox; p.z = oz; return; } }
       this.drawButton(g, p, p.isRef ? r*.72 : r); });
     if(this.intro) this.drawIntro(g, r);
     if(b.mode!=='dead' || this.restart){

@@ -235,8 +235,8 @@ function oppSubMinute(d, M){
   if(!L.length) return;
   const V = M.view && !M.view.dead && !M.skip ? M.view : null, os = M.home?1:0;
   const show = ()=>{
-    if(V && !V.dead){ const T = V.subCeremony(os, L.map(o=>({idx:o.idx, name:o.inn}))); L.forEach(o=>{ if(o.at) V.setAttrs(os, o.idx, o.at); });
-      showHighlight(d, M, 'subs', {team: M.opp.short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }
+    if(V && !V.dead){ V.subCeremony(os, L.map(o=>({idx:o.idx, name:o.inn})), T=>{ L.forEach(o=>{ if(o.at) V.setAttrs(os, o.idx, o.at); });
+      showHighlight(d, M, 'subs', {team: M.opp.short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }); }
     L.forEach(o=>addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted')); };
   if(V){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
 }
@@ -247,9 +247,9 @@ function flushSubBanners(d, M, now){
   const V = M.view && !M.view.dead && !M.skip ? M.view : null, ms = M.home?0:1;
   // com a bola parada: o reinício espera todas as trocas (uma por vez, com destaque)
   const show = ()=>{
-    if(V && !V.dead){ const T = V.subCeremony(ms, L.map(o=>({idx:o.idx, name:o.inn})));
+    if(V && !V.dead){ V.subCeremony(ms, L.map(o=>({idx:o.idx, name:o.inn})), T=>{
       L.forEach(o=>{ const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); V.setEnergy(ms, o.idx, M.E[ip.id] ?? 100); } });
-      showHighlight(d, M, 'subs', {team: myTeam(d).short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }
+      showHighlight(d, M, 'subs', {team: myTeam(d).short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }); }
     L.forEach(o=>addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'));
   };
   // como na vida real: a troca só acontece quando a bola sai de jogo (no intervalo, na volta)
@@ -769,11 +769,12 @@ function seasonWrap(d){
   finishWorldSeason(d); recordChampions(d);
   if(d.mode==='treinador'){
     const pos = myPos(d), exp = expectedPos(d);
-    const prize = (w.league.teams.length+1-pos)*myTeam(d).rep*0.22*(d.level==='base'?.15:1);
+    const prize = (w.league.teams.length+1-pos)*myTeam(d).rep*0.22*(pos===1 ? 2.2 : pos===2 ? 1.5 : pos<=4 ? 1.2 : 1)*(d.level==='base'?.15:1);   // campeão e vice ganham bem mais
     let bonus = 0;
     w.sponsors.forEach(s=>{ const g = goalProgress(d,s.goal); if(g.ok){ bonus += s.goal.bonus; lines.push(['target',`Meta do ${s.brand} cumprida: +${moneyM(s.goal.bonus)}.`]); } else lines.push(['circle-dashed',`Meta do ${s.brand} não cumprida.`]); });
     let board = clamp((exp-pos)*3, -15, 15);
-    w.money += prize + bonus; w.meters.diretoria = clamp(w.meters.diretoria + board, 0, 100);
+    w.money += prize + bonus; addTransfer(d, prize); w.prizeCarry = prize; w.meters.diretoria = clamp(w.meters.diretoria + board, 0, 100);
+    lines.push(['coins', `Premiação da liga (${pos}º): ${moneyM(prize)} — vai para a verba de transferências.`]);
     board += careerSeasonEnd(d, lines);
     (w.trophies||[]).filter(x=>x.season===w.season).forEach(x=>lines.unshift(['trophy',`Título: ${x.name}`]));
     if(w.meters.diretoria<20 && !w.fired) lines.push(['circle-alert','A diretoria está muito insatisfeita. Melhore na próxima temporada.']);

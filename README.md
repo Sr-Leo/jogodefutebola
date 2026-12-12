@@ -53,6 +53,18 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Atendimento, regras, propostas realistas e premiação (v0.34.0)
+- Atendimento médico: o jogo só recomeça quando o jogador sai do campo, no ritmo da substituição; depois volta à velocidade escolhida.
+- Lesionado substituído: quem entra vai direto para a posição.
+- Falta dentro da área é sempre pênalti, e falta fora da área é marcada fora dela.
+- Cara a cara com o goleiro: o atacante segue para o gol e finaliza.
+- Impedimento e falta aparecem antes das substituições; trocas dos dois times aparecem uma depois da outra.
+- A velocidade só volta ao normal em cartões, substituições e VAR.
+- Torcida desenhada torcedor a torcedor, bandeirão ondulando, sinalizadores com fumaça ao vento.
+- Clubes têm estilo de jogo próprio; propostas só chegam depois de meia temporada de trabalho e consideram campanha e estilo.
+- Premiação por posição na liga (bônus para campeão e vice) e vice de copas reforçam a verba de transferências.
+- Tela inicial: o quadro de verba virou "Últimos jogos" com aproveitamento.
+
 ### Regras, jogo mais espaçado, torcida e carreira (v0.33.0)
 - Regras: ninguém fica parado em impedimento; passe para quem está impedido é marcado pelo bandeirinha. No tiro de meta o adversário sai da área e o goleiro sai jogando com segurança.
 - Lances: faltas só em quem conduz a bola com um adversário perto; desarme só de perto (a bola não pula para o defensor); quem entra na área com ângulo chuta; depois do gol há troca de passes antes de novo perigo.

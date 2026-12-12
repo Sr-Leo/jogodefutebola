@@ -2589,3 +2589,12 @@ body.vmatch .htp{padding-top:max(calc(var(--safeT) + 10px),24px)}
 .st-k.st-k2 small{font-size:10px}.st-k.st-k2 b{font-size:13.5px}.st-k.st-k2 b.neg{color:#e0564a}
 .mhl.k-subs{max-width:94%;min-width:300px}
 .mhl.k-subs .mhl-subs b{font-size:13.5px;text-transform:none;letter-spacing:.2px}
+.st-k.st-form{gap:4px}
+.fdots{display:flex;gap:3px}
+.fdots i{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;font:800 11px 'Barlow Condensed',sans-serif;font-style:normal;color:#fff}
+.fdots i.w{background:#2f9e5b}.fdots i.e{background:#8a8f8a}.fdots i.l{background:#c8453a}
+.fdots em{font-size:11px;opacity:.6;font-style:normal}
+.st-k.st-form{flex:1 1 100%;flex-direction:row;align-items:center;justify-content:space-between;padding:8px 12px}
+.st-k.st-form>span:first-child{display:flex;flex-direction:column;gap:4px}
+.st-k.st-form .fside{display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+.st-k.st-form .fside b{font-size:20px}

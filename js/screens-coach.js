@@ -33,7 +33,7 @@ function coachHub(){
       ${calCarousel(d)}
       <div class="status">
         <button class="st-club" data-go="club">${crest(c,30)}<div><b>${esc(c.name)}</b><small>${esc(w.league.name)} • ${pos}</small></div></button>
-        <button class="st-k st-k2" data-go="finance"><span><small>Transferências</small><b>${moneyM(bud(d).tr)}</b></span><span><small>Salários (livre/mês)</small><b class="${wageRoom(d)<0?'neg':''}">${moneyM(wageRoom(d))}</b></span></button>
+        <div class="st-k st-form"><span><small>Últimos jogos</small><span class="fdots">${(()=>{ const F = (w.form||[]).slice(-5); return F.length ? F.map(v=>`<i class="${v===3?'w':v===1?'e':'l'}">${v===3?'V':v===1?'E':'D'}</i>`).join('') : '<em>sem jogos</em>'; })()}</span></span><span class="fside"><b>${(()=>{ const C = w.coach||{}; return C.j ? Math.round((C.v*3+(C.e||0))/(C.j*3)*100)+'%' : '—'; })()}</b><small>aproveitamento</small></span></div>
         <div class="st-m">${miniMeter('Elenco',w.meters.elenco,'smile')}${miniMeter('Torcida',w.meters.torcida,'megaphone')}${miniMeter('Diretoria',w.meters.diretoria,'landmark')}</div>
       </div>
       <div class="cards">

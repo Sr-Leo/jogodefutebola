@@ -61,7 +61,7 @@ function budgetFor(d){
   const w = d.w, pay = payroll(d), cash = Math.max(0, w.money);
   return {tr: Math.round(cash*.6*1000)/1000, sal: Math.round(Math.max(pay*1.05, pay + cash*.4/12)*1000)/1000, s: w.season};
 }
-function bud(d){ const w = d.w; if(!w.bud || w.bud.s !== w.season) w.bud = budgetFor(d); return w.bud; }
+function bud(d){ const w = d.w; if(!w.bud || w.bud.s !== w.season){ w.bud = budgetFor(d); if(w.prizeCarry){ w.bud.tr = Math.round((w.bud.tr + w.prizeCarry*.4)*1000)/1000; w.prizeCarry = 0; } } return w.bud; }
 const wageRoom = d => bud(d).sal - payroll(d);
 /* cabe na folha? (extra = aumento mensal que a contratação/renovação traz) */
 function fitsWage(d, extra){ if(extra <= .0005) return true; const r = wageRoom(d);
@@ -418,18 +418,45 @@ function aiCoachChanges(d){
   const old = coachName(d, t.id); w.tc[t.id] = pick(STAFF_FIRST)+' '+pick(LAST_BR.concat(LAST_INT));
   logCoach(d, {club:t.name, team:t.id, out:old, inn:w.tc[t.id], why: pick(['Demitido após a sequência ruim','Demitido','Pediu demissão','Saiu em comum acordo'])});
   news(d,'user-x',`${t.name} demite o técnico ${old}. ${w.tc[t.id]} assume o comando.`);
-  if(!t.filler && club(t.id) && t.rep >= myTeam(d).rep && coachRep(d) > 5 && Math.random() < .5) offerJob(d, t.id);
+  const P = coachPerf(d);
+  if(!t.filler && club(t.id) && t.rep >= myTeam(d).rep && P.ok && P.v > .62 && styleFit(clubStyle(t.id), d.profile.style || 'posse') > 0 && Math.random() < .5) offerJob(d, t.id, `Depois de demitir ${old}, a diretoria procura um técnico com o seu estilo e gostou da sua campanha.`);
 }
-function offerJob(d, id){
+/* cada clube tem o seu jeito de jogar (sempre o mesmo) e procura técnico que combine com ele */
+function clubStyle(id){ return COACH_STYLES[hashStr('estilo|'+id) % COACH_STYLES.length].id; }
+const STYLE_NEAR = {ofensivo:['posse','contra'], posse:['ofensivo'], contra:['ofensivo','retranca'], retranca:['contra']};
+function styleFit(a, b){ return a===b ? 1 : (STYLE_NEAR[a]||[]).includes(b) ? .5 : 0; }
+/* desempenho do técnico como o mercado enxerga: campanha atual (contra o esperado pelo elenco), aproveitamento e títulos */
+function coachPerf(d){
+  const w = d.w, C = w.coach || {j:0,v:0,e:0};
+  if(d.level==='base') return {ok:false, v:0, games:C.j};
+  const ownGames = (C.j||0), wr = ownGames ? (C.v + (C.e||0)/3)/ownGames : 0;
+  let rel = 0, pos = 0;
+  try { const T = standings(d), n = T.length; pos = T.findIndex(r=>r.t.id===d.clubId) + 1;
+    const exp = w.league.teams.slice().sort((a,b)=>(b.str||0)-(a.str||0)).findIndex(t=>t.id===d.clubId) + 1;
+    rel = (exp - pos)/n; } catch(e){}
+  const last = (w.history||[]).slice(-2), past = last.reduce((s,h)=>s + (h.pos<=4 ? .08 : h.pos<=8 ? .03 : h.pos>=15 ? -.06 : 0), 0);
+  const tro = Math.min(.3, (w.trophies||[]).length*.07);
+  const v = clamp(.35 + rel*1.3 + (wr - .45)*1.1 + past + tro, 0, 1);
+  // só avaliam quem já mostrou trabalho: metade do campeonato na temporada ou boa parte da anterior
+  const ok = ownGames >= 14 && ((w.round||0) >= 12 || last.length > 0);
+  return {ok, v, pos, wr, games: ownGames};
+}
+function offerJob(d, id, why){
   const c = club(id); if(!c || id===d.clubId || d.w.nextClub || inbox(d).some(m=>m.kind==='job' && m.club===id && !m.done)) return;
+  const cs = clubStyle(id), my = d.profile.style || 'posse', sn = x => (COACH_STYLES.find(s=>s.id===x)||{name:x}).name, fit = styleFit(cs, my);
+  const P = coachPerf(d);
   addMsg(d,{kind:'job', club:id, icon:'briefcase', from:c.name, tag:'Proposta de emprego',
-    text:`O ${esc(c.name)} (${c.league}, ${stars(c.rep)}) quer você como técnico a partir da próxima temporada. Orçamento: ${moneyM(c.budget/6*diffOf(d).money)}. Na ficha estão o salário, a duração e as metas de cada ano.`, opts:['Abrir ficha','Recusar']});
+    text:`O ${esc(c.name)} (${c.league}, ${stars(c.rep)}) quer você como técnico a partir da próxima temporada. ${why || `A diretoria acompanha a sua campanha: ${P.pos ? `${P.pos}º lugar, ` : ''}${Math.round(P.wr*100)}% de aproveitamento em ${P.games} jogos.`} O clube joga no estilo <b>${sn(cs)}</b>${fit===1 ? ', o mesmo seu' : fit ? `, parecido com o seu (${sn(my)})` : ''}. Orçamento: ${moneyM(c.budget/6*diffOf(d).money)}. Na ficha estão o salário, a duração e as metas de cada ano.`, opts:['Abrir ficha','Recusar']});
 }
 function jobOffers(d){
-  const w = d.w, rep = coachRep(d), cur = myTeam(d).rep;
-  if(Math.random() < .03 + Math.max(0, rep-5)*.015){
-    const pool = CLUBS.filter(c=>c.id!==d.clubId && c.rep >= cur && c.rep <= cur + (rep>8?2:1));
-    if(pool.length) offerJob(d, pick(pool).id);
+  const w = d.w, cur = myTeam(d).rep, P = coachPerf(d), my = d.profile.style || 'posse', rep = coachRep(d);
+  if(P.ok && P.v > .55 && Math.random() < (P.v - .5)*.08){
+    const up = P.v > .85 ? 2 : P.v > .68 ? 1 : 0;
+    const pool = CLUBS.filter(c=>c.id!==d.clubId && c.rep >= cur - (up ? 0 : 1) && c.rep <= cur + up);
+    // clubes do mesmo estilo procuram muito mais; estilo oposto quase nunca
+    const wts = pool.map(c=>.15 + styleFit(clubStyle(c.id), my)*2), tot = wts.reduce((a,b)=>a+b,0);
+    let r = Math.random()*tot, ch = null; pool.forEach((c,i)=>{ if(!ch && (r -= wts[i]) <= 0) ch = c; });
+    if(ch && (styleFit(clubStyle(ch.id), my) > 0 || Math.random() < .25)) offerJob(d, ch.id);
   }
   if(cfgOf(d).nt && !w.nt && Math.random() < .015 + Math.max(0, rep-6)*.012){
     const nats = Object.keys(NT_STR).filter(k=>k!==(w.ntLeft||''));

@@ -281,6 +281,8 @@ function closeStage(d, c, si){
     c.champion = T ? T.w : (out.rank||[])[0]; c.runnerUp = T ? T.l : (out.rank||[])[1];
     if(c.champion===mine) winTrophy(d, c.kind==='super' ? 'super' : c.kind, c.name);
     else if(c.champion && (wasIn || c.followed)) news(d,'trophy',`${teamOf(d,c.champion).name} é campeão da ${c.name}.`);
+    if(c.runnerUp===mine && d.mode==='treinador'){ const t = myTeam(d), vp = ({copa:t.rep*0.35, cont:t.rep*.9, est:t.rep*.12, super:t.rep*.15}[c.kind] || 0) * (d.level==='base'?.15:1);
+      if(vp > 0){ d.w.money += vp; addTransfer(d, vp); news(d,'medal',`Vice da ${c.name}: premiação de ${moneyM(vp)} (caixa e verba de transferências).`); } }
     if(c.onEnd) COMP_HOOKS[c.onEnd] && COMP_HOOKS[c.onEnd](d, c);
   } else if(wasIn && st.type==='ko'){
     if(out.l.includes(mine)) news(d,'circle-x',`${myTeam(d).name} está eliminado da ${c.name} (${st.name.toLowerCase()}).`);

@@ -191,7 +191,7 @@ function winTrophy(d, comp, name){
   if(d.mode==='treinador' && w.squad) pTitles(d, name);
   if(d.mode==='treinador'){
     const prize = ({liga:0, copa:t.rep*0.8, cont:t.rep*2, est:t.rep*.3, super:t.rep*.4}[comp] || 0) * (d.level==='base'?.15:1);
-    w.money += prize; payTitleBonus(d);
+    w.money += prize; if(prize > 0 && typeof addTransfer==='function'){ addTransfer(d, prize); news(d,'coins',`Premiação da ${name}: +${moneyM(prize)} no caixa e na verba de transferências.`); } payTitleBonus(d);
     w.meters.torcida = clamp(w.meters.torcida+15,0,100); w.meters.diretoria = clamp(w.meters.diretoria+10,0,100);
   } else w.me.fame = clamp(w.me.fame + (comp==='cont'?12:comp==='liga'?8:5), 0, 100);
 }

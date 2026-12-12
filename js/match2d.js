@@ -60,7 +60,7 @@ class View2D {
     const dpr = Math.min(window.devicePixelRatio||1, 2);
     this.cv.width = Math.round(w*dpr); this.cv.height = Math.round(h*dpr);
     this.cv.style.width = w+'px'; this.cv.style.height = h+'px';
-    this.W = w; this.H = h; this.dpr = dpr; this._stc = null; this._fl = null;
+    this.W = w; this.H = h; this.dpr = dpr; this._stf = null; this._stk = null; this._fl = null; this._flagTex = null;
     const V = this.vert, padX = 8, padTop = V ? 146 : 30, padBot = V ? 104 : 34;
     const LW = V ? 2*PW + 11 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 11;
     this.s = Math.min((w - padX*2)/LW, (h - padTop - padBot)/LH);
@@ -97,7 +97,9 @@ class View2D {
   /* substituição como na TV: o quarto árbitro levanta a placa; quem entra espera na lateral (lado a lado, se forem vários);
      quem sai caminha até lá, os dois se cumprimentam e quem entra vai até a posição dele */
   subSwap(side, idx, name){ return this.subCeremony(side, [{idx, name}]); }
-  subCeremony(side, list){
+  subCeremony(side, list, onStart){
+    // uma troca de cada vez: se o outro time também mexeu, a dele vem logo depois
+    if(this.subCers && this.subCers.length){ (this.subQ = this.subQ || []).push([side, list, onStart]); this.hold = Math.max(this.hold||0, 1); return 0; }
     const ZL = PW, items = [];
     const used = new Set(this.teams[side].map(q=>q.num));
     list.forEach((o,k)=>{
@@ -108,9 +110,11 @@ class View2D {
       const bx = (side===0 ? -1 : 1)*(5 + k*4.4);                       // cada time troca do seu lado do meio-campo
       let n = 12 + Math.floor(Math.random()*14); while(used.has(n)) n++; used.add(n);
       this.setName(side, o.idx, o.name); p.num = n;
-      const spot = gone ? this.Wd(side, ...this.shapeDef(p, 0, 0)) : [p.x, p.z];
+      const hurt = gone || p.med || (p.off && !p.red);
+      const spot = hurt ? this.Wd(side, ...this.shapeDef(p, 0, 0)) : [p.x, p.z];
       if(gone){ p.x = spot[0]; p.z = spot[1]; }
-      items.push({p, ghost, start:[p.x, p.z], spot, wait:[bx, ZL+2.5], meet:[bx, ZL-1.6], exit:[bx + (side===0?-1:1)*1.2, ZL+5.3]});
+      if(hurt){ if(gone) ghost.gone = true; p.off = false; p.med = false; p.stun = 0; p.anim = 'run'; }
+      items.push({p, ghost, hurt, start:[p.x, p.z], spot, wait:[bx, ZL+2.5], meet:[bx, ZL-1.6], exit:[bx + (side===0?-1:1)*1.2, ZL+5.3]});
     });
     if(!items.length) return 0;
     const far = Math.max(...items.map(it=>Math.hypot(it.start[0]-it.meet[0], it.start[1]-it.meet[1])));
@@ -119,12 +123,16 @@ class View2D {
     items.forEach(it=>{ it.p.cer = C; });
     (this.subCers = this.subCers || []).push(C);
     this.hold = Math.max(this.hold||0, C.total);
+    if(onStart) onStart(C.total);
     return C.total;
   }
   subPose(C, it){
     const e = k => k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, L = (a,b,k)=>[lerp(a[0],b[0],k), lerp(a[1],b[1],k)];
     const t = C.t, a = C.T0, b = a + C.T1, c = b + C.G, dd = c + C.T2;
     let out, inn, oa = 1, shake = 0;
+    if(it.hurt){ const k = clamp((t - a*.5)/(C.total - a*.5 - .3), 0, 1), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;   // reserva entra direto para a posição
+      const sg = it.start[1] >= 0 ? 1 : -1;
+      return {out: [it.start[0], it.start[1] + sg*3.5*e], inn: [lerp(it.wait[0], it.spot[0], e), lerp(it.wait[1], it.spot[1], e)], oa: Math.max(0, 1 - k*1.8), shake: 0, greet: false}; }
     if(t < a){ out = it.start; inn = it.wait; }
     else if(t < b){ out = L(it.start, it.meet, e((t-a)/C.T1)); inn = it.wait; }
     else if(t < c){ const k = (t-b)/C.G; out = it.meet; inn = L(it.wait, [it.meet[0], it.meet[1]+3.1], Math.min(1, k*2.5)); shake = Math.sin(k*Math.PI); }
@@ -146,6 +154,7 @@ class View2D {
       const done = C.t >= C.total; if(done) C.items.forEach(it=>{ if(it.p.cer===C) it.p.cer = null; });
       return !done;
     });
+    if(!this.subCers.length && this.subQ && this.subQ.length){ const [sd, ls, cb] = this.subQ.shift(); this.subCeremony(sd, ls, cb); }
   }
   /* quarto árbitro (com a placa durante as trocas) e bandeirinhas acompanhando a linha de impedimento */
   drawOfficials(g, r, dt){
@@ -498,6 +507,13 @@ class View2D {
     const dls = this.teams[1-side].filter(q=>!q.off).map(q=>this.A(q,side)[0]).sort((a,q)=>q-a);
     return rax > (dls[1] ?? PL) + .35;
   }
+  /* só o goleiro entre ele e o gol (ninguém da linha no corredor à frente) */
+  oneOnOne(c, cax, caz){
+    if(cax < PL-38) return false;
+    return !this.teams[1-c.side].some(q=>{ if(q.isGK || q.off) return false; const [qx, qz] = this.A(q, c.side);
+      if(qx < cax - .5) return false; const t = clamp((qx - cax)/Math.max(1, PL - cax), 0, 1), lane = lerp(caz, 0, t);
+      return Math.abs(qz - lane) < 6.5; });
+  }
   turnoverBias(side){ return clamp((1-this.shareOf(side))*2, .55, 1.6); }
   pass(c, P, opts={}){
     const b = this.b, side = c.side, ev = this.seq && this.seq.side===side && this.seq.stage===1;
@@ -536,6 +552,14 @@ class View2D {
     if(S && S.origin==='penalty' && !S.fouled && cax > -10){ const [x,z] = this.Wd(side, PL-11, clamp(caz*.4, -9, 9)); c.tx = x; c.tz = z; c.urg = 1.3; c.dec = Math.max(c.dec, .4); c.rush = 1; if(cax > PL-30) return; }
     else if(S && c===S.shooter){ const [x,z] = this.Wd(side, S.boxAx, S.boxAz); c.tx = x; c.tz = z; c.urg = .95; }
     else { const g = this.Wd(side, Math.min(cax+9, PL-4), caz*.85); c.tx = g[0]; c.tz = g[1]; c.urg = pr < 3 ? .95 : .78; }
+    // cara a cara com o goleiro: vai para o gol e finaliza (nunca para e volta)
+    const oo = !c.isGK && (!this.seq || S) && !(S && S.origin==='penalty') && this.oneOnOne(c, cax, caz);
+    if(oo){ const [gx, gz] = this.Wd(side, PL-6, clamp(caz*.35, -4, 4)); c.tx = gx; c.tz = gz; c.urg = 1.25; c.rush = 1;
+      if(cax > PL-17 || (cax > PL-24 && c.dec < -1.2)){
+        if(S){ S.shooter = c; this.shoot(c, S); }
+        else { const F = {ev:{goal:false, apply:null, side}, type:'shot', side, stage:1, t:0, shooter:c, origin:'open', free:true}; this.seq = F; this.shoot(c, F); }   // finalização só no campo (goleiro defende ou vai para fora)
+        return; }
+      c.dec = Math.min(c.dec, .25) - dt; return; }
     c.dec -= dt; if(c.dec > 0) return;
     c.dec = rnd(.45, 1.0);
     // devolve a tabela
@@ -698,13 +722,18 @@ class View2D {
     // quem defende vai no corpo de quem conduz; quem conduz segue tentando avançar
     F.tx = V.x + (V.vx||0)*.15; F.tz = V.z + (V.vz||0)*.15; F.urg = 1.25; F.job = null;
     const dd = Math.hypot(F.x-V.x, F.z-V.z);
+    const [vax, vaz] = this.A(V, V.side), area = vax > PL-16.3 && Math.abs(vaz) < 20;
     let inBox = true;
-    if(P.opts.pen){ const [vx, vz] = this.A(V, V.side); inBox = vx > PL-15 && Math.abs(vz) < 18;
-      if(!inBox){ const [x,z] = this.Wd(V.side, PL-11, clamp(vz*.4, -8, 8)); V.tx = x; V.tz = z; V.urg = 1; } }   // quem sofre o pênalti segue para dentro da área
+    if(P.opts.pen){ inBox = vax > PL-15 && Math.abs(vaz) < 18;
+      if(!inBox){ const [x,z] = this.Wd(V.side, PL-11, clamp(vaz*.4, -8, 8)); V.tx = x; V.tz = z; V.urg = 1; } }   // quem sofre o pênalti segue para dentro da área
+    else { V.tx = V.x; V.tz = V.z; V.urg = .2;                              // falta comum: quem conduz é travado antes de chegar na área
+      if(area){ const [x,z] = this.Wd(V.side, PL-18.5, clamp(vaz, -PW+1, PW-1)); V.tx = x; V.tz = z; V.urg = .6; } }
+    if(P.opts.pen && !inBox && P.t > 4 && P.t < 12) return;               // pênalti só com o bote dentro da área
     const lim = P.opts.pen ? 4 : 2.2;
     if(dd > 2.5 && P.t > lim && P.t < lim + 3.5){                          // ainda longe: continua correndo (ninguém aparece do nada)
       F.urg = 1.45; const nf = this.teams[1-V.side].filter(p=>!p.isGK && !p.off && Math.hypot(p.x-V.x, p.z-V.z) < 1.9)[0];
       if(nf && nf!==F){ P.F = nf; } return; }
+    if(!P.opts.pen && area && P.t < 6) return;                               // falta comum nunca dentro da área
     if((dd < 1.7 && inBox) || P.t > lim){
       this.pfoul = null; V.dec = .5;
       this.foulOn(V, {...P.opts, fouler:F});
@@ -714,7 +743,7 @@ class View2D {
   // destaque na tela: pausa curta (tempo real) para a pessoa ver o cartão ou a troca
   highlight(kind, data){ this.hold = Math.max(this.hold||0, kind==='card' ? 2 : 1.35); if(this.o.onHighlight) this.o.onHighlight(kind, data); }
   // a bola saiu (lateral, escanteio, tiro de meta, falta): momento de fazer as trocas pendentes
-  ballOut(){ if(this.fadeDir || this.fade > 0 || this.celebrate || this.varCk || this.pendingVar){ clearTimeout(this._boT); this._boT = setTimeout(()=>this.ballOut(), 150); return; }
+  ballOut(){ if(this.fadeDir || this.fade > 0 || this.celebrate || this.varCk || this.pendingVar || this.hold > 0 || (this.restart && this.restart.t < 1.7)){ clearTimeout(this._boT); this._boT = setTimeout(()=>this.ballOut(), 150); return; }
     const f = this.onBallOut; if(f){ this.onBallOut = null; f(); } }
   /* lesão: o jogo para, ele é atendido fora do campo e depois volta ou sai */
   stepInjury(S, dt){
@@ -731,11 +760,14 @@ class View2D {
       this.setRestart('freekick', ps, x, z, {wait: 4.2});
       this.whistle = {text:'ATENDIMENTO', t:0, x:V.x, z:V.z};
       this.setAnim(V, 'beaten'); V.stun = 1.4;
-      V.off = true; V.med = true; V.job = null; V.tx = V.x; V.tz = (V.z>0?1:-1)*(PW+1.6); V.urg = .32;
-      this.highlight('inj', {p:V});
+      V.off = true; V.med = true; V.job = null;
+      // sai de campo andando (no ritmo da substituição); o jogo só recomeça com ele fora
+      const to = [V.x, (V.z>0?1:-1)*(PW+1.8)], dur = clamp(Math.abs(to[1]-V.z)/5.5, 2, 5.5);
+      this.medWalk = {p:V, from:[V.x, V.z], to, t:-1.4, dur}; V.x = to[0]; V.z = to[1]; V.tx = to[0]; V.tz = to[1]; V.vx = V.vz = 0;
+      this.highlight('inj', {p:V}); this.hold = Math.max(this.hold||0, dur + 1.6);
       return;
     }
-    if(S.stage===1 && S.t > 5){
+    if(S.stage===1 && S.t > 1.2){
       S.stage = 2; const V = S.victim;
       if(ev.apply) ev.apply();
       if(!ev.out){ V.off = false; V.med = false; V.urg = .8; this.highlight('injok', {p:V}); }
@@ -748,6 +780,7 @@ class View2D {
   sendOff(p){ p.off = true; p.job = null; p.tx = p.x; p.tz = (p.z>0?1:-1)*(PW+5); p.urg = .5; p.anim = 'sad'; p.at = 0; this.rec = []; }
   stepRestart(dt){
     const R = this.restart; R.t += dt; const b = this.b, S = this.seq;
+    if(this.onBallOut || (this.subCers && this.subCers.length) || (this.subQ && this.subQ.length)) return;   // trocas pendentes: a bola só volta a rolar depois delas
     if(R.type==='goalkick'){
       const gk = this.gkOf(R.side); if(!gk){ this.restart = null; return; }
       const [x,z] = this.Wd(R.side, -PL+5.5, gk.z>0?6:-6);
@@ -804,7 +837,8 @@ class View2D {
     if(S.type==='foul'){
       if(b.mode==='shot') return;
       // falta acontece no lance: em quem conduz, com um adversário perto; sem isso, entra só na súmula
-      const victim = mine && !own.isGK && this.pressureOn(own) < 4.5 ? own : null;
+      const inArea = mine && oax > PL-19 && Math.abs(oaz) < 22;               // na área (ou colado nela) a falta seria pênalti: espera sair
+      const victim = mine && !own.isGK && !inArea && this.pressureOn(own) < 4.5 ? own : null;
       if(!victim){ if(S.t > 14){ QUIET_EV = true; try { if(S.ev.apply) S.ev.apply(null); } finally { QUIET_EV = false; } this.endSeq(); } return; }
       this.startFoul(victim, {apply: S.ev.apply, card: S.ev.card}); S.stage = 2; this.endSeq(); return;
     }
@@ -1070,60 +1104,111 @@ class View2D {
   mat(){ const k = this.s*this.zoom*this.flip; return this.vert ? [0,-k,k,0] : [k,0,0,k]; }
   S(x, z){ const [a,b,c,d] = this.mat(), dx = x - this.cx, dz = z - this.cz; return [this.ox + a*dx + c*dz, this.oy + b*dx + d*dz]; }
   Dv(fx, fz){ const [a,b,c,d] = this.mat(), k = Math.abs(this.s*this.zoom) || 1; return [(a*fx + c*fz)/k, (b*fx + d*fz)/k]; }
-  /* arquibancada e torcida: lotação pela fase/moral; jogo grande tem bandeirão e sinalizadores */
-  standsCache(jump){
-    const C = this.o.crowd || {fill:.6}, W = this.W, H = this.H, dp = this.dpr, key = [W,H,this.flip,this.vert,jump?1:0].join('|');
-    this._stc = this._stc || {}; if(this._stc[key]) return this._stc[key];
-    const cv = document.createElement('canvas'); cv.width = Math.round(W*dp); cv.height = Math.round(H*dp);
-    const g = cv.getContext('2d'); g.scale(dp, dp);
+  /* arquibancada e torcida: lotação pela fase/moral; jogo grande tem bandeirão e sinalizadores.
+     A multidão é desenhada em 4 quadros (cada torcedor mexe um pouco a cada quadro) que se alternam: dá vida sem pesar. */
+  standsFrames(){
+    const C = this.o.crowd || {fill:.6}, W = this.W, H = this.H, dp = this.dpr, key = [W,H,this.flip,this.vert].join('|');
+    if(this._stk === key && this._stf) return this._stf;
     const pts = [[-PL-3.5,-PW-5.5],[PL+3.5,-PW-5.5],[PL+3.5,PW+5.5],[-PL-3.5,PW+5.5]].map(([x,z])=>this.S(x,z));
     const x0 = Math.min(...pts.map(p=>p[0])), x1 = Math.max(...pts.map(p=>p[0])), y0 = Math.min(...pts.map(p=>p[1])), y1 = Math.max(...pts.map(p=>p[1]));
-    g.fillStyle = '#101512'; g.fillRect(0,0,W,H);
-    const rng = srng(7 + (C.seed||1)), home = C.home || {c1:'#c33',c2:'#fff'}, away = C.away || {c1:'#33c',c2:'#fff'};
-    const fill = clamp(C.fill ?? .6, .08, 1), ash = C.awayShare ?? .12;
-    const zone = (ax, ay, bx, by, horiz) => {                   // bloco de arquibancada: degraus + cabeças
-      if(bx - ax < 4 || by - ay < 4) return;
-      g.fillStyle = '#1a211d'; g.fillRect(ax, ay, bx-ax, by-ay);
-      const step = 6;
-      for(let a = (horiz ? ay : ax) + 2; a < (horiz ? by : bx) - 1; a += step){
-        g.fillStyle = 'rgba(255,255,255,.035)'; if(horiz) g.fillRect(ax, a+3, bx-ax, 1); else g.fillRect(a+3, ay, 1, by-ay);
-        for(let c = (horiz ? ax : ay) + 2; c < (horiz ? bx : by) - 1; c += 4.6){
-          const t = horiz ? (c-ax)/(bx-ax) : (c-ay)/(by-ay);
-          const isAway = t > 1 - ash;                                         // setor visitante num canto
+    this._stb = {x0, x1, y0, y1};
+    const home = C.home || {c1:'#c33',c2:'#fff'}, away = C.away || {c1:'#33c',c2:'#fff'};
+    const fill = clamp(C.fill ?? .6, .06, 1), ash = C.awayShare ?? .12, SK = ['#f1c9a5','#e0ac7e','#c68a5e','#9b6640','#6e4a30','#4a3020'];
+    // gera os torcedores uma vez (posição, cores, jeito de torcer)
+    const rng = srng(11 + (C.seed||1)), fans = [], zones = [];
+    const zone = (ax, ay, bx, by, horiz, far) => {                     // far: lado da arquibancada que fica mais longe do campo
+      if(bx - ax < 6 || by - ay < 6) return; zones.push({ax, ay, bx, by, horiz, far});
+      const rowS = 7.2, colS = 5.4, len = horiz ? bx-ax : by-ay, dep = horiz ? by-ay : bx-ax;
+      for(let r = 0; r*rowS < dep - 4; r++){
+        for(let c = 0; c*colS < len - 4; c++){
+          if(Math.floor(c / 22) !== Math.floor((c+1) / 22)) continue;   // escadas/corredores
+          const t = (c*colS)/len, isAway = t > 1 - ash;
           if(rng() > (isAway ? Math.min(1, fill*1.15) : fill)) continue;
-          const T = isAway ? away : home, r = rng();
-          g.fillStyle = r < .55 ? T.c1 : r < .8 ? T.c2 : r < .93 ? '#e9e4d8' : '#2a2a2a';
-          const jx = (rng()-.5)*1.4, jy = (rng()-.5)*1.4 - (jump && !isAway && rng() < .7 ? 1.8 : 0);
-          const px = horiz ? c + jx : a + 2 + jx, py = horiz ? a + 2 + jy : c + jy;
-          g.beginPath(); g.arc(px, py, 1.7, 0, Math.PI*2); g.fill();
+          const T = isAway ? away : home, q = rng();
+          const shirt = q < .5 ? T.c1 : q < .78 ? T.c2 : q < .9 ? '#e9e4d8' : '#26292b';
+          const along = (horiz ? ax : ay) + 3 + c*colS + (r%2 ? colS/2 : 0) + (rng()-.5)*1.2;
+          const deep = far==='-' ? (horiz ? by : bx) - 4 - r*rowS : (horiz ? ay : ax) + 4 + r*rowS;
+          fans.push({x: horiz ? along : deep, y: horiz ? deep : along, horiz, shirt, skin: SK[Math.floor(rng()*SK.length)], ph: rng()*6.28, arms: rng() < .14, flag: rng() < .025 ? T.c1 : null, away: isAway, row: r});
         }
       }
     };
-    zone(0, 0, W, y0 - 1, true); zone(0, y1 + 1, W, H, true); zone(0, y0, x0 - 1, y1, false); zone(x1 + 1, y0, W, y1, false);
-    // bandeirão (jogo grande): faixas com as cores do time na arquibancada de trás
-    if(C.big){
-      const bw = Math.min(W*.7, 300), bh = Math.min(H - y1 - 10, 46), bx = W/2 - bw/2, by = y1 + 6;   // na arquibancada de baixo (a de cima tem o telão)
-      if(bh > 18){ g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip();
-        for(let k=-8;k<20;k++){ g.fillStyle = k%2 ? home.c1 : home.c2; g.beginPath(); g.moveTo(bx + k*22, by); g.lineTo(bx + k*22 + 22, by); g.lineTo(bx + k*22 + 22 - bh*.6, by + bh); g.lineTo(bx + k*22 - bh*.6, by + bh); g.fill(); }
-        g.restore(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
-        if(C.banner){ g.fillStyle = isLight(home.c1) ? '#111' : '#fff'; g.font = `800 ${Math.round(bh*.42)}px 'Barlow Condensed', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(C.banner, W/2, by + bh/2); }
-      }
+    zone(0, 0, W, y0 - 1, true, '-'); zone(0, y1 + 1, W, H, true, '+'); zone(0, y0, x0 - 1, y1, false, '-'); zone(x1 + 1, y0, W, y1, false, '+');
+    this._fans = fans;
+    const frames = [];
+    for(let k = 0; k < 4; k++){
+      const cv = document.createElement('canvas'); cv.width = Math.round(W*dp); cv.height = Math.round(H*dp);
+      const g = cv.getContext('2d'); g.scale(dp, dp);
+      g.fillStyle = '#0d110f'; g.fillRect(0,0,W,H);
+      zones.forEach(Z=>{                                                // degraus de concreto com luz e sombra
+        const horiz = Z.horiz, dep = horiz ? Z.by-Z.ay : Z.bx-Z.ax;
+        for(let a = 0; a < dep; a += 7.2){
+          const shade = .09 + .05*((a/7.2) % 2);
+          g.fillStyle = `rgba(150,160,150,${shade})`;
+          if(horiz){ const yy = Z.far==='-' ? Z.by - a - 7.2 : Z.ay + a; g.fillRect(Z.ax, yy, Z.bx-Z.ax, 6); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(Z.ax, Z.far==='-' ? yy : yy+6, Z.bx-Z.ax, 1); }
+          else { const xx = Z.far==='-' ? Z.bx - a - 7.2 : Z.ax + a; g.fillRect(xx, Z.ay, 6, Z.by-Z.ay); }
+        }
+        // sombra da cobertura no fundo e mureta junto ao campo
+        const gr = horiz ? g.createLinearGradient(0, Z.far==='-' ? Z.ay : Z.by, 0, Z.far==='-' ? Z.by : Z.ay) : g.createLinearGradient(Z.far==='-' ? Z.ax : Z.bx, 0, Z.far==='-' ? Z.bx : Z.ax, 0);
+        gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.45, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(Z.ax, Z.ay, Z.bx-Z.ax, Z.by-Z.ay);
+        g.fillStyle = '#2b3430'; if(horiz) g.fillRect(Z.ax, Z.far==='-' ? Z.by-2 : Z.ay, Z.bx-Z.ax, 2); else g.fillRect(Z.far==='-' ? Z.bx-2 : Z.ax, Z.ay, 2, Z.by-Z.ay);
+      });
+      fans.forEach(f=>{                                                  // ombros + cabeça, cada um mexendo no seu ritmo
+        const bob = Math.sin(f.ph + k*1.57) * 0.7, up = f.horiz ? bob : 0, sd = f.horiz ? 0 : bob;
+        const x = f.x + sd, y = f.y + up;
+        g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 2.4, y + 1.6, 4.8, 1.2);
+        g.fillStyle = f.shirt; g.beginPath(); g.ellipse(x, y + .9, 2.5, 1.7, 0, 0, Math.PI*2); g.fill();
+        if(f.arms && (k % 2 === 0)){ g.strokeStyle = f.skin; g.lineWidth = 1; g.beginPath(); g.moveTo(x-2, y); g.lineTo(x-2.8, y-3.4); g.moveTo(x+2, y); g.lineTo(x+2.8, y-3.4); g.stroke(); }
+        g.fillStyle = f.skin; g.beginPath(); g.arc(x, y - 1.1, 1.35, 0, Math.PI*2); g.fill();
+      });
+      frames.push(cv);
     }
-    this._stc[key] = cv; this._stb = {x0, x1, y0, y1};
-    return cv;
+    this._stk = key; this._stf = frames;
+    return frames;
   }
   drawStands(g, dt){
-    const jump = this.celebrate && this.celebrate.side === (this.o.crowd && this.o.crowd.homeSide) && Math.floor(this.time*6) % 2 === 0;
-    const cv = this.standsCache(jump); g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(cv, 0, 0); g.restore();
-    const C = this.o.crowd; if(!C || !C.big || !this._stb) return;
-    // sinalizadores: brilho tremido com a cor do time e fumaça subindo
-    const B = this._stb, now = performance.now()/1000;
-    this._fl = this._fl || Array.from({length: 7}, (_,i)=>({x: B.x0 + (i+.5)*(B.x1-B.x0)/7 + rnd(-10,10), y: i%2 ? Math.max(6, B.y0 - rnd(10, 30)) : Math.min(this.H - 6, B.y1 + rnd(10, 30)), c: i%3 ? C.home.c1 : '#ff3b1f', ph: rnd(0,6)}));
-    const dp = this.dpr; g.save(); g.setTransform(dp,0,0,dp,0,0);
-    this._fl.forEach(f=>{ const fl = .7 + .3*Math.sin(now*17 + f.ph) * Math.sin(now*7.3 + f.ph);
-      const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, 14*fl); gr.addColorStop(0, 'rgba(255,240,200,.95)'); gr.addColorStop(.25, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.globalAlpha = .9; g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, 14*fl, 0, Math.PI*2); g.fill();
-      for(let k=0;k<4;k++){ const t = ((now*.35 + k*.25 + f.ph) % 1); g.globalAlpha = .22*(1-t); g.fillStyle = '#c9c9c9'; g.beginPath(); g.arc(f.x + Math.sin(t*5+f.ph)*4, f.y - t*28, 4 + t*9, 0, Math.PI*2); g.fill(); } });
+    const F = this.standsFrames(), C = this.o.crowd || {}, now = performance.now()/1000;
+    const party = this.celebrate && this.celebrate.side === (C.homeSide ?? 0);
+    const k = Math.floor(now * (party ? 9 : 2.6)) % F.length;            // comemorando: pula tudo mais rápido
+    g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(F[k], 0, 0); g.restore();
+    const B = this._stb, dp = this.dpr; if(!B) return;
+    g.save(); g.setTransform(dp,0,0,dp,0,0);
+    // bandeirinhas na mão de alguns torcedores
+    (this._fans||[]).forEach(f=>{ if(!f.flag) return; const w = Math.sin(now*4 + f.ph)*2.2;
+      g.strokeStyle = '#ddd'; g.lineWidth = .8; g.beginPath(); g.moveTo(f.x+1.6, f.y); g.lineTo(f.x+1.6, f.y-8); g.stroke();
+      g.fillStyle = f.flag; g.beginPath(); g.moveTo(f.x+1.6, f.y-8); g.quadraticCurveTo(f.x+5, f.y-8 + w*.5, f.x+8, f.y-7 + w); g.lineTo(f.x+8, f.y-3.5 + w); g.quadraticCurveTo(f.x+5, f.y-4 + w*.5, f.x+1.6, f.y-4.5); g.fill(); });
+    if(C.big){
+      // bandeirão tremulando: a imagem do pano é cortada em fatias que sobem e descem como onda
+      const bw = Math.min(this.W*.74, 310), bh = Math.min(this.H - B.y1 - 12, 50), bx = this.W/2 - bw/2, by = B.y1 + 7;
+      if(bh > 18){
+        if(!this._flagTex || this._flagTex.w !== bw){ const T = document.createElement('canvas'); T.width = Math.round(bw*2); T.height = Math.round(bh*2); const t = T.getContext('2d'); t.scale(2,2);
+          const home = C.home || {c1:'#c33', c2:'#fff'};
+          for(let q=-6;q<24;q++){ t.fillStyle = q%2 ? home.c1 : home.c2; t.beginPath(); t.moveTo(q*20, 0); t.lineTo(q*20+20, 0); t.lineTo(q*20+20-bh*.7, bh); t.lineTo(q*20-bh*.7, bh); t.fill(); }
+          t.fillStyle = 'rgba(0,0,0,.18)'; t.fillRect(0, bh*.5-bh*.26, bw, bh*.52);
+          t.fillStyle = isLight(home.c1) ? '#111' : '#fff'; t.font = `800 ${Math.round(bh*.46)}px 'Barlow Condensed', sans-serif`; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(C.banner || '', bw/2, bh/2 + 1);
+          this._flagTex = {cv:T, w:bw}; }
+        const T = this._flagTex.cv, n = 48, sw = bw/n;
+        for(let i=0;i<n;i++){ const ph = now*2.4 - i*.32, off = Math.sin(ph)*3.2, lit = Math.cos(ph);
+          g.drawImage(T, i*sw*2, 0, sw*2+1, bh*2, bx + i*sw, by + off, sw+.6, bh);
+          g.fillStyle = lit > 0 ? `rgba(255,255,255,${lit*.12})` : `rgba(0,0,0,${-lit*.22})`; g.fillRect(bx + i*sw, by + off, sw+.6, bh); }
+        // mãos segurando as pontas
+        g.fillStyle = '#e0ac7e'; [bx, bx+bw].forEach(x=>{ g.beginPath(); g.arc(x, by + Math.sin(now*2.4)*3 + bh*.5, 2.2, 0, Math.PI*2); g.fill(); });
+      }
+      // sinalizadores: chama forte, faíscas e fumaça colorida que sobe e se espalha com o vento
+      this._fl = this._fl || Array.from({length: 9}, (_,i)=>{ const top = i%2===0;
+        return {x: B.x0 + (i+.5)*(B.x1-B.x0)/9 + rnd(-8,8), y: top ? Math.max(8, B.y0 - rnd(8, Math.max(9, B.y0-12))) : Math.min(this.H - 8, B.y1 + rnd(8, Math.max(9, this.H - B.y1 - 12))),
+          c: i%3===0 ? '#ff3b1f' : (C.home||{}).c1 || '#ff3b1f', smoke: i%3===2 ? '#e9e9e9' : ((C.home||{}).c1 || '#c9c9c9'), ph: rnd(0,6)}; });
+      const wind = Math.sin(now*.3)*.6 + .4;
+      this._fl.forEach(f=>{
+        for(let k2=0;k2<9;k2++){ const t = ((now*.22 + k2/9 + f.ph) % 1), r = 4 + t*22;      // fumaça: bolhas que sobem, crescem e somem
+          g.globalAlpha = .34*(1-t)*(t < .08 ? t/.08 : 1); g.fillStyle = f.smoke;
+          g.beginPath(); g.arc(f.x + wind*t*34 + Math.sin(t*6+f.ph)*5, f.y - t*48, r, 0, Math.PI*2); g.fill(); }
+        const fl = .75 + .25*Math.sin(now*23 + f.ph)*Math.sin(now*9.1 + f.ph);
+        const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, 24*fl); gr.addColorStop(0, 'rgba(255,255,235,1)'); gr.addColorStop(.18, 'rgba(255,220,150,.95)'); gr.addColorStop(.42, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.globalAlpha = .95; g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, 24*fl, 0, Math.PI*2); g.fill();
+        g.fillStyle = '#fff6d8'; for(let k3=0;k3<6;k3++){ const a = now*7 + k3*1.05 + f.ph, d = 5 + ((now*30 + k3*13) % 12); g.globalAlpha = .8; g.fillRect(f.x + Math.cos(a)*d, f.y - Math.abs(Math.sin(a))*d, 1.3, 1.3); }
+        g.globalAlpha = 1;
+      });
+    }
     g.restore();
   }
   drawPitch(g){
@@ -1213,7 +1298,11 @@ class View2D {
     if(own){ g.save(); g.strokeStyle = 'rgba(212,175,55,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(...this.S(own.x, own.z), r*1.45, 0, Math.PI*2); g.stroke(); g.restore(); }
     this.drawOfficials(g, r, dt);
     this.drawSubs(g, r, dt);
+    if(this.medWalk){ const M = this.medWalk; M.t += dt; if(M.t >= M.dur) this.medWalk = null; }
     [...this.players, this.ref].filter(p=>!(this.intro && p.hidden)).map(p=>[p, this.S(p.x, p.z)[1]]).sort((a,c)=>a[1]-c[1]).map(q=>q[0]).forEach(p=>{
+      const MW = this.medWalk;
+      if(MW && MW.p===p){ const k = clamp(MW.t/MW.dur, 0, 1), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2, ox = p.x, oz = p.z;
+        p.x = lerp(MW.from[0], MW.to[0], e); p.z = lerp(MW.from[1], MW.to[1], e); this.drawButton(g, p, r); p.x = ox; p.z = oz; return; }
       const C = p.cer;
       if(C){ const it = C.items.find(q=>q.p===p); if(it){ const P = this.subPose(C, it), ox = p.x, oz = p.z; p.x = P.inn[0]; p.z = P.inn[1]; this.drawButton(g, p, r); p.x = ox; p.z = oz; return; } }
       this.drawButton(g, p, p.isRef ? r*.72 : r); });
@@ -1306,7 +1395,7 @@ class View2D {
     if(this.fade<=0 && this.fadeDir<0) this.fadeDir = 0;
   }
   /* a aceleração (2x, 4x...) vale só com a bola rolando; comemoração, VAR, trocas, cartões e transições em tempo normal */
-  get liveScale(){ return (this.celebrate || this.varCk || this.pendingVar || this.intro || this.fadeDir || this.pfoul || (this.seq && this.seq.type==='injury') || (this.restart && this.restart.card)) ? 1 : this.timeScale; }
+  get liveScale(){ return (this.celebrate || this.varCk || this.pendingVar || this.intro || this.fadeDir) ? 1 : this.timeScale; }   // cartão, troca e atendimento usam a pausa em tempo real
   loop(now){
     if(this.dead) return;
     const dt = clamp((now-this.last)/1000, 0, .05); this.last = now;

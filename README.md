@@ -53,6 +53,20 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Regras, jogo mais espaçado, torcida e carreira (v0.33.0)
+- Regras: ninguém fica parado em impedimento; passe para quem está impedido é marcado pelo bandeirinha. No tiro de meta o adversário sai da área e o goleiro sai jogando com segurança.
+- Lances: faltas só em quem conduz a bola com um adversário perto; desarme só de perto (a bola não pula para o defensor); quem entra na área com ângulo chuta; depois do gol há troca de passes antes de novo perigo.
+- Jogo mais espaçado e cadenciado, com ultrapassagem do lateral, abertura pelos lados e o "facão" do ponta do lado oposto.
+- Velocidade: rápidos correm nitidamente mais; o cansaço pesa bastante (quem acabou de entrar corre mais que um cansado).
+- Substituições sem pressa e sempre na tela: todas aparecem num aviso só; um titular que saiu machucado pode ser reposto depois.
+- Transição em cortina horizontal (sem tela preta presa); 2x/4x/6x só com a bola rolando — comemoração, VAR, cartões e trocas em velocidade normal.
+- Arquibancadas com torcida: lotação pela moral com a torcida e o tamanho do jogo; em jogos grandes, bandeirão e sinalizadores.
+- Placar elástico raro (goleadas de 5+ só em grandes diferenças, e com teto).
+- Empréstimos de 6 meses, 1 ano ou 2 anos (nos dois sentidos) e contratos de 6 meses a 5 anos.
+- Patrocinadores com logo no uniforme (peito, costas, manga e calção) e nos cartões.
+- Gesto de voltar do celular fecha a ficha/lista aberta em vez de deixá-la por cima da tela anterior.
+- Tela inicial do treinador mostra verba de transferências e folga de salários separadas.
+
 ### Substituição na lateral, bandeirinhas, quarto árbitro e VAR (v0.32.0)
 - Substituição como na TV: o quarto árbitro levanta a placa (número de quem sai em vermelho, de quem entra em verde); quem entra espera na lateral, quem sai caminha até lá, os dois se cumprimentam e quem entra vai para a posição. Trocas simultâneas acontecem juntas, com os reservas lado a lado.
 - Bandeirinhas nas laterais acompanhando a linha de impedimento, com a bandeira levantada nos impedimentos.

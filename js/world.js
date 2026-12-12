@@ -42,8 +42,15 @@ const myPos = d => standings(d).findIndex(r=>r.t.id===d.clubId)+1;
 function expectedPos(d){ return [...d.w.league.teams].sort((a,b)=>b.str-a.str).findIndex(t=>t.id===d.clubId)+1; }
 
 /* ---------- motor de partida (probabilidades) ---------- */
+/* placar elástico é raro: quem já abriu vantagem relaxa e quem perde fecha a casinha; jogo com muitos gols esfria */
+function scoreDamp(p, a, b){
+  const lead = a - b, tot = a + b;
+  if(lead >= 2) p.cA *= Math.pow(.58, lead - 1); else if(lead <= -2) p.cB *= Math.pow(.58, -lead - 1);
+  if(tot >= 4){ const k = Math.pow(.72, tot - 3); p.cA *= k; p.cB *= k; }
+  return p;
+}
 function chanceProbs(rA, rB, sA='posse', sB='posse'){
-  const diff = (rA - rB)/10;
+  const diff = 2.6*Math.tanh((rA - rB)/26);      // diferença de força conta, mas com teto (nada de 14 x 0)
   let pA = 0.075*Math.exp(diff*0.3)*STYLE_MULT[sA].att*STYLE_MULT[sB].def;
   let pB = 0.075*Math.exp(-diff*0.3)*STYLE_MULT[sB].att*STYLE_MULT[sA].def;
   if(STYLE_BEATS[sA]===sB){ pA*=1.15; pB*=.9; }
@@ -52,7 +59,7 @@ function chanceProbs(rA, rB, sA='posse', sB='posse'){
 }
 function quickSim(rA, rB, sA, sB){
   const p = chanceProbs(rA+2, rB, sA||pick(COACH_STYLES).id, sB||pick(COACH_STYLES).id); let a=0,b=0;
-  for(let m=0;m<90;m++){ if(Math.random()<p.pA && Math.random()<p.cA) a++; if(Math.random()<p.pB && Math.random()<p.cB) b++; }
+  for(let m=0;m<90;m++){ const q = scoreDamp({...p}, a, b); if(Math.random()<q.pA && Math.random()<q.cA) a++; if(Math.random()<q.pB && Math.random()<q.cB) b++; }
   return [a,b];
 }
 

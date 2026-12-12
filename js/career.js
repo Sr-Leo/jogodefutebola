@@ -201,7 +201,7 @@ function answerMsg(d, m, i){
       else { p.loanIn.back = true; done('Ele volta ao clube de origem no fim da temporada.'); }
       break;
     case 'renew':
-      if(i===0){ negotiate(d, p, {renew:true, onDone: ()=>{ news(d,'file-signature',`${p.name} renova contrato por ${p.ctr.y} ${p.ctr.y===1?'ano':'anos'}.`); done(`Renovado até ${w.season + p.ctr.y}.`); }}); return; }
+      if(i===0){ negotiate(d, p, {renew:true, onDone: ()=>{ news(d,'file-signature',`${p.name} renova contrato por ${yrsName(p.ctr.y)}.`); done(`Renovado até ${ctrEnd(d, p.ctr)}.`); }}); return; }
       else { p.leaving = true; done('Ele sai de graça no fim do contrato.'); }
       break;
     case 'staffRaise': case 'staffOffer': {
@@ -282,6 +282,9 @@ SCREENS.finance = () => {
 /* fechamento do mês: salários pelo contrato, banco, parcelas, transferban, mensagens */
 function careerMonth(d){
   const w = d.w; let out = 0;
+  if((w.date||0) >= dayIdx(7,1) && w.midTurn !== w.season){ w.midTurn = w.season; loanHalfTurn(d, false);
+    w.squad.slice().forEach(p=>{ if(p.ctr && p.ctr.endMid && !p.loanIn){ if(p.leaving || w.squad.length > 20){ removeFromSquad(d, p); news(d,'user-x',`${p.name} deixa o clube: fim do contrato de 6 meses.`); }
+      else { delete p.ctr.endMid; p.ctr.y = 1; news(d,'file-signature',`${p.name} renova até o fim da temporada.`); } } }); }
   coachRenewCheck(d);
   (w.loans||[]).forEach(l=>{ w.money -= l.pay; out += l.pay; l.left--; }); w.loans = (w.loans||[]).filter(l=>l.left>0);
   (w.pay||[]).forEach(x=>{ x.next--; if(x.next<=0 && x.left>0){ w.money -= x.amount; out += x.amount; x.left--; x.next = x.every; } }); w.pay = (w.pay||[]).filter(x=>x.left>0);
@@ -627,18 +630,44 @@ function careerSeasonEnd(d, lines){
   w.squad.filter(p=>p.ctr && !p.loanIn && p.ctr.y<=1 && p.leaving).forEach(p=>lines.push(['file-signature',`${p.name} sai de graça: contrato encerrado.`]));
   return ob;
 }
+/* fim do contrato em texto (6 meses termina em junho ou dezembro) */
+const ctrEnd = (d, c) => !c ? '—' : c.y < 1 ? (c.endMid ? `jun/${d.w.season}` : `dez/${d.w.season}`) : `${d.w.season + c.y - 1}`;
+const yrsName = y => y < 1 ? '6 meses' : `${y} ${y===1 ? 'ano' : 'anos'}`;
+/* empréstimo por tempo: 6 meses, 1 ano ou 2 anos (contado em "meias temporadas": a virada de julho e a de fim de ano) */
+const LOAN_LENS = [[1,'6 meses'],[2,'1 ano'],[4,'2 anos']];
+const loanLenName = h => (LOAN_LENS.find(x=>x[0]===h) || [0,'1 ano'])[1];
+const loanFeeF = h => ({1:.6, 2:1, 4:1.7})[h] || 1;
+function loanUntilTxt(d, h){ const w = d.w, mid = (w.date||0) >= dayIdx(7,1); let n = h || 2, s = w.season, half = mid ? 'end' : 'mid';
+  while(--n > 0){ if(half==='mid') half = 'end'; else { half = 'mid'; s++; } }
+  return half==='mid' ? `até jun/${s}` : `até o fim de ${s}`; }
+/* virada de meio de temporada (1º de julho): empréstimos de 6 meses terminam */
+function loanHalfTurn(d, end){
+  const w = d.w;
+  w.squad.slice().forEach(p=>{ const L = p.loanIn; if(!L || L.halves==null) return; L.halves--;
+    if(L.halves > 0) return; if(end) return;                                  // no fim de temporada quem decide é a virada do ano
+    if(L.type==='mand' || (L.type==='opt' && L.bought)){ w.money -= L.buy; spendTransfer(d, L.buy); delete L.share; news(d,'pen-line',`${p.name} fica em definitivo: ${moneyM(L.buy)} pagos ao ${L.from}.`); delete p.loanIn; p.ctr.y = 3; }
+    else { removeFromSquad(d, p); news(d,'repeat',`${p.name} volta ao ${L.from}: fim do empréstimo de ${loanLenName(L.len)}.`); } });
+  w.loanedOut = (w.loanedOut||[]).filter(x=>{ if(x.halves==null) return true; x.halves--; if(x.halves > 0 || end) return true;
+    const bought = x.type==='mand' || (x.type==='opt' && Math.random() < .5);
+    if(bought){ w.money += x.buy; news(d,'coins',`${x.to} compra ${x.p.name} em definitivo por ${moneyM(x.buy)}.`); }
+    else { x.p.energy = 100; w.squad.push(x.p); news(d,'repeat',`${x.p.name} volta do empréstimo ao ${x.to}.`); }
+    return false; });
+}
 /* contratos, empréstimos de ida e volta */
 function careerNewSeason(d){
   const w = d.w;
   // empréstimos que chegaram
+  loanHalfTurn(d, true);
   w.squad.slice().forEach(p=>{ if(!p.loanIn) return; const L = p.loanIn;
+    if(L.halves != null && L.halves > 0){ p.age++; return; }                // empréstimo longo: segue no clube
     if(L.type==='mand' || (L.type==='opt' && L.bought)){ w.money -= L.buy; spendTransfer(d, L.buy); delete L.share; news(d,'pen-line',`${p.name} fica em definitivo: ${moneyM(L.buy)} pagos ao ${L.from}.`); delete p.loanIn; p.ctr.y = 3; }
     else { removeFromSquad(d, p); news(d,'repeat',`${p.name} volta ao ${L.from} após o empréstimo.`); } });
   // emprestados que voltam (ou são comprados)
-  (w.loanedOut||[]).forEach(x=>{ const bought = x.type==='mand' || (x.type==='opt' && Math.random() < .5);
+  const stay = (w.loanedOut||[]).filter(x=>x.halves != null && x.halves > 0); stay.forEach(x=>{ x.p.age++; });
+  (w.loanedOut||[]).filter(x=>!stay.includes(x)).forEach(x=>{ const bought = x.type==='mand' || (x.type==='opt' && Math.random() < .5);
     if(bought){ w.money += x.buy; news(d,'coins',`${x.to} compra ${x.p.name} em definitivo por ${moneyM(x.buy)}.`); }
     else { x.p.age++; x.p.energy = 100; if(x.p.age<=23) setOvr(x.p, Math.min(x.p.pot, x.p.ovr + randi(1,4))); else ageAttrs(x.p); w.squad.push(x.p); news(d,'repeat',`${x.p.name} volta do empréstimo ao ${x.to}.`); } });
-  w.loanedOut = [];
+  w.loanedOut = stay;
   // contratos
   w.squad.slice().forEach(p=>{ if(!p.ctr || p.loanIn) return; p.ctr.y--;
     if(p.ctr.y<=0){ if(p.leaving || (w.squad.length > 20 && Math.random() < .4)){ removeFromSquad(d, p); news(d,'user-x',`${p.name} deixa o clube com o fim do contrato.`); }
@@ -687,14 +716,14 @@ function arrivePrecontracts(d){
 }
 
 /* ---------- aba de contratos do elenco ---------- */
-function monthsLeft(d, p){ const m = dateOf(d.w.season, d.w.date||0).getMonth(); return Math.max(1, (p.ctr.y-1)*12 + (12-m)); }
+function monthsLeft(d, p){ const m = dateOf(d.w.season, d.w.date||0).getMonth(); if(p.ctr.y < 1) return Math.max(1, (p.ctr.endMid ? 6 : 12) - m); return Math.max(1, (p.ctr.y-1)*12 + (12-m)); }
 function contractsScreen(d){
   const w = d.w, list = w.squad.slice().sort(bySquadOrder);
   const ending = w.squad.filter(p=>!p.loanIn && p.ctr.y<=1).length, prod = w.squad.filter(p=>p.ctr && p.ctr.type==='prod').length;
   return { title:'Elenco', cls:'gridlist',
     html:`<div class="seg" id="sqt" style="margin-bottom:12px"><button data-t="jog">${icon('users')} <span>Jogadores</span></button><button data-t="ctr" class="sel">${icon('file-signature')} <span>Contratos</span></button></div>
       <div class="kpis card" style="margin-bottom:12px"><div><small>Folha/mês</small><b>${moneyM(w.squad.reduce((t,p)=>t+wageOf(p),0))}</b></div><div><small>Terminam em ${w.season}</small><b class="${ending?'neg':''}">${ending}</b></div><div><small>Produtividade</small><b>${prod}</b></div></div>
-      ${list.map(p=>{ const c = p.ctr||{}, end = p.loanIn ? 'Emprestado' : `até ${w.season + c.y - 1}`;
+      ${list.map(p=>{ const c = p.ctr||{}, end = p.loanIn ? 'Emprestado' : `até ${ctrEnd(d, c)}`;
         return `<button class="prow crow" data-id="${p.id}">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}${!p.loanIn && c.y<=1?`<span class="st endc">${p.leaving?'VAI SAIR':'TERMINA'}</span>`:''}</b>
           <small>${end} • ${c.type==='prod'?'Produtividade':'Fixo'} • ${roleName(c.role)}</small></div>
           <div class="cw"><b>${moneyM(wageOf(p))}</b><small>/mês</small></div></button>`; }).join('')}
@@ -708,7 +737,7 @@ function contractSheet(d, p){
   const w = d.w, c = p.ctr || {}, ml = p.loanIn ? 0 : monthsLeft(d, p), fine = Math.round(wageOf(p)*ml*.5*1000)/1000;
   const row = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
   sheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">${posBadge(p.pos)}<div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.name)}</h3><div class="muted">${p.age} anos • geral ${p.ovr} • moral ${Math.round(p.mor??70)}</div></div></div>
-    <div class="card cinfo">${row('Tipo', p.loanIn?'Empréstimo':c.type==='prod'?'Produtividade':'Fixo')}${row('Válido', p.loanIn?`até o fim de ${w.season}`:`até ${w.season+c.y-1}`)}${row(c.type==='prod'?'Base/mês':'Salário/mês', moneyM(wageOf(p)))}
+    <div class="card cinfo">${row('Tipo', p.loanIn?'Empréstimo':c.type==='prod'?'Produtividade':'Fixo')}${row('Válido', p.loanIn?`até o fim de ${w.season}`:`até ${ctrEnd(d, c)}`)}${row(c.type==='prod'?'Base/mês':'Salário/mês', moneyM(wageOf(p)))}
       ${row('Função', roleName(c.role))}${row('Por jogo', c.bApp?moneyM(c.bApp):'—')}${row('Por gol', c.bGoal?moneyM(c.bGoal):'—')}${row('Por título', c.bTitle?moneyM(c.bTitle):'—')}${row('Restam', p.loanIn?'—':`${ml} ${ml===1?'mês':'meses'}`)}${row('Multa rescisória', p.loanIn?'—':moneyM(fine))}</div>
     ${p.leaving?`<p class="banwarn">${icon('user-x')} Ele já avisou que sai no fim do contrato. Uma renovação ainda pode mudar isso.</p>`:''}
     ${p.loanIn ? `<p class="muted">Contrato com o ${esc(p.loanIn.from)}. Não pode ser renovado nem rescindido por você.</p><button class="btn-ghost" style="width:100%;margin-top:12px" data-close>Fechar</button>`
@@ -721,7 +750,7 @@ function contractSheet(d, p){
   (bg, close)=>{
     bg.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
     bg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); const a = b.dataset.a;
-      if(a==='renew') negotiate(d, p, {renew:true, onDone:()=>{ delete p.leaving; news(d,'file-signature',`${p.name} renova até ${w.season+p.ctr.y-1}.`); save(); refresh(); toast('Contrato renovado'); }, onFail:()=>{ save(); refresh(); }});
+      if(a==='renew') negotiate(d, p, {renew:true, onDone:()=>{ delete p.leaving; news(d,'file-signature',`${p.name} renova até ${ctrEnd(d, p.ctr)}.`); save(); refresh(); toast('Contrato renovado'); }, onFail:()=>{ save(); refresh(); }});
       else if(a==='list') listSheet(d, p);
       else if(a==='role') sheet(`<h3>Função de ${esc(p.name.split(' ')[0])}</h3><p class="muted">Rebaixar a função de um jogador derruba a moral dele; promover anima.</p>
           <div class="pk-grid" style="margin-top:10px">${CROLES.map(r=>`<button class="pk-o ${c.role===r.id?'sel':''}" data-r="${r.id}"><span><b>${r.name}</b><br><small class="muted">${r.desc}</small></span></button>`).join('')}</div>`,

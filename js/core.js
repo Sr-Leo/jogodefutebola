@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.32.0';
+const APP_VERSION = '0.33.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -203,6 +203,32 @@ function crest(c, size=64){
   </svg>`;
 }
 
+/* logo de cada marca: forma, cores e símbolo saem do nome (sempre o mesmo logo para a mesma marca) */
+const BRAND_GLYPH = [
+  [/telecom|internet|onda|net/i, 'M-5 3 a7 7 0 0 1 10 0 M-8 0 a11 11 0 0 1 16 0 M-2 6 a3 3 0 0 1 4 0'],
+  [/energia|solar|solaris|luz/i, 'M1 -9 L-5 1 L0 1 L-1 9 L5 -1 L0 -1 Z'],
+  [/seguro|banco|bank|capital/i, 'M0 -8 L7 -5 L7 1 Q7 7 0 9 Q-7 7 -7 1 L-7 -5 Z'],
+  [/bebida|brisa|água|agua/i, 'M0 -9 Q7 0 5 4 Q3 9 0 9 Q-3 9 -5 4 Q-7 0 0 -9 Z'],
+  [/agro|pampa|trigo|alimento/i, 'M0 9 L0 -2 M0 -2 Q-6 -4 -6 -9 Q0 -8 0 -2 M0 -2 Q6 -4 6 -9 Q0 -8 0 -2 M0 4 Q-5 2 -6 -2 M0 4 Q5 2 6 -2'],
+  [/cloud|nimbus|nuvem/i, 'M-7 5 Q-10 5 -10 1 Q-10 -3 -6 -3 Q-5 -8 0 -8 Q6 -8 6 -3 Q10 -3 10 1 Q10 5 7 5 Z'],
+  [/log[íi]stica|rota|express/i, 'M-9 3 L3 3 L3 -4 L-9 -4 Z M3 -1 L7 -1 L9 2 L9 3 L3 3 M-6 6 a2 2 0 1 0 0.1 0 M5 6 a2 2 0 1 0 0.1 0'],
+  [/motor|auto|ômega|omega/i, 'M0 -9 a9 9 0 1 0 0.1 0 M0 -4 a4 4 0 1 0 0.1 0 M0 -9 L0 -4 M8 3 L4 1 M-8 3 L-4 1'],
+  [/turismo|mar|viagem/i, 'M-9 2 Q-5 -2 -1 2 Q3 6 7 2 L9 2 M-9 6 Q-5 2 -1 6 Q3 10 7 6 M-3 -6 a4 4 0 1 0 0.1 0'],
+  [/saúde|saude|farol|vida/i, 'M-3 -9 L3 -9 L3 -3 L9 -3 L9 3 L3 3 L3 9 L-3 9 L-3 3 L-9 3 L-9 -3 L-3 -3 Z'],
+  [/game|pixel|play/i, 'M-8 -3 L8 -3 L8 5 L-8 5 Z M-5 1 L-1 1 M-3 -1 L-3 3 M4 0 a1 1 0 1 0 .1 0 M6 2 a1 1 0 1 0 .1 0'],
+];
+const BRAND_COLS = [['#e63946','#fff'],['#1d4ed8','#fff'],['#f59e0b','#111'],['#16a34a','#fff'],['#7c3aed','#fff'],['#0ea5e9','#fff'],['#111827','#facc15'],['#db2777','#fff'],['#f97316','#fff'],['#0f766e','#fff']];
+function brandHash(t){ let h = 7; for(const ch of String(t)) h = (h*31 + ch.charCodeAt(0)) >>> 0; return h; }
+function brandLogo(brand, x, y, s){
+  const h = brandHash(brand), [bg, fg] = BRAND_COLS[h % BRAND_COLS.length], shape = (h >> 4) % 4, k = s/24;
+  const g = (BRAND_GLYPH.find(([re])=>re.test(brand)) || [])[1];
+  const base = shape===0 ? `<circle r="11" fill="${bg}"/>` : shape===1 ? `<rect x="-11" y="-11" width="22" height="22" rx="6" fill="${bg}"/>`
+    : shape===2 ? `<path d="M0 -12 L11 -6 L11 6 L0 12 L-11 6 L-11 -6 Z" fill="${bg}"/>` : `<path d="M0 -12 L12 0 L0 12 L-12 0 Z" fill="${bg}"/>`;
+  const mark = g ? `<path d="${g}" fill="${/M-?\d+ -?\d+ a/.test(g) && !/Z/.test(g) ? 'none' : fg}" stroke="${fg}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" transform="scale(.82)"/>`
+    : `<text y="1" text-anchor="middle" dominant-baseline="middle" font-family="'Barlow Condensed',sans-serif" font-weight="800" font-size="12" fill="${fg}">${esc(String(brand).split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase())}</text>`;
+  return `<g transform="translate(${x} ${y}) scale(${k})">${base}${mark}</g>`;
+}
+const brandLogoSVG = (brand, s=22) => `<svg class="blogo" viewBox="-12 -12 24 24" width="${s}" height="${s}" aria-hidden="true">${brandLogo(brand, 0, 0, 24)}</svg>`;
 /* Uniforme com patrocinadores estampados */
 /* uniforme (frente e costas) com as marcas encaixadas em cada local.
    O tamanho da letra se ajusta ao espaço de cada área; sel destaca um local. */
@@ -216,8 +242,12 @@ function kitSVG(c, spons, sel){
   const by = id => (spons||[]).find(s=>s.slot===id);
   const ink = isLight(c.c1) ? '#111' : '#fff', ink2 = isLight(c.c2) ? '#111' : '#fff';
   const brand = id => { const s = by(id), A = KIT_AREAS[id]; if(!s) return '';
-    const t = s.brand.toUpperCase(), fs = Math.min(A.base, A.w / (t.length*0.5)), col = id==='manga'||id==='calcao' ? ink2 : ink;
-    return `<text x="${A.x}" y="${A.y}" ${A.rot?`transform="rotate(${A.rot} ${A.x} ${A.y})"`:''} text-anchor="middle" dominant-baseline="middle" font-family="'Barlow Condensed', sans-serif" font-weight="700" font-size="${fs.toFixed(1)}" letter-spacing=".3" fill="${col}">${esc(t)}</text>`; };
+    const t = s.brand.toUpperCase(), col = id==='manga'||id==='calcao' ? ink2 : ink, small = id==='manga' || id==='calcao';
+    const ls = small ? A.h*1.25 : A.h*1.35, tw = A.w - ls - 3, fs = Math.min(A.base, tw / (t.length*0.5));
+    const rot = A.rot ? `transform="rotate(${A.rot} ${A.x} ${A.y})"` : '';
+    if(small) return `<g ${rot}>${brandLogo(s.brand, A.x, A.y, ls)}</g>`;          // manga e calção: só o logo
+    const lx = A.x - A.w/2 + ls/2, txx = lx + ls/2 + 3 + tw/2;
+    return `<g ${rot}>${brandLogo(s.brand, lx, A.y, ls)}<text x="${txx}" y="${A.y}" text-anchor="middle" dominant-baseline="middle" font-family="'Barlow Condensed', sans-serif" font-weight="700" font-size="${fs.toFixed(1)}" letter-spacing=".3" fill="${col}">${esc(t)}</text></g>`; };
   const mark = id => { if(sel!==id) return ''; const A = KIT_AREAS[id];
     return `<rect x="${A.x-A.w/2-3}" y="${A.y-A.h/2-3}" width="${A.w+6}" height="${A.h+6}" rx="3" fill="rgba(212,175,55,.18)" stroke="#d4af37" stroke-width="1.5" stroke-dasharray="4 3" ${A.rot?`transform="rotate(${A.rot} ${A.x} ${A.y})"`:''}/>`; };
   const front = `<g>
@@ -324,11 +354,18 @@ function go(name, replace=false){
 function back(){ if(stack.length<=1) return; dir='back'; stack.pop(); render(); }
 function resetTo(arr){ stack = arr.slice(); dir='in'; render(); }
 window.addEventListener('popstate', ()=>{
+  // gesto/botão de voltar com uma ficha, lista ou sorteio aberto: fecha o que está por cima e fica na mesma tela
+  const tops = [...document.querySelectorAll('.sheet-bg, .dw-ov')];
+  if(tops.length){ const t = tops[tops.length-1]; const ok = t.querySelector('#dwOk:not([disabled])'), skip = t.querySelector('#dwSkip');
+    if(t.classList.contains('dw-ov')){ if(ok) ok.click(); else if(skip) skip.click(); } else t.remove();
+    history.pushState({d:stack.length},''); return; }
   const s = SCREENS[stack[stack.length-1]] && SCREENS[stack[stack.length-1]]();
   if(stack.length>1 && !(s && s.noBack)) back(); else history.pushState({},'');
 });
 function render(){
   const name = stack[stack.length-1];
+  if(render._last && name !== render._last) document.querySelectorAll('.sheet-bg').forEach(x=>x.remove());   // trocou de tela: nada fica sobrando por cima
+  render._last = name;
   if(name!=='match' && typeof VIEW!=='undefined' && VIEW){ VIEW.destroy(); VIEW = null; if(MATCH) MATCH.view = null; }
   const s = SCREENS[name]();
   setOrient(s.land ? 'landscape' : 'portrait');

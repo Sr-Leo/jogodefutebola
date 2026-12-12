@@ -90,22 +90,24 @@ function listSheet(d, p){
 
 /* ---------- emprestar um jogador nosso: taxa e divisão do salário ---------- */
 function loanOutSheet(d, p){
-  let type = 'simple', fee = 0, share = 100;   // share = quanto do salário o outro clube paga
+  let type = 'simple', fee = 0, share = 100, len = 2;   // share = quanto do salário o outro clube paga
   const me = myTeam(d), to = buyerClub(d, p), wage = wageOf(p);
   const buy = () => Math.round(pValue(p)*({simple:0,opt:1.1,mand:.95})[type]*100)/100;
-  const feeMax = () => r3(pValue(p)*.08);
+  const feeMax = () => r3(pValue(p)*.08*loanFeeF(len));
   const chance = () => clamp(({simple:.8, opt:.65, mand:.45})[type] - fee/Math.max(.01, feeMax())*.35 - (100-share)/100*.15 + (share<100 ? 0 : 0), .05, .95);
   const draw = bg => {
     bg.querySelector('.lox').innerHTML = `
       <div class="fi-sec">Tipo de empréstimo</div>
       <div class="chips" id="lt" data-title="Tipo de empréstimo">${[['simple','Simples'],['opt','Com opção de compra'],['mand','Com obrigação de compra']].map(([k,v])=>`<button class="chip ${type===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div>
-      <div class="fi-row">${ff('Compra no fim', type==='simple' ? '—' : moneyM(buy()))}${ff('Duração', '1 temporada')}</div>
+      <div class="fi-row">${ff('Compra no fim', type==='simple' ? '—' : moneyM(buy()))}${ff('Volta', loanUntilTxt(d, len))}</div>
+      <div class="nrow"><span>Duração</span><div class="chips keep seg3" id="llen">${LOAN_LENS.map(([h,n])=>`<button class="chip ${len===h?'sel':''}" data-v="${h}">${n}</button>`).join('')}</div></div>
       <div class="fi-sec">Taxa que você cobra</div>
       ${moneyInput('fee', fee)}
       <div class="fi-sec">Divisão do salário (${moneyM(wage)}/mês)</div>
       <div class="nrow"><span>O ${esc(to.short || to.name)} paga</span><div class="stepper sm"><button data-sh="-10">−</button><div class="val">${share}%</div><button data-sh="10">+</button></div></div>
       <div class="fi-row">${ff(`${esc(to.short || to.name)} paga`, `${moneyM(wage*share/100)}/mês`)}${ff(`${esc(me.short || me.name)} paga`, `${moneyM(wage*(100-share)/100)}/mês`)}</div>`;
     bg.querySelectorAll('#lt .chip').forEach(b=>b.onclick=()=>{ type = b.dataset.v; draw(bg); });
+    bg.querySelectorAll('#llen .chip').forEach(b=>b.onclick=()=>{ len = +b.dataset.v; draw(bg); });
     bg.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{ share = clamp(share + +b.dataset.sh, 0, 100); draw(bg); });
     bindMoneyInputs(bg.querySelector('.lox'), (k, vM, live)=>{ fee = vM==null ? 0 : clamp(r3(vM), 0, feeMax()*2); if(!live) draw(bg); }, (k, dir)=>{ fee = clamp(r3(fee + dir*Math.max(.01, feeMax()/8)), 0, feeMax()*2); draw(bg); });
   };
@@ -128,10 +130,10 @@ function loanOutSheet(d, p){
       if(Math.random() > chance()){ stampOnly(bg, 'Recusado').then(()=>{ close(); toast(`O ${to.name} não topou esse empréstimo`); }); return; }
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, to.name)]], 'Emprestado').then(()=>{ close();
         removeFromSquad(d, p); delete p.listed;
-        (w.loanedOut = w.loanedOut || []).push({p, to:to.name, type, buy:buy(), share});
+        (w.loanedOut = w.loanedOut || []).push({p, to:to.name, type, buy:buy(), share, len, halves:len});
         if(fee > .0005){ w.money += fee; addTransfer(d, fee); }
         logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:me.name, to:to.name, fee, kind:'empréstimo'});
-        news(d,'repeat',`${p.name} foi emprestado ao ${to.name} até o fim da temporada${fee>.0005?` (taxa de ${moneyM(fee)})`:''}; eles pagam ${share}% do salário.`); save(); refresh(); toast('Empréstimo fechado'); });
+        news(d,'repeat',`${p.name} foi emprestado ao ${to.name} por ${loanLenName(len)} (${loanUntilTxt(d, len)})${fee>.0005?` (taxa de ${moneyM(fee)})`:''}; eles pagam ${share}% do salário.`); save(); refresh(); toast('Empréstimo fechado'); });
     };
   });
 }

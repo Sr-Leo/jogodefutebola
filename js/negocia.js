@@ -42,13 +42,13 @@ function swapValue(d, q, owner){
 function buySheet(d, p){
   const w = d.w, me = myTeam(d), owner = p.fromId ? teamOf(d, p.fromId) : clubByName(d, p.from);
   const N = clubNeg(d, p), V = pValue(p), wNow = pWage(p)*1.15;
-  let mode = 'buy', cash = r3(V), pay = 'vista', sellOn = false, swaps = [], loanType = 'opt', loanFee = 0, share = 100, reply = '', tone = '';
+  let mode = 'buy', cash = r3(V), pay = 'vista', sellOn = false, swaps = [], loanType = 'opt', loanLen = 2, loanFee = 0, share = 100, reply = '', tone = '';
   const payF = () => pay==='vista' ? 1 : pay==='mensal' ? .96 : .97;
   const total = () => r3(cash * (pay==='mensal' ? 1.05 : pay==='tri' ? 1.04 : 1));
   const swapEff = () => swaps.reduce((s,id)=>{ const q = pById(d,id); return s + (q ? swapValue(d, q, owner) : 0); }, 0);
   const effOf = (c=cash, pv=pay, so=sellOn, sw=swapEff()) => c*(pv==='vista'?1:pv==='mensal'?.96:.97) + sw + (so ? V*.1 : 0);
   const loanBuy = () => r3(V*({simple:0, opt:1.05, mand:.95})[loanType]);
-  const loanReq = () => N.loanFree ? 0 : r3(V*N.loanRate*({simple:1.3, opt:1, mand:.6})[loanType]);
+  const loanReq = () => N.loanFree ? 0 : r3(V*N.loanRate*({simple:1.3, opt:1, mand:.6})[loanType]*loanFeeF(loanLen));
   const swapChips = () => `<div class="swl">${swaps.map(id=>{ const q = pById(d,id); return q ? `<span class="swc">${posBadge(q.pos)}<b>${esc(q.name.split(' ').slice(-1)[0])}</b><small>${q.ovr}</small><button data-unswap="${id}" aria-label="Tirar">${icon('x')}</button></span>` : ''; }).join('')}${swaps.length < 3 ? `<button class="swadd" data-addswap>${icon('circle-plus')} Incluir jogador</button>` : ''}</div>`;
   const draw = bg => {
     bg.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('sel', b.dataset.mode===mode));
@@ -73,6 +73,7 @@ function buySheet(d, p){
           <button class="chip ${loanType==='mand'?'sel':''}" data-v="mand">Obrigação de compra</button></div></div>
         ${ff('Compra no fim', loanType==='simple' ? '—' : moneyM(loanBuy()))}
       </div>
+      <div class="nrow"><span>Duração</span><div class="chips keep seg3" id="llen">${LOAN_LENS.map(([h,n])=>`<button class="chip ${loanLen===h?'sel':''}" data-v="${h}">${n}</button>`).join('')}</div></div>
       <div class="nrow"><span>Taxa oferecida</span>${moneyInput('lfee', loanFee, true)}</div>
       <div class="nrow"><span>Seu clube paga do salário</span><div class="stepper sm"><button data-sh="-10">−</button><div class="val">${share}%</div><button data-sh="10">+</button></div></div>`;
     const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = !reply; rb.className = `fi-reply cl ${tone}`; rb.querySelector('p').innerHTML = reply;
@@ -80,6 +81,7 @@ function buySheet(d, p){
       (k, dir)=>{ if(k==='cash') cash = r3(Math.max(0, cash + dir*Math.max(.05, V*.025))); else loanFee = r3(Math.max(0, loanFee + dir*Math.max(.01, V*.005))); draw(bg); });
     bg.querySelectorAll('#pay .chip').forEach(b=>b.onclick=()=>{ pay = b.dataset.v; draw(bg); });
     bg.querySelectorAll('#lt .chip').forEach(b=>b.onclick=()=>{ loanType = b.dataset.v; draw(bg); });
+    bg.querySelectorAll('#llen .chip').forEach(b=>b.onclick=()=>{ loanLen = +b.dataset.v; draw(bg); });
     const so = bg.querySelector('[data-sellon]'); if(so) so.onclick = ()=>{ sellOn = !sellOn; draw(bg); };
     bg.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{ share = clamp(share + +b.dataset.sh, 0, 100); draw(bg); });
     bg.querySelectorAll('[data-unswap]').forEach(b=>b.onclick=()=>{ swaps = swaps.filter(x=>x!==b.dataset.unswap); draw(bg); });
@@ -146,7 +148,7 @@ function buySheet(d, p){
         const freed = swaps.reduce((s,id)=>s + wageOf(pById(d,id)||{ctr:{wage:0}}), 0);
         negotiate(d, p, {loan: mode==='loan', share, freed, onDone: ()=>{
           const from = p.from;
-          if(mode==='loan'){ w.money -= loanFee; spendTransfer(d, loanFee); p.loanIn = {from, buy:loanBuy(), type:loanType, share}; }
+          if(mode==='loan'){ w.money -= loanFee; spendTransfer(d, loanFee); p.loanIn = {from, buy:loanBuy(), type:loanType, share, len:loanLen, halves:loanLen}; }
           else {
             spendTransfer(d, total());
             if(pay==='vista') w.money -= cash;
@@ -161,7 +163,7 @@ function buySheet(d, p){
           w.squad.push(p); dropFromSources(d, p); delete p.fromId;
           logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from, to:me.name, fee: mode==='loan' ? loanFee : cash, kind: mode==='loan' ? 'empréstimo' : swaps.length ? 'troca' : 'compra'});
           news(d, mode==='loan'?'repeat':'pen-line', mode==='loan'
-            ? `${p.name} chega emprestado pelo ${from} (pagamos ${share}% do salário)${loanType==='opt'?' com opção de compra':loanType==='mand'?' com obrigação de compra':''}.`
+            ? `${p.name} chega emprestado pelo ${from} por ${loanLenName(loanLen)} (pagamos ${share}% do salário)${loanType==='opt'?' com opção de compra':loanType==='mand'?' com obrigação de compra':''}.`
             : `Reforço: ${p.name} (${p.pos}, ${p.ovr}) chega do ${from} por ${moneyM(cash)}${swaps.length?` + ${swaps.length} jogador(es) na troca`:''}${pay!=='vista'?' parcelado':''}${sellOn?', com 20% de revenda':''}.`);
           save(); refresh(); presentPlayer(d, p, {from, loan: mode==='loan'});
         }, onFail: ()=>{ save(); refresh(); }});
@@ -261,7 +263,7 @@ function negotiate(d, p, opts){
         : `<div class="nrow"><span>Base/mês</span>${moneyInput('base', st.base, true)}</div>
            <div class="nrow"><span>Por jogo</span>${moneyInput('game', st.game, true)}</div>
            <div class="nrow"><span>Por gol</span>${moneyInput('goal', st.goal, true)}</div>`}
-      ${opts.loan ? '' : `<div class="nrow"><span>Duração</span><div class="stepper sm"><button data-y="-1">−</button><div class="val">${st.y} ${st.y===1?'ano':'anos'}</div><button data-y="1">+</button></div></div>`}
+      ${opts.loan ? '' : `<div class="nrow"><span>Duração</span><div class="stepper sm"><button data-y="-1">−</button><div class="val">${yrsName(st.y)}</div><button data-y="1">+</button></div></div>`}
       <div class="fgrid2">
         ${opts.loan ? '' : `<div><small class="flab">Luvas ${st.luvas ? `(${moneyM(luv())})` : ''}</small><div class="chips" id="luv" data-title="Luvas na assinatura">${luvasOpts.map(([k,v])=>`<button class="chip ${st.luvas===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div></div>`}
         <div><small class="flab">Função no elenco</small><div class="chips" id="rol" data-title="Função no elenco">${CROLES.map(r=>`<button class="chip ${st.role===r.id?'sel':''}" data-v="${r.id}">${r.name}</button>`).join('')}</div></div>
@@ -270,7 +272,8 @@ function negotiate(d, p, opts){
       ${opts.loan ? '' : `<div class="fgrid2">${tog('rel','Cláusula de saída', `sai por ${moneyM(pValue(p)*2)}`)}${tog('pTit','Promessa', 'brigar por títulos')}</div>`}`;
     const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = !reply; rb.className = `fi-reply cl ${tone}`; rb.querySelector('p').innerHTML = reply;
     bg.querySelectorAll('.neg [data-t]').forEach(b=>b.onclick=()=>{ st.type = b.dataset.t; draw(bg); });
-    bg.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{ st.y = clamp(st.y + +b.dataset.y, 1, 5); draw(bg); });
+    const YS = [.5,1,2,3,4,5];
+    bg.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{ st.y = YS[clamp(YS.indexOf(st.y) + +b.dataset.y, 0, YS.length-1)]; draw(bg); });
     bindMoneyInputs(bg.querySelector('.neg'), (k, vM, live)=>{ if(vM!=null) st[k] = r3(Math.max(0, vM)); if(!live) draw(bg); },
       (k, dir)=>{ const u = k==='wage'||k==='base' ? Math.max(.002, curWage*.05) : Math.max(.001, curWage*.02); st[k] = r3(Math.max(0, st[k] + dir*u)); draw(bg); });
     bg.querySelectorAll('#luv .chip').forEach(b=>b.onclick=()=>{ st.luvas = +b.dataset.v; draw(bg); });
@@ -338,8 +341,8 @@ function negotiate(d, p, opts){
       signFlow(bg, [[0, p.name], [1, d.profile.name]], 'Registrado').then(()=>{
         close(); w.money -= luv(); if(p.neg) delete p.neg[opts.renew ? 'renew' : 'ply'];
         p.ctr = st.type==='prod'
-          ? {type:'prod', y: opts.loan ? 1 : st.y, wage:r3(st.base), role:st.role, bApp:r3(st.game), bGoal:r3(st.goal), bTitle:0}
-          : {type:'fixo', y: opts.loan ? 1 : st.y, wage:r3(st.wage), role:st.role, bApp:0, bGoal: st.bGoal ? r3(st.wage*.12) : 0, bTitle: st.bTitle ? r3(st.wage*2) : 0};
+          ? {type:'prod', y: opts.loan ? 1 : st.y, endMid: !opts.loan && st.y < 1 && (w.date||0) < dayIdx(7,1), wage:r3(st.base), role:st.role, bApp:r3(st.game), bGoal:r3(st.goal), bTitle:0}
+          : {type:'fixo', y: opts.loan ? 1 : st.y, endMid: !opts.loan && st.y < 1 && (w.date||0) < dayIdx(7,1), wage:r3(st.wage), role:st.role, bApp:0, bGoal: st.bGoal ? r3(st.wage*.12) : 0, bTitle: st.bTitle ? r3(st.wage*2) : 0};
         if(st.rel) p.ctr.release = r3(pValue(p)*2);
         if(st.pTit) p.ctr.promTit = w.season + (opts.pre ? 1 : 0);
         p.mor = clamp((p.mor??70) + (st.role===exp ? 6 : rk(st.role)>rk(exp) ? 10 : -6), 0, 100);

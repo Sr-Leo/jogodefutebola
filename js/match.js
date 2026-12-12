@@ -57,7 +57,7 @@ SCREENS.match = () => {
       const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, instr:M.slots.map((id,i)=>instrOf(d, id, FORMATIONS[M.formation][i][0])), attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
       altTicker(M);
       try {
-        VIEW = new View2D($('#m3d'), { vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, title:`${M.compName} • ${M.label}`,
+        VIEW = new View2D($('#m3d'), { vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, title:`${M.compName} • ${M.label}`, crowd: crowdOf(d, M),
           idOf: p => p.side===mySide ? M.slots[p.idx] : null,
           onCarrier: p => {},
           onGoal: (side, name) => { const el=$('#gban'); if(!el) return; const mine = side===mySide;
@@ -164,10 +164,26 @@ function myRatingNow(d, M){
   r += (d.w.meters.elenco-50)/12 + M.tipBonus;
   return r;
 }
+/* torcida: em casa, lota quando o técnico está bem com a torcida (e o clube é grande); fora, depende do adversário.
+   Final, mata-mata e jogo grande de pontos corridos: casa cheia, bandeirão e sinalizadores. */
+function crowdOf(d, M){
+  const me = myTeam(d), H = M.home ? me : M.opp, A = M.home ? M.opp : me, mood = (d.w.meters && d.w.meters.torcida) ?? 55;
+  let fill = M.home ? .18 + mood/100*.62 + (me.rep||3)*.04 : .42 + (M.opp.rep||3)*.08;
+  const lab = String(M.label||''), final = /final/i.test(lab) && !/semi|oitavas|quartas|pré/i.test(lab);
+  let ko = false; try { const c = M.cup && cupOf(d, M.comp); ko = !!(c && c.stages[M.stI] && c.stages[M.stI].type==='ko'); } catch(e){}
+  let bigLeague = false;
+  if(!M.cup && M.comp==='liga'){ try { const T = standings(d), pos = id => T.findIndex(r=>r.t.id===id) + 1; bigLeague = (pos(me.id) <= 4 && pos(M.opp.id) <= 6) || (d.w.round||0) >= (d.w.league.teams.length-1)*2 - 4; } catch(e){} }
+  const big = final || ko || bigLeague || ((me.rep||0) >= 4 && (M.opp.rep||0) >= 4);
+  if(big) fill += .28;
+  if(d.level==='base') fill *= .35;
+  return {fill: clamp(fill + rnd(-.05,.05), .1, 1), big, final, home:{c1:H.c1, c2:H.c2}, away:{c1:A.c1, c2:A.c2}, homeSide: 0,
+    awayShare: final ? .4 : M.home ? .1 : .14, banner: big ? 'VAMOS ' + H.short : '', seed: (H.id||'').length*31 + (A.id||'').length};
+}
 /* lances da partida. Com o campo 2D na tela, o aviso do canto só aparece quando o lance acontece no campo;
    o que a simulação conta sem mostrar (QUIET_EV) vai só para a lista de lances. */
 let QUIET_EV = false;
 function addEv(M, icon, text, cls=''){ const e = {min:M.min, icon, text, cls}; M.events.unshift(e); if(QUIET_EV){ e.quiet = true; return; } drawFeed(); }
+const shortNm = n => { const p = String(n||'').split(' '); return p.length > 1 ? `${p[0][0]}. ${p[p.length-1]}` : n; };
 /* destaque no meio do campo: cartão ou substituição (o jogo para ~2 s para dar tempo de ver) */
 function showHighlight(d, M, kind, o, mySide){
   const host = $('#m3d'); if(!host) return;
@@ -181,11 +197,14 @@ function showHighlight(d, M, kind, o, mySide){
     const p = o.p, team = p.side===mySide ? myTeam(d) : M.opp;
     const T = {inj:['Lesão • atendimento', 'bandage', 'Sente a pancada e sai para ser atendido'], injok:['Liberado pelo médico', 'user-check', 'Volta ao jogo'], injout:['Sem condições de jogo', 'user-x', o.sub ? 'Precisa ser substituído' : 'Sem substituições: o time fica com um a menos']}[kind];
     html = `<div class="mhl-sub ${kind}">${icon(T[1])}</div><div class="mhl-t"><small>${T[0]}</small><b>${esc(p.name)}</b><span>${crest(team,18)} ${esc(T[2])}</span></div>`;
+  } else if(kind==='subs'){
+    html = `<div class="mhl-sub">${icon('arrow-left-right')}</div><div class="mhl-t"><small>${o.list.length>1 ? `${o.list.length} substituições` : 'Substituição'} • ${esc(o.team)}</small>
+      <div class="mhl-subs">${o.list.map(x=>`<div><b class="out">${icon('arrow-down')} ${esc(shortNm(x.out))}</b><b class="in">${icon('arrow-up')} ${esc(shortNm(x.inn))}</b></div>`).join('')}</div></div>`;
   } else if(kind==='sub'){
     html = `<div class="mhl-sub">${icon('arrow-left-right')}</div><div class="mhl-t"><small>Substituição • ${esc(o.team)}</small><b class="in">${icon('arrow-up')} ${esc(o.inn)}</b><b class="out">${icon('arrow-down')} ${esc(o.out)}</b></div>`;
   }
-  el.className = 'mhl'; el.innerHTML = html; void el.offsetWidth; el.className = 'mhl show k-'+kind+tone;
-  clearTimeout(el._t); el._t = setTimeout(()=>{ el.className = 'mhl'; }, kind==='card' ? 2000 : 1350);
+  el.className = 'mhl'; el.innerHTML = html; void el.offsetWidth; el.style.animationDuration = o.ms ? (o.ms/1000)+'s' : ''; el.className = 'mhl show k-'+kind+tone;
+  clearTimeout(el._t); el._t = setTimeout(()=>{ el.className = 'mhl'; }, o.ms || (kind==='card' ? 2000 : 1350));
 }
 /* o adversário também mexe no time: 3 a 5 trocas, a maioria entre 55' e 85' (às vezes já no intervalo).
    Perdendo, ele põe atacantes; ganhando, segura com defensores. Cada troca renova um pouco o fôlego deles. */
@@ -216,10 +235,9 @@ function oppSubMinute(d, M){
   if(!L.length) return;
   const V = M.view && !M.view.dead && !M.skip ? M.view : null, os = M.home?1:0;
   const show = ()=>{
-    if(V && !V.dead){ V.subCeremony(os, L.map(o=>({idx:o.idx, name:o.inn}))); L.forEach(o=>{ if(o.at) V.setAttrs(os, o.idx, o.at); }); }
-    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead) showHighlight(d, M, 'sub', o);
-      addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted'); };
-    if(V) setTimeout(go, 400 + i*1450); else go(); }); };
+    if(V && !V.dead){ const T = V.subCeremony(os, L.map(o=>({idx:o.idx, name:o.inn}))); L.forEach(o=>{ if(o.at) V.setAttrs(os, o.idx, o.at); });
+      showHighlight(d, M, 'subs', {team: M.opp.short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }
+    L.forEach(o=>addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted')); };
   if(V){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
 }
 /* trocas feitas no intervalo/comando aparecem uma a uma quando o jogo volta */
@@ -229,11 +247,10 @@ function flushSubBanners(d, M, now){
   const V = M.view && !M.view.dead && !M.skip ? M.view : null, ms = M.home?0:1;
   // com a bola parada: o reinício espera todas as trocas (uma por vez, com destaque)
   const show = ()=>{
-    if(V && !V.dead){ V.subCeremony(ms, L.map(o=>({idx:o.idx, name:o.inn})));
-      L.forEach(o=>{ const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); } }); }
-    L.forEach((o,i)=>{ const go = ()=>{ if(V && !V.dead) showHighlight(d, M, 'sub', o);
-        addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'); };
-      if(V) setTimeout(go, 400 + i*1450); else go(); });
+    if(V && !V.dead){ const T = V.subCeremony(ms, L.map(o=>({idx:o.idx, name:o.inn})));
+      L.forEach(o=>{ const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); V.setEnergy(ms, o.idx, M.E[ip.id] ?? 100); } });
+      showHighlight(d, M, 'subs', {team: myTeam(d).short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }
+    L.forEach(o=>addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'));
   };
   // como na vida real: a troca só acontece quando a bola sai de jogo (no intervalo, na volta)
   if(V && !now){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
@@ -311,7 +328,7 @@ function step(d, M){
     // em campo, o cansaço deixa o botão mais lento
     if(M.view && !M.view.dead && M.min % 3 === 0){ const ms = M.home?0:1; M.slots.forEach((id,i)=>{ if(id) M.view.setEnergy(ms, i, M.E[id]); }); M.view.setEnergy(1-ms, -1, M.oppE); }
   }
-  const p = chanceProbs(myR, opR, M.style, M.oppStyle);
+  const p = scoreDamp(chanceProbs(myR, opR, M.style, M.oppStyle), myG, opG);
   if(isCoach){ const IM = instrTeam(d, M.slots, M.formation); p.pA *= 1 + IM.att*1.3; p.pB *= 1 - IM.def*1.3; }   // instruções individuais
   if(!isCoach && M.status==='Titular') p.pA *= .8;
   const poss = clamp(50 + (myR-opR)*0.8 + (M.style==='posse'?8:M.style==='contra'?-6:M.style==='retranca'?-8:0) - (M.oppStyle==='posse'?8:0) + rnd(-5,5), 25, 75);

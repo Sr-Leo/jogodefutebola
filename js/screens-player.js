@@ -88,12 +88,12 @@ SCREENS.psponsors = () => {
       <div class="card" style="margin-bottom:12px"><b>${icon('star')} Fama ${Math.round(w.me.fame)}/100</b><p class="muted" style="margin-top:4px">Quanto mais famoso, mais marcas te procuram e maiores os valores. Novas propostas chegam todo mês.</p></div>
       <div class="sec-title">SEUS CONTRATOS</div>
       ${w.sponsors.length?w.sponsors.map(s=>{ const g = goalProgress(d,s.goal);
-        return `<div class="card spon"><div class="sh"><b>${icon(cat(s.cat).icon)} ${esc(s.brand)}</b><span class="pill">${cat(s.cat).name}</span></div>
+        return `<div class="card spon"><div class="sh"><b>${brandLogoSVG(s.brand, 20)} ${esc(s.brand)}</b><span class="pill">${cat(s.cat).name}</span></div>
           <div class="kpis"><div><small>Por mês</small><b>${moneyK(s.monthly)}</b></div><div><small>Restam</small><b>${s.seasons} temp.</b></div><div><small>Bônus</small><b>${moneyK(s.goal.bonus)}</b></div></div>
           <div class="goal ${g.ok?'ok':''}">${icon('target')} ${goalText(s.goal)} • atual: ${g.cur}</div><button class="mini" data-cut="${s.id}">Rescindir</button></div>`; }).join('')
         :'<p class="empty">Nenhum contrato ainda.</p>'}
       <div class="sec-title">PROPOSTAS</div>
-      ${w.sponsorOffers.length?w.sponsorOffers.map(s=>`<div class="card spon"><div class="sh"><b>${icon(cat(s.cat).icon)} ${esc(s.brand)}</b><span class="pill">${cat(s.cat).name}</span></div>
+      ${w.sponsorOffers.length?w.sponsorOffers.map(s=>`<div class="card spon"><div class="sh"><b>${brandLogoSVG(s.brand, 20)} ${esc(s.brand)}</b><span class="pill">${cat(s.cat).name}</span></div>
           <div class="kpis"><div><small>Por mês</small><b>${moneyK(s.monthly)}</b></div><div><small>Duração</small><b>${s.seasons} temp.</b></div><div><small>Bônus</small><b>${moneyK(s.goal.bonus)}</b></div></div>
           <div class="goal">${icon('target')} Meta: ${goalText(s.goal)}</div><button class="mini ok" data-sign="${s.id}">Assinar</button></div>`).join('')
         :'<p class="empty">Nenhuma proposta no momento.</p>'}

@@ -98,7 +98,7 @@ function playerSheet(d, p, tab){
   const bodyOf = tab => { let body = '';
   if(tab==='res'){
     body = `
-      <div class="fi-row f3">${ff(p.ctr && p.ctr.type==='prod' ? 'Produtividade' : 'Contrato', p.loanIn ? 'Empréstimo' : p.ctr ? `até ${w.season + p.ctr.y - 1}` : '—')}${ff('Função', p.ctr ? roleName(p.ctr.role) : '—')}${ff('Salário', `${moneyM(wageOf(p))}/mês`)}</div>
+      <div class="fi-row f3">${ff(p.ctr && p.ctr.type==='prod' ? 'Produtividade' : 'Contrato', p.loanIn ? 'Empréstimo' : p.ctr ? `até ${ctrEnd(d, p.ctr)}` : '—')}${ff('Função', p.ctr ? roleName(p.ctr.role) : '—')}${ff('Salário', `${moneyM(wageOf(p))}/mês`)}</div>
       <div class="fi-row f3">${ff('Perna', info.foot)}${ff('Altura', info.height)}${ff('No clube desde', p.joinS || ensureBackstory(d,p).hist.filter(r=>r.c===me.name).reduce((m,r)=>Math.min(m,r.s), w.season))}</div>
       ${p.ctr && p.ctr.type==='prod' && !p.loanIn ? `<p class="fi-note">${icon('trending-up')} Base ${moneyM(p.ctr.wage)} + ${moneyM(p.ctr.bApp)} por jogo + ${moneyM(p.ctr.bGoal)} por gol</p>` : ''}
       ${p.ctr && p.ctr.release ? `<p class="fi-note">${icon('door-open')} Cláusula de saída: ${moneyM(p.ctr.release)}${p.ctr.promTit ? ' • prometemos brigar por títulos' : ''}</p>` : p.ctr && p.ctr.promTit ? `<p class="fi-note">${icon('trophy')} Prometemos brigar por títulos</p>` : ''}
@@ -161,6 +161,6 @@ function playerSheet(d, p, tab){
     bg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ close(); const a = b.dataset.a;
       if(a==='train'){ trainSheet(d, p); return; }
       if(a==='sell') sellNow(d, p); else if(a==='list') listSheet(d, p); else if(a==='loan') loanOutSheet(d, p);
-      else negotiate(d, p, {renew:true, onDone:()=>{ delete p.leaving; news(d,'file-signature',`${p.name} renova até ${d.w.season+p.ctr.y-1}.`); save(); refresh(); toast('Contrato renovado'); }, onFail:()=>{ save(); }}); });
+      else negotiate(d, p, {renew:true, onDone:()=>{ delete p.leaving; news(d,'file-signature',`${p.name} renova até ${ctrEnd(d, p.ctr)}.`); save(); refresh(); toast('Contrato renovado'); }, onFail:()=>{ save(); }}); });
   }, 'fsheet pfs');
 }

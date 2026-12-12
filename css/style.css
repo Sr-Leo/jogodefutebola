@@ -2572,3 +2572,20 @@ body.vmatch .htp{padding-top:max(calc(var(--safeT) + 10px),24px)}
 .var-stamp small{display:block;font:700 11.5px 'Barlow',sans-serif;margin-top:3px;color:#3a4a3f}
 .var-stamp.ok{color:#1f7a45}.var-stamp.no{color:#b3261e}.var-stamp.red{color:#b3261e}.var-stamp.yel{color:#8a6300;background:rgba(246,207,58,.45)}
 @keyframes varStamp{to{opacity:1;transform:rotate(-2.5deg) scale(1)}}
+
+/* ===== v0.33: várias trocas no mesmo aviso ===== */
+.mhl-subs{display:grid;gap:3px;margin-top:3px}
+.mhl-subs>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.mhl-subs b{display:flex;align-items:center;gap:4px;font:700 14px 'Barlow Condensed',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mhl-subs b .ic{width:13px;height:13px;flex:0 0 auto}
+.mhl-subs b.in{color:#1f7a45}.mhl-subs b.out{color:#a2362c}
+.mhl.k-subs{top:auto;bottom:16%}
+/* logos de patrocinadores */
+.brandplate{display:inline-flex;align-items:center;gap:7px}
+.blogo{flex:0 0 auto;display:block}
+.ficha .chips.seg3{display:flex;gap:4px;flex-wrap:nowrap}.ficha .chips.seg3 .chip{padding:4px 8px;font-size:12px;min-height:28px}
+.st-k.st-k2{gap:3px;text-align:left;color:inherit;font:inherit}
+.st-k.st-k2>span{display:flex;flex-direction:column;line-height:1.1}
+.st-k.st-k2 small{font-size:10px}.st-k.st-k2 b{font-size:13.5px}.st-k.st-k2 b.neg{color:#e0564a}
+.mhl.k-subs{max-width:94%;min-width:300px}
+.mhl.k-subs .mhl-subs b{font-size:13.5px;text-transform:none;letter-spacing:.2px}

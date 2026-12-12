@@ -33,7 +33,7 @@ function coachHub(){
       ${calCarousel(d)}
       <div class="status">
         <button class="st-club" data-go="club">${crest(c,30)}<div><b>${esc(c.name)}</b><small>${esc(w.league.name)} • ${pos}</small></div></button>
-        <div class="st-k"><small>Caixa</small><b>${moneyM(w.money)}</b></div>
+        <button class="st-k st-k2" data-go="finance"><span><small>Transferências</small><b>${moneyM(bud(d).tr)}</b></span><span><small>Salários (livre/mês)</small><b class="${wageRoom(d)<0?'neg':''}">${moneyM(wageRoom(d))}</b></span></button>
         <div class="st-m">${miniMeter('Elenco',w.meters.elenco,'smile')}${miniMeter('Torcida',w.meters.torcida,'megaphone')}${miniMeter('Diretoria',w.meters.diretoria,'landmark')}</div>
       </div>
       <div class="cards">
@@ -390,7 +390,7 @@ SCREENS.sponsors = () => {
   const slot = SPONSOR_SLOTS.find(x=>x.id===sel), cur = w.sponsors.find(s=>s.slot===sel), offers = w.sponsorOffers.filter(s=>s.slot===sel);
   const total = w.sponsors.reduce((a,s)=>a+s.monthly,0);
   const spCard = (s, signed) => { const g = signed ? goalProgress(d,s.goal) : null;
-    return `<div class="card spon ${signed?'on':''}"><div class="sh"><span class="brandplate">${esc(s.brand.toUpperCase())}</span>${signed?'<span class="pill">No uniforme</span>':''}</div>
+    return `<div class="card spon ${signed?'on':''}"><div class="sh"><span class="brandplate">${brandLogoSVG(s.brand, 22)}${esc(s.brand.toUpperCase())}</span>${signed?'<span class="pill">No uniforme</span>':''}</div>
       <div class="kpis"><div><small>Por mês</small><b>${moneyM(s.monthly)}</b></div><div><small>${signed?'Restam':'Duração'}</small><b>${s.seasons} temp.</b></div><div><small>Bônus</small><b>${moneyM(s.goal.bonus)}</b></div></div>
       <div class="goal ${g&&g.ok?'ok':''}">${icon('target')} ${signed?`${goalText(s.goal)} • atual: ${g.cur}`:`Meta: ${goalText(s.goal)}`}</div>
       ${signed ? `<button class="mini" data-cut="${s.id}">Rescindir</button>` : `<button class="mini ok" data-sign="${s.id}">Assinar</button>`}</div>`; };

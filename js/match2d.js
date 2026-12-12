@@ -29,10 +29,10 @@ const MAXSP = {GOL:6.2,ZAG:7.3,LD:8.3,LE:8.3,VOL:7.5,MC:7.7,MD:8.1,ME:8.1,MEI:7.
 // quanto cada setor puxa para o lado da bola (com e sem a bola)
 // quanto cada setor desliza para o lado da bola (menos = time mais aberto e espaçado)
 /* velocidade em campo pela Velocidade do jogador (e o duelo drible × desarme) */
-function spOf(role, at){ const b = MAXSP[role] || 7; if(!at) return b + rnd(-.35,.35); return role==='GOL' ? b : b * (.8 + at.vel/100*.36) + rnd(-.15,.15); }
+function spOf(role, at){ const b = MAXSP[role] || 7; if(!at) return b + rnd(-.35,.35); return role==='GOL' ? b : b * (.62 + at.vel/100*.58) + rnd(-.1,.1); }
 function duel(tackler, carrier){ const t = tackler && tackler.at, c = carrier && carrier.at; if(!t || !c) return 1; return clamp((1 + ((t.des*.6 + t.mar*.2 + t.for*.2) - (c.dri*.75 + c.for*.25))/45) * ((tackler.ins && tackler.ins.tk) || 1), .45, 2); }
-const PULL_ATT = {gk:0, def:.12, mid:.22, att:.12};
-const PULL_DEF = {gk:0, def:.26, mid:.32, att:.16};
+const PULL_ATT = {gk:0, def:.05, mid:.12, att:.06};
+const PULL_DEF = {gk:0, def:.17, mid:.21, att:.08};
 const segD2 = (px,pz, ax,az, bx,bz) => { const dx=bx-ax, dz=bz-az, L=dx*dx+dz*dz||1; const t = clamp(((px-ax)*dx+(pz-az)*dz)/L,0,1); return Math.hypot(px-(ax+dx*t), pz-(az+dz*t)); };
 
 class View2D {
@@ -60,7 +60,7 @@ class View2D {
     const dpr = Math.min(window.devicePixelRatio||1, 2);
     this.cv.width = Math.round(w*dpr); this.cv.height = Math.round(h*dpr);
     this.cv.style.width = w+'px'; this.cv.style.height = h+'px';
-    this.W = w; this.H = h; this.dpr = dpr;
+    this.W = w; this.H = h; this.dpr = dpr; this._stc = null; this._fl = null;
     const V = this.vert, padX = 8, padTop = V ? 146 : 30, padBot = V ? 104 : 34;
     const LW = V ? 2*PW + 11 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 11;
     this.s = Math.min((w - padX*2)/LW, (h - padTop - padBot)/LH);
@@ -101,17 +101,21 @@ class View2D {
     const ZL = PW, items = [];
     const used = new Set(this.teams[side].map(q=>q.num));
     list.forEach((o,k)=>{
-      const p = this.teams[side].find(q=>q.idx===o.idx); if(!p) return;
-      const ghost = {...p, anim:null, ins:null, face:null, enter:null};
+      let p = this.teams[side].find(q=>q.idx===o.idx), gone = false;
+      if(!p){ const g0 = (this.gone||{})[side+'_'+o.idx]; if(!g0) return; p = g0; delete this.gone[side+'_'+o.idx];
+        Object.assign(p, {off:false, med:false, stun:0, anim:'run', x:0, z:PW+5, vx:0, vz:0}); this.players.push(p); this.teams[side].push(p); gone = true; }
+      const ghost = {...p, anim:null, ins:null, face:null, enter:null}; if(gone) ghost.gone = true;
       const bx = (side===0 ? -1 : 1)*(5 + k*4.4);                       // cada time troca do seu lado do meio-campo
       let n = 12 + Math.floor(Math.random()*14); while(used.has(n)) n++; used.add(n);
       this.setName(side, o.idx, o.name); p.num = n;
-      items.push({p, ghost, start:[p.x, p.z], spot:[p.x, p.z], wait:[bx, ZL+2.5], meet:[bx, ZL-1.6], exit:[bx + (side===0?-1:1)*1.2, ZL+5.3]});
+      const spot = gone ? this.Wd(side, ...this.shapeDef(p, 0, 0)) : [p.x, p.z];
+      if(gone){ p.x = spot[0]; p.z = spot[1]; }
+      items.push({p, ghost, start:[p.x, p.z], spot, wait:[bx, ZL+2.5], meet:[bx, ZL-1.6], exit:[bx + (side===0?-1:1)*1.2, ZL+5.3]});
     });
     if(!items.length) return 0;
     const far = Math.max(...items.map(it=>Math.hypot(it.start[0]-it.meet[0], it.start[1]-it.meet[1])));
-    const T1 = clamp(far/15, 1.1, 2.6), G = .8, T2 = clamp(far/17, .9, 2.3);
-    const C = {side, items, t:0, T0:.55, T1, G, T2, total:.55 + T1 + G + T2 + .2};
+    const T1 = clamp(far/10, 1.6, 3.4), G = 1.1, T2 = clamp(far/11, 1.3, 3.1);
+    const C = {side, items, t:0, T0:1.1, T1, G, T2, total:1.1 + T1 + G + T2 + .3};
     items.forEach(it=>{ it.p.cer = C; });
     (this.subCers = this.subCers || []).push(C);
     this.hold = Math.max(this.hold||0, C.total);
@@ -133,7 +137,7 @@ class View2D {
       C.t += dt;
       C.items.forEach(it=>{
         const P = this.subPose(C, it);
-        if(P.oa > .02){ const G = it.ghost; G.x = P.out[0]; G.z = P.out[1]; g.globalAlpha = P.oa; this.drawButton(g, G, r); g.globalAlpha = 1; }
+        if(P.oa > .02 && !it.ghost.gone){ const G = it.ghost; G.x = P.out[0]; G.z = P.out[1]; g.globalAlpha = P.oa; this.drawButton(g, G, r); g.globalAlpha = 1; }
         if(P.greet){ const [x1,y1] = this.S(P.out[0], P.out[1]), [x2,y2] = this.S(P.inn[0], P.inn[1]), mx = (x1+x2)/2, my = (y1+y2)/2 - r*.2;
           g.save(); g.strokeStyle = '#ffe38a'; g.lineWidth = 2; g.globalAlpha = P.shake;
           for(let k=0;k<6;k++){ const a = k*Math.PI/3; g.beginPath(); g.moveTo(mx + Math.cos(a)*r*.55, my + Math.sin(a)*r*.55); g.lineTo(mx + Math.cos(a)*r*(.9+P.shake*.35), my + Math.sin(a)*r*(.9+P.shake*.35)); g.stroke(); }
@@ -181,18 +185,20 @@ class View2D {
   }
   setInstr(side, idx, k){ const p = this.teams[side].find(q=>q.idx===idx); if(p) p.ins = INSTR[k] || INSTR.pad; }
   setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.at = at; p.maxSp = spOf(p.role, at); } }
-  setEnergy(side, idx, E){ const f = .72 + .28*energyFactor(E); this.teams[side].forEach(p=>{ if(idx<0 || p.idx===idx) p.ef = f; }); }
+  /* cansado corre bem menos; quem acabou de entrar voa */
+  setEnergy(side, idx, E){ const f = .52 + .48*clamp((E ?? 100)/100, 0, 1); this.teams[side].forEach(p=>{ if(idx<0 || p.idx===idx) p.ef = f; }); }
   setPossession(share){ this.posShare = clamp(share, .25, .75); }
   /* bola em zona neutra (perto do meio, sem bola parada perigosa nem lance de chute): é aqui que o árbitro apita o fim */
   get calm(){ const b = this.b; return !this.restart && !this.seq && !this.pfoul && !this.queueList.length && b.mode!=='shot' && Math.abs(b.x) < PL*.3; }
   get calmish(){ const b = this.b; return !this.restart && !this.pfoul && b.mode!=='shot' && Math.abs(b.x) < PL*.55; }
-  get busy(){ return !!(this.varCk || this.pendingVar || this.intro || this.celebrate || this.replay || this.fadeDir || this.hold > 0 || this.pfoul || (this.seq && this.seq.type==='injury')) || (!!this.seq && this.seq.t < (this.timeScale>1.2 ? 4.5 : 6) && this.queueList.length >= (this.timeScale>1.2 ? 2 : 1)); }
+  get busy(){ return !!((this.seq && this.seq.ev && this.seq.ev.goal && this.seq.t < 25) || this.varCk || this.pendingVar || this.intro || this.celebrate || this.replay || this.fadeDir || this.hold > 0 || this.pfoul || (this.seq && this.seq.type==='injury')) || (!!this.seq && this.seq.t < (this.timeScale>1.2 ? 4.5 : 6) && this.queueList.length >= (this.timeScale>1.2 ? 2 : 1)); }
   queue(ev){
     // fila cheia: chances sem gol que sobraram são contadas direto, sem atrasar o relógio
     // fila cheia: o lance menos interessante é contado direto, sem aparecer
     this.queueList.push(ev);
-    const prio = e => e.goal ? 9 : e.origin==='penalty' ? 8 : e.card ? 7 : (e.origin==='freekick' || e.origin==='corner') ? 5 : !e.type ? 4 : e.type==='corner' ? 3 : e.type==='offside' ? 2 : 1;
-    while(this.queueList.length > 2){
+    // faltas e impedimentos aparecem mais (são o que dá ritmo real ao jogo); chute sem perigo é o primeiro a ficar só na súmula
+    const prio = e => e.goal ? 9 : e.origin==='penalty' ? 8 : e.card ? 7 : (e.origin==='freekick' || e.origin==='corner') ? 5 : e.type==='offside' ? 4.5 : e.type==='foul' ? 4 : e.type==='corner' ? 3.5 : !e.type ? 3 : 1;
+    while(this.queueList.length > 3){
       let k = -1; this.queueList.forEach((e,i)=>{ if(!e.goal && !e.card && e.type!=='injury' && (k<0 || prio(e) < prio(this.queueList[k]))) k = i; });
       if(k < 0) break;
       const e = this.queueList.splice(k,1)[0];
@@ -224,6 +230,7 @@ class View2D {
     if(m){ m.x = side===0 ? -6 : 6; m.z = 3; }
     this.ref.x = -6; this.ref.z = -10;
     this.b.x = 0; this.b.z = 0; this.b.y = 0; this.giveBall(k); k.dec = .9;
+    this.cool = 9;                                   // jogo recomeça com troca de passes antes de qualquer lance de perigo
     this.restart = null; this.whistle = null;
   }
   /* ---------- cena de entrada: times saem do túnel, perfilam e vão para o pontapé ---------- */
@@ -308,7 +315,7 @@ class View2D {
       const T = this.teams[side], [bax, baz] = this.A(b, side), att = side===ps;
       const opp = this.teams[1-side];
       // linha de defesa adversária (para infiltração)
-      const defLine = Math.max(...opp.filter(q=>!q.isGK).map(q=>this.A(q,side)[0]));
+      const dls = opp.filter(q=>!q.off).map(q=>this.A(q,side)[0]).sort((a,q)=>q-a), defLine = dls[1] ?? 0;   // penúltimo adversário (o goleiro costuma ser o último)
       const out = T.filter(p=>!p.isGK && !p.off);
       T.forEach(p=>{ p.job = null; if(p.run){ p.run.t -= .25; if(p.run.t <= 0) p.run = null; } });
       if(att){
@@ -318,10 +325,16 @@ class View2D {
         if(!runner && bax > -12) runner = out.filter(p=>p!==c && p.grp==='att').sort((a,q)=>this.A(q,side)[0]-this.A(a,side)[0])[0];
         if(runner && runner!==c && !runner.job){
           const box = ev && ev.side===side;
-          runner.job = {ax: box ? ev.boxAx : Math.min(defLine + 2.5, PL-10), az: box ? ev.boxAz : clamp(runner.lat*16, -20, 20), urg: box ? 1 : .85};
+          runner.job = {ax: box ? ev.boxAx : Math.min(defLine - .8, PL-10), az: box ? ev.boxAz : clamp(runner.lat*16, -20, 20), urg: box ? 1 : .85};
         }
         // tabela: quem tocou dispara para receber de volta
         out.forEach(p=>{ if(p.run && p!==c) p.job = {ax:p.run.ax, az:p.run.az, urg:1}; });
+        // facão: o ponta/atacante do lado oposto corta em diagonal para dentro, na linha do último defensor
+        if(bax > PL-45 && Math.abs(baz) > 12){
+          const fw = out.filter(p=>p!==c && !p.job && ['att','mid'].includes(p.grp) && Math.sign(p.lat||0) === -Math.sign(baz) && Math.abs(p.lat) > .3)
+            .sort((a,q)=>this.A(q,side)[0]-this.A(a,side)[0])[0];
+          if(fw) fw.job = {ax: Math.min(defLine - .8, PL-11), az: -Math.sign(baz)*7, urg: .9};
+        }
         // ultrapassagem do lateral do lado da bola
         if(bax > -5 && Math.abs(baz) > 9){
           const fb = out.find(p=>p.grp==='def' && p.role!=='ZAG' && Math.sign(p.lat)===Math.sign(baz) && p!==c && !p.job && !(p.ins && p.ins.k==='seg'));
@@ -374,9 +387,12 @@ class View2D {
         if(p.anim==='dive' && p.at<1.2) return;
         if(p.waitBall && b.mode==='pass' && b.to===p){ p.tx = b.tx; p.tz = b.tz; p.urg = 1; return; }
         let ax, az, urg;
-        if(p.job){ ax = p.job.ax; az = p.job.az; urg = p.job.urg; }
+        if(p.offRun){ ax = p.offRun.ax; az = p.offRun.az; urg = 1; }
+        else if(p.job){ ax = p.job.ax; az = p.job.az; urg = p.job.urg; }
         else { [ax, az] = att ? this.shapeAtt(p, bax, baz) : this.shapeDef(p, bax, baz); urg = att ? .42 : .5;
           const wob = p.grp==='def' ? .4 : p.grp==='mid' ? .8 : 1.1; ax += Math.sin(t*p.f1 + p.ph1)*wob; az += Math.cos(t*p.f2 + p.ph2)*wob; }
+        // regra do impedimento: sem a bola, ninguém fica à frente do penúltimo defensor (nem da bola)
+        if(att && !p.isGK && p!==own && !p.offRun && !this.restart && !(ev && p===ev.shooter && ev.side===side)){ const lim = Math.max(defLine - .6, bax); if(ax > lim) ax = lim; }
         [p.tx, p.tz] = this.Wd(side, clamp(ax, -PL+.8, PL-.8), clamp(az, -PW+1, PW-1)); p.urg = urg;
       });
     });
@@ -401,6 +417,7 @@ class View2D {
     const setA = (p, ax, az, urg=.85) => { [p.tx, p.tz] = this.Wd(R.side, clamp(ax,-PL-1,PL+1), clamp(az,-PW-1,PW+1)); p.urg = urg; };
     const setD = (p, ax, az, urg=.85) => { [p.tx, p.tz] = this.Wd(1-R.side, clamp(ax,-PL-1,PL+1), clamp(az,-PW-1,PW+1)); p.urg = urg; };
     this.players.forEach(p=>{ p.wall = false; });
+    if(R.type==='goalkick') def.forEach(p=>{ if(p.off) return; const [ax, az] = this.A({x:p.tx, z:p.tz}, R.side); if(ax < -PL+18 && Math.abs(az) < 21) setD(p, -(-PL+19.5), -az, .8); });
     if(R.taker){ const back = R.type==='throw' ? 0 : 1; setA(R.taker, bax - back, baz*(R.type==='throw' ? 1.03 : 1), R.t > 3 ? 1.25 : .85); }
     // adversário longe da bola (9,15 m)
     if(['freekick','corner'].includes(R.type)) def.forEach(p=>{ if(p.off) return; const dx = p.tx-b.x, dz = p.tz-b.z, dd = Math.hypot(dx,dz); if(dd < 9.3){ const k = 9.6/Math.max(dd,.1); p.tx = b.x + dx*k; p.tz = b.z + dz*k; } });
@@ -442,10 +459,11 @@ class View2D {
     p.at += dt;
   }
   separate(){
-    const L = this.players;
+    const L = this.players, bx = this.b.x, bz = this.b.z;
     for(let i=0;i<L.length;i++) for(let j=i+1;j<L.length;j++){
       const a = L[i], c = L[j]; if(a.wall && c.wall) continue; const dx = c.x-a.x, dz = c.z-a.z, d2 = dx*dx+dz*dz;
-      if(d2 < 6.3 && d2 > 1e-4){ const d = Math.sqrt(d2), push = (2.5-d)*.35; if(push<=0) continue;
+      const nb = Math.abs(a.x-bx) + Math.abs(a.z-bz) < 5 || Math.abs(c.x-bx) + Math.abs(c.z-bz) < 5, R0 = nb ? 2.1 : 3.2;   // perto da bola pode haver disputa de corpo
+      if(d2 < R0*R0 && d2 > 1e-4){ const d = Math.sqrt(d2), push = (R0-d)*.22; if(push<=0) continue;
         const ux = dx/d*push, uz = dz/d*push; a.x -= ux; a.z -= uz; c.x += ux; c.z += uz; }
     }
   }
@@ -467,9 +485,18 @@ class View2D {
       if(L > 24) sc -= 3;
       if(r.off) return;
       if(opts.prefer && r===opts.prefer) sc += 30;
+      const prot = this.seq && this.seq.side===side && this.seq.stage===1 && r===this.seq.shooter;
+      if(!prot && this.offsidePos(r, c)) sc -= 40;                                   // impedido: ninguém em sã consciência toca
+      if(Math.abs(dz) > 20 && rax > -10) sc += .8;                           // abrir o jogo pelos lados
       if(!best || sc > best.sc) best = {r, x:dx, z:dz, L, open, sc, lofted: L>24 || open<1.6 && L>16};
     });
     return best;
+  }
+  /* posição de impedimento no momento do passe */
+  offsidePos(r, c){
+    const side = r.side, [rax] = this.A(r, side), [cax] = this.A(c, side); if(rax <= 0 || rax <= cax) return false;
+    const dls = this.teams[1-side].filter(q=>!q.off).map(q=>this.A(q,side)[0]).sort((a,q)=>q-a);
+    return rax > (dls[1] ?? PL) + .35;
   }
   turnoverBias(side){ return clamp((1-this.shareOf(side))*2, .55, 1.6); }
   pass(c, P, opts={}){
@@ -484,16 +511,20 @@ class View2D {
       let best = null; this.teams[1-side].forEach(q=>{ if(q.isGK) return; const d = segD2(q.x,q.z,c.x,c.z,P.x,P.z); if(!best || d<best.d) best = {q,d}; });
       if(best && best.d < 7){ let k = clamp(((best.q.x-c.x)*(P.x-c.x)+(best.q.z-c.z)*(P.z-c.z))/(P.L*P.L), .35, .9);
         if(opts.clear) k = Math.max(k, .8);
-        tx = c.x + (P.x-c.x)*k; tz = c.z + (P.z-c.z)*k; to = best.q; cut = opts.clear ? 'head' : Math.random() < .2 ? 'out' : true; }
+        tx = c.x + (P.x-c.x)*k; tz = c.z + (P.z-c.z)*k; to = best.q; cut = opts.clear ? 'head' : Math.random() < .33 ? 'out' : true; }
     }
     // tabela: passe curto no campo de ataque e quem tocou dispara
     if(!cut && !opts.cross && P.L < 16 && !P.lofted && !c.isGK && this.A(c, side)[0] > -18 && Math.random() < (opts.oneTwo ?? .3)){
       const [cax, caz] = this.A(c, side); c.run = {ax: Math.min(cax+13, PL-7), az: clamp(caz + (caz>0?-4:4), -PW+3, PW-3), t:1.9}; P.r.ret = c;
     } else if(P.r) P.r.ret = null;
     b.last = side;
+    // impedimento: o receptor estava adiantado na hora do toque (fora dos lances combinados pela simulação)
+    const prot = this.seq && this.seq.side===side && this.seq.stage===1;
+    const offs = !cut && !opts.cross && !prot && to && to.side===side && this.offsidePos(to, c);
     const L = Math.hypot(tx-c.x, tz-c.z), spd = P.lofted ? 19 : 15 + L*.22;
     Object.assign(b, {mode:'pass', from:{x:b.x, z:b.z}, tx, tz, to, t:0, dur: Math.max(.35, L/spd), h: P.lofted ? Math.min(7, 2 + L*.13) : 0, cut, cross: !!opts.cross, owner:null});
     to.tx = tx; to.tz = tz; to.urg = 1; to.waitBall = true;
+    if(offs){ b.offside = true; if(this.o.onOffside) this.o.onOffside(side); }
     this.setAnim(c, P.lofted ? 'kick' : 'touch'); c.dec = 99;
   }
   decide(c, dt){
@@ -511,6 +542,13 @@ class View2D {
     if(c.ret && c.ret.run && !c.ret.off){ const mate = c.ret; c.ret = null;
       const P = this.bestPass(c, {prefer:mate, lead:.9, maxL:26}); if(P && P.r===mate && P.open > 1.2){ this.pass(c, P, {oneTwo:0}); return; } }
     if(S) return this.decideAttack(c, S, cax, caz, pr);
+    // sem lance da simulação na frente: cruza da ponta (a zaga corta), trava no defensor ou recicla a posse
+    if(cax > PL-24 && !c.isGK){
+      if(Math.abs(caz) > 14 && Math.random() < .55){ const tgt = this.teams[side].filter(r=>!r.off && r!==c && this.A(r,side)[0] > PL-20)[0];
+        if(tgt){ const L = Math.hypot(tgt.x-c.x, tgt.z-c.z); this.pass(c, {r:tgt, x:tgt.x, z:tgt.z, L, open:.5, lofted:true}, {cross:true, clear:true}); return; } }
+      if(Math.abs(caz) < 16 && Math.random() < .35 && this.blockToCorner(c)) return;
+      const P = this.bestPass(c, {prog:-.15, maxL:26}); if(P){ this.pass(c, P, {safe:true}); return; }
+    }
     // finta: atacante pressionado tenta passar pelo marcador
     if(pr < 2.6 && ['att','mid'].includes(c.grp) && cax > -15 && Math.random() < .3) return this.feint(c);
     // segue conduzindo se tem espaço
@@ -526,9 +564,10 @@ class View2D {
   }
   decideAttack(c, S, cax, caz, pr){
     const sh = S.shooter, [sax, saz] = this.A(sh, c.side);
+    if(c!==sh && cax > PL-17 && Math.abs(caz) < 13 && pr > 1.4){ S.shooter = c; this.shoot(c, S); return; }   // entrou na área com ângulo: chuta
     if(c===sh){
       // finaliza quando chega na zona combinada (área, entrada da área ou de longe)
-      if(cax >= S.minAx){ this.shoot(c, S); return; }
+      if(cax >= S.minAx || (cax > PL-17 && Math.abs(caz) < 14)){ this.shoot(c, S); return; }
       // longe da zona: toca e se infiltra (tabela); perto: conduz até lá
       if((cax < S.minAx - 14 || pr < 2.2) && Math.random() < .7){ const P = this.bestPass(c, {prog:.6, maxL:22}); if(P){ this.pass(c, P, {safe:true, oneTwo:.95}); return; } }
       c.dec = .2; return;
@@ -538,14 +577,17 @@ class View2D {
     if(near && S.zone==='box' && Math.abs(caz) > 15 && cax > PL-30){ const P = this.bestPass(c, {prefer:sh, lead:.8, maxL:40}); if(P && P.r===sh){ P.lofted = true; this.pass(c, P, {cross:true}); this.b.h = 3.6; return; } }
     if(near || S.t > 4){ const P = this.bestPass(c, {prefer:sh, lead:.8, maxL: S.t > 4 ? 32 : 28}); if(P && P.r===sh && P.open > .8){ this.pass(c, P, {safe:true}); return; } }
     // ainda montando: conduz se tem espaço, senão toca curto para frente (às vezes tabela)
-    if(pr > 6 && cax < PL-30 && Math.random() < .5){ c.dec = .35; return; }
+    if((pr > 6 || (S.t > 5 && pr > 3)) && cax < PL-30 && Math.random() < .6){ c.dec = .35; return; }
+    if(Math.hypot(sh.x-c.x, sh.z-c.z) > 30){ const fwd = this.teams[c.side].filter(r=>r!==c && !r.off && !r.isGK && this.A(r,c.side)[0] > cax + 6 && !this.offsidePos(r, c) && this.laneOpen(c.side, c.x, c.z, r.x, r.z) > 1.4)
+        .sort((a,q)=>this.A(q,c.side)[0]-this.A(a,c.side)[0])[0];
+      if(fwd){ const L = Math.hypot(fwd.x-c.x, fwd.z-c.z); this.pass(c, {r:fwd, x:fwd.x+fwd.vx*.4, z:fwd.z+fwd.vz*.4, L, open:3, lofted: L > 24}, {safe:true}); return; } }
     const P = this.bestPass(c, {prog:.8, maxL:24}); if(P && this.A(P,c.side)[0] > cax - 6) this.pass(c, P, {safe:true, oneTwo:.4});
   }
   feint(c){
     const side = c.side, def = this.teams[1-side].reduce((m,q)=>{ const d = Math.hypot(q.x-c.x,q.z-c.z); return d < m.d ? {q,d} : m; }, {q:null,d:99}).q;
     const sideStep = (Math.random()<.5?-1:1)*3.2, [cax, caz] = this.A(c, side), [x, z] = this.Wd(side, cax+3.5, clamp(caz+sideStep, -PW+2, PW-2));
     c.tx = x; c.tz = z; c.urg = 1; c.dec = .55; c.feintT = .5; this.setAnim(c, 'touch');
-    if(!def) return;
+    if(!def || Math.hypot(def.x-c.x, def.z-c.z) > 3) return;
     if(Math.random() < .38*this.turnoverBias(side)*duel(def, c)) c.pend = {q:def, t:.28};
     else { def.stun = .9; this.setAnim(def, 'beaten'); }
   }
@@ -556,7 +598,7 @@ class View2D {
     const side = c.side, S = this.seq && this.seq.side===side && this.seq.stage===1;
     const forced = this.seq && this.seq.stage===0 && this.seq.side!==side && this.seq.t > 1;
     const pr = this.teams[1-side].filter(q=>!q.isGK && q.stun<=0 && !q.off).map(q=>({q, d:Math.hypot(q.x-c.x, q.z-c.z)})).sort((a,b)=>a.d-b.d)[0];
-    if(!pr || pr.d > 3.1) return;
+    if(!pr || pr.d > 2.1) return;
     if(forced || Math.random() < .1*this.turnoverBias(side)*(S ? .1 : 1)*duel(pr.q, c)) this.tackle(pr.q, c);
   }
   tackle(t, c){
@@ -564,6 +606,8 @@ class View2D {
     this.setAnim(t, 'tackle'); c.stun = .55; this.setAnim(c, 'beaten');
     // perto da lateral, o desarme às vezes manda a bola para fora
     if(Math.abs(c.z) > 21 && Math.random() < .3){ const b = this.b; Object.assign(b, {mode:'loose', owner:null, vx:rnd(-2,2), vz:(c.z>0?1:-1)*((PW-Math.abs(c.z))*1.15+4), last:t.side, noPick:.9}); this.carrier = null; return; }
+    const b = this.b, d = Math.hypot(t.x-b.x, t.z-b.z);
+    if(d > 1.3){ Object.assign(b, {mode:'loose', owner:null, vx:(t.x-b.x)*2.4, vz:(t.z-b.z)*2.4, last:t.side, noPick:.12}); this.carrier = null; t.tx = b.x; t.tz = b.z; return; }
     this.giveBall(t); t.dec = rnd(.3,.6);
   }
 
@@ -670,7 +714,8 @@ class View2D {
   // destaque na tela: pausa curta (tempo real) para a pessoa ver o cartão ou a troca
   highlight(kind, data){ this.hold = Math.max(this.hold||0, kind==='card' ? 2 : 1.35); if(this.o.onHighlight) this.o.onHighlight(kind, data); }
   // a bola saiu (lateral, escanteio, tiro de meta, falta): momento de fazer as trocas pendentes
-  ballOut(){ const f = this.onBallOut; if(f){ this.onBallOut = null; f(); } }
+  ballOut(){ if(this.fadeDir || this.fade > 0 || this.celebrate || this.varCk || this.pendingVar){ clearTimeout(this._boT); this._boT = setTimeout(()=>this.ballOut(), 150); return; }
+    const f = this.onBallOut; if(f){ this.onBallOut = null; f(); } }
   /* lesão: o jogo para, ele é atendido fora do campo e depois volta ou sai */
   stepInjury(S, dt){
     const b = this.b, ev = S.ev;
@@ -711,7 +756,7 @@ class View2D {
       gk.tx = x - (R.side===0?1:-1)*.8; gk.tz = z; gk.urg = .7;
       if(R.t > 1.3 && (Math.hypot(gk.x-b.x, gk.z-b.z) < 2.7 || R.t > 5)){
         this.restart = null; this.giveBall(gk);
-        const P = this.bestPass(gk, {maxL: Math.random()<.5 ? 24 : 55, prog:.4}); if(P){ P.lofted = P.L>24; this.pass(gk, P); }
+        const P = this.bestPass(gk, {maxL: Math.random()<.5 ? 24 : 55, prog:.4}); if(P){ P.lofted = P.L>24; this.pass(gk, P, {safe:true}); }
       }
       return;
     }
@@ -720,7 +765,7 @@ class View2D {
       return;
     }
     // cartão: vermelho tira o jogador de campo
-    if(R.card && !R.cardDone && R.t > 1.6){ R.cardDone = true; if(R.card==='r' || R.card==='2y') this.sendOff(R.fouler); }
+    if(R.card && !R.cardDone && R.t > 1.6){ R.cardDone = true; if(R.card==='r' || R.card==='2y'){ R.fouler.red = true; this.sendOff(R.fouler); } }
     const tk = R.taker; if(!tk || tk.off){ R.taker = null; return; }
     if(R.t > 6 && Math.hypot(tk.x - b.x, tk.z - b.z) > 2.7){        // cobrador longe: o mais perto bate
       const nt = this.teams[R.side].filter(p=>!p.off && !p.isGK).sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z))[0];
@@ -758,9 +803,9 @@ class View2D {
     const mine = own && own.side===S.side, [oax, oaz] = own ? this.A(own, own.side) : [0,0];
     if(S.type==='foul'){
       if(b.mode==='shot') return;
-      const victim = mine ? own : this.teams[S.side].filter(p=>!p.off && !p.isGK).sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z))[0];
-      if(!victim) return this.endSeq();
-      if(!mine && S.t < 1.5 && b.mode!=='held') return;              // espera a bola estar com alguém
+      // falta acontece no lance: em quem conduz, com um adversário perto; sem isso, entra só na súmula
+      const victim = mine && !own.isGK && this.pressureOn(own) < 4.5 ? own : null;
+      if(!victim){ if(S.t > 14){ QUIET_EV = true; try { if(S.ev.apply) S.ev.apply(null); } finally { QUIET_EV = false; } this.endSeq(); } return; }
       this.startFoul(victim, {apply: S.ev.apply, card: S.ev.card}); S.stage = 2; this.endSeq(); return;
     }
     if(S.type==='injury') return this.stepInjury(S, dt);
@@ -771,10 +816,13 @@ class View2D {
         const line = defs[1] ?? 0, ballAx = oax;
         const run = this.teams[S.side].filter(p=>!p.off && p!==own && !p.isGK).filter(p=>{ const ax = this.A(p,S.side)[0]; return ax > 0 && ax > line + .4 && ax > ballAx + .4; })
           .sort((a,c)=>this.A(c,S.side)[0]-this.A(a,S.side)[0])[0];
-        if(run){ const [rx, rz] = this.Wd(S.side, Math.min(this.A(run,S.side)[0]+4, PL-8), this.A(run,S.side)[1]);
+        // ninguém adiantado ainda: o atacante mais avançado arrisca a corrida nas costas da zaga (e sai cedo demais)
+        if(!run && S.t > .6){ const fw = this.teams[S.side].filter(p=>!p.off && p!==own && !p.isGK).sort((a,c)=>this.A(c,S.side)[0]-this.A(a,S.side)[0])[0];
+          if(fw && !fw.offRun) fw.offRun = {ax: Math.min(line + 3.5, PL-6), az: clamp(this.A(fw,S.side)[1], -16, 16)}; }
+        if(run){ this.teams[S.side].forEach(p=>{ p.offRun = null; }); const [rx, rz] = this.Wd(S.side, Math.min(this.A(run,S.side)[0]+4, PL-8), this.A(run,S.side)[1]);
           this.pass(own, {r:run, x:rx, z:rz, L:Math.hypot(rx-own.x, rz-own.z), open:5, lofted:false}); b.offside = true; b.cut = null; b.to = run; b.tx = rx; b.tz = rz; S.stage = 1; }
       }
-      if(S.t > 10 && S.stage===0) this.endSeq();          // ninguém em posição irregular: não houve impedimento
+      if(S.t > 10 && S.stage===0){ this.teams[S.side].forEach(p=>{ p.offRun = null; }); this.endSeq(); }   // não deu: não houve impedimento
       return;
     }
     if(S.type==='corner'){
@@ -784,6 +832,7 @@ class View2D {
       return;
     }
     // finalização
+    if(S.t > 16 && !S.ev.goal && S.origin!=='penalty' && S.stage < 1.5){ this.applyEv(); this.endSeq(); return; }   // lance que não sai: fica só na súmula
     if(S.stage===0){
       if(mine){ S.stage = 1; if(!S.relost) S.t = 0; }
       else if(S.t > 2.6 && !S.relost){ S.stage = 1; S.t = 0; }
@@ -800,8 +849,10 @@ class View2D {
       QUIET_EV = true; try { if(S.ev.foul && S.ev.foul.apply) S.ev.foul.apply(null); this.applyEv(); } finally { QUIET_EV = false; } this.endSeq(); return; }
     if(S.t > 10 && ['freekick','corner'].includes(S.origin)){   // não deu: a falta é contada sem aparecer e vira jogada normal
       if(S.ev.foul && S.ev.foul.apply){ QUIET_EV = true; try { S.ev.foul.apply(null); } finally { QUIET_EV = false; } } S.origin = 'open'; }
+    // ataque sem gol demorando: quem está com a bola arrisca de fora (defesa ou para fora)
+    if(S.t > 8 && mine && !S.ev.goal && S.origin==='open' && oax > PL-32 && Math.abs(oaz) < 22){ S.shooter = own; this.shoot(own, S); return; }
     // lance demorando: quem estiver com a bola perto da área conclui
-    if(S.t > 7 && mine && own!==S.shooter && oax > PL-26){ S.shooter = own; S.minAx = Math.max(S.minAx, PL-18); S.boxAx = PL-12; S.boxAz = clamp(oaz*.5, -8, 8); }
+    if(S.t > 7 && mine && own!==S.shooter && (oax > PL-26 || (S.ev.goal && S.t > 9 && oax > -5))){ S.shooter = own; S.minAx = Math.max(S.minAx, PL-18); S.boxAx = PL-12; S.boxAz = clamp(oaz*.5, -8, 8); }
     if(S.t > 12 && S.origin!=='penalty'){
       if(!S.ev.goal){ this.applyEv(); this.endSeq(); }                       // o ataque não deu em nada: só conta
       else if(mine && own!==S.shooter){ S.shooter = own; S.minAx = PL-18; S.boxAx = PL-12; S.boxAz = 0; }
@@ -853,13 +904,11 @@ class View2D {
     if(this.hold > 0) return;      // pausa para o destaque (cartão, substituição)
     if(this.varCk){ this.stepVar(dt); return; }
     this.time += dt;
-    if(this.fadeDir){ this.fade = clamp(this.fade + this.fadeDir*dt*3.2, 0, 1);
-      if(this.fade>=1 && this.fadeDir>0){ this.fadeDir = -1; const f = this.afterFade; this.afterFade = null; if(f) f(); }
-      if(this.fade<=0 && this.fadeDir<0) this.fadeDir = 0; }
     if(this.intro){ this.stepIntro(dt); return; }
     if(this.celebrate){ this.stepCelebrate(dt); this.record(dt); return; }
     // lance da fila
-    if(!this.seq && this.queueList.length && !this.restart && this.b.mode!=='dead') this.startSeq(this.queueList.shift());
+    if(this.cool > 0) this.cool -= dt;
+    if(!this.seq && this.queueList.length && !this.restart && this.b.mode!=='dead' && !(this.cool > 0)) this.startSeq(this.queueList.shift());
     const S = this.seq;
     if(S && !this.restart){ S.t += dt; this.stepSeq(S, dt); }
     // cartões e expulsos saindo de campo
@@ -867,6 +916,7 @@ class View2D {
     if(this.whistle){ this.whistle.t += dt; if(this.whistle.t > 1.8) this.whistle = null; }
     this.players.filter(p=>p.off && !p.med && Math.abs(p.z) > PW+2.5).forEach(p=>{
       this.players.splice(this.players.indexOf(p),1); const T = this.teams[p.side]; T.splice(T.indexOf(p),1); this.rec = [];
+      if(!p.red) (this.gone = this.gone || {})[p.side+'_'+p.idx] = p;     // saiu machucado: uma troca depois pode trazer alguém
     });
     this.tick -= dt; if(this.tick <= 0){ this.tick = .25; this.plan(); if(!this.pfoul) this.tryTackle(); }
     if(this.pfoul) this.stepFoul(dt);
@@ -931,7 +981,7 @@ class View2D {
         } else this.setRestart('goalkick', goalOf, b.x, b.z);
         return; }
       if(b.noPick > 0){ b.noPick -= dt; return; }
-      let best = null; this.players.forEach(p=>{ if(p.off) return; const d = Math.hypot(p.x-b.x, p.z-b.z); if(d < 1.3 && p.stun<=0 && (!best || d<best.d)) best = {p,d}; });
+      let best = null; this.players.forEach(p=>{ if(p.off) return; const d = Math.hypot(p.x-b.x, p.z-b.z); if(d < 1.8 && p.stun<=0 && (!best || d<best.d)) best = {p,d}; });
       if(best) this.giveBall(best.p);
     }
   }
@@ -1020,8 +1070,65 @@ class View2D {
   mat(){ const k = this.s*this.zoom*this.flip; return this.vert ? [0,-k,k,0] : [k,0,0,k]; }
   S(x, z){ const [a,b,c,d] = this.mat(), dx = x - this.cx, dz = z - this.cz; return [this.ox + a*dx + c*dz, this.oy + b*dx + d*dz]; }
   Dv(fx, fz){ const [a,b,c,d] = this.mat(), k = Math.abs(this.s*this.zoom) || 1; return [(a*fx + c*fz)/k, (b*fx + d*fz)/k]; }
+  /* arquibancada e torcida: lotação pela fase/moral; jogo grande tem bandeirão e sinalizadores */
+  standsCache(jump){
+    const C = this.o.crowd || {fill:.6}, W = this.W, H = this.H, dp = this.dpr, key = [W,H,this.flip,this.vert,jump?1:0].join('|');
+    this._stc = this._stc || {}; if(this._stc[key]) return this._stc[key];
+    const cv = document.createElement('canvas'); cv.width = Math.round(W*dp); cv.height = Math.round(H*dp);
+    const g = cv.getContext('2d'); g.scale(dp, dp);
+    const pts = [[-PL-3.5,-PW-5.5],[PL+3.5,-PW-5.5],[PL+3.5,PW+5.5],[-PL-3.5,PW+5.5]].map(([x,z])=>this.S(x,z));
+    const x0 = Math.min(...pts.map(p=>p[0])), x1 = Math.max(...pts.map(p=>p[0])), y0 = Math.min(...pts.map(p=>p[1])), y1 = Math.max(...pts.map(p=>p[1]));
+    g.fillStyle = '#101512'; g.fillRect(0,0,W,H);
+    const rng = srng(7 + (C.seed||1)), home = C.home || {c1:'#c33',c2:'#fff'}, away = C.away || {c1:'#33c',c2:'#fff'};
+    const fill = clamp(C.fill ?? .6, .08, 1), ash = C.awayShare ?? .12;
+    const zone = (ax, ay, bx, by, horiz) => {                   // bloco de arquibancada: degraus + cabeças
+      if(bx - ax < 4 || by - ay < 4) return;
+      g.fillStyle = '#1a211d'; g.fillRect(ax, ay, bx-ax, by-ay);
+      const step = 6;
+      for(let a = (horiz ? ay : ax) + 2; a < (horiz ? by : bx) - 1; a += step){
+        g.fillStyle = 'rgba(255,255,255,.035)'; if(horiz) g.fillRect(ax, a+3, bx-ax, 1); else g.fillRect(a+3, ay, 1, by-ay);
+        for(let c = (horiz ? ax : ay) + 2; c < (horiz ? bx : by) - 1; c += 4.6){
+          const t = horiz ? (c-ax)/(bx-ax) : (c-ay)/(by-ay);
+          const isAway = t > 1 - ash;                                         // setor visitante num canto
+          if(rng() > (isAway ? Math.min(1, fill*1.15) : fill)) continue;
+          const T = isAway ? away : home, r = rng();
+          g.fillStyle = r < .55 ? T.c1 : r < .8 ? T.c2 : r < .93 ? '#e9e4d8' : '#2a2a2a';
+          const jx = (rng()-.5)*1.4, jy = (rng()-.5)*1.4 - (jump && !isAway && rng() < .7 ? 1.8 : 0);
+          const px = horiz ? c + jx : a + 2 + jx, py = horiz ? a + 2 + jy : c + jy;
+          g.beginPath(); g.arc(px, py, 1.7, 0, Math.PI*2); g.fill();
+        }
+      }
+    };
+    zone(0, 0, W, y0 - 1, true); zone(0, y1 + 1, W, H, true); zone(0, y0, x0 - 1, y1, false); zone(x1 + 1, y0, W, y1, false);
+    // bandeirão (jogo grande): faixas com as cores do time na arquibancada de trás
+    if(C.big){
+      const bw = Math.min(W*.7, 300), bh = Math.min(H - y1 - 10, 46), bx = W/2 - bw/2, by = y1 + 6;   // na arquibancada de baixo (a de cima tem o telão)
+      if(bh > 18){ g.save(); g.beginPath(); g.rect(bx, by, bw, bh); g.clip();
+        for(let k=-8;k<20;k++){ g.fillStyle = k%2 ? home.c1 : home.c2; g.beginPath(); g.moveTo(bx + k*22, by); g.lineTo(bx + k*22 + 22, by); g.lineTo(bx + k*22 + 22 - bh*.6, by + bh); g.lineTo(bx + k*22 - bh*.6, by + bh); g.fill(); }
+        g.restore(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
+        if(C.banner){ g.fillStyle = isLight(home.c1) ? '#111' : '#fff'; g.font = `800 ${Math.round(bh*.42)}px 'Barlow Condensed', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(C.banner, W/2, by + bh/2); }
+      }
+    }
+    this._stc[key] = cv; this._stb = {x0, x1, y0, y1};
+    return cv;
+  }
+  drawStands(g, dt){
+    const jump = this.celebrate && this.celebrate.side === (this.o.crowd && this.o.crowd.homeSide) && Math.floor(this.time*6) % 2 === 0;
+    const cv = this.standsCache(jump); g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(cv, 0, 0); g.restore();
+    const C = this.o.crowd; if(!C || !C.big || !this._stb) return;
+    // sinalizadores: brilho tremido com a cor do time e fumaça subindo
+    const B = this._stb, now = performance.now()/1000;
+    this._fl = this._fl || Array.from({length: 7}, (_,i)=>({x: B.x0 + (i+.5)*(B.x1-B.x0)/7 + rnd(-10,10), y: i%2 ? Math.max(6, B.y0 - rnd(10, 30)) : Math.min(this.H - 6, B.y1 + rnd(10, 30)), c: i%3 ? C.home.c1 : '#ff3b1f', ph: rnd(0,6)}));
+    const dp = this.dpr; g.save(); g.setTransform(dp,0,0,dp,0,0);
+    this._fl.forEach(f=>{ const fl = .7 + .3*Math.sin(now*17 + f.ph) * Math.sin(now*7.3 + f.ph);
+      const gr = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, 14*fl); gr.addColorStop(0, 'rgba(255,240,200,.95)'); gr.addColorStop(.25, f.c); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.globalAlpha = .9; g.fillStyle = gr; g.beginPath(); g.arc(f.x, f.y, 14*fl, 0, Math.PI*2); g.fill();
+      for(let k=0;k<4;k++){ const t = ((now*.35 + k*.25 + f.ph) % 1); g.globalAlpha = .22*(1-t); g.fillStyle = '#c9c9c9'; g.beginPath(); g.arc(f.x + Math.sin(t*5+f.ph)*4, f.y - t*28, 4 + t*9, 0, Math.PI*2); g.fill(); } });
+    g.restore();
+  }
   drawPitch(g){
     g.fillStyle = this.bgC || (this.bgC = typeof palHex==='function' ? palHex('#0b2015') : '#0b2015'); g.fillRect(0,0,this.W,this.H);
+    this.drawStands(g);
     const [a,b,c,d] = this.mat(), k = this.s*this.zoom, px = 1/k, dp = this.dpr;
     g.save(); g.setTransform(dp*a, dp*b, dp*c, dp*d, dp*(this.ox - a*this.cx - c*this.cz), dp*(this.oy - b*this.cx - d*this.cz));
     const n = 14, wv = 2*(PL+3.5)/n;
@@ -1144,7 +1251,25 @@ class View2D {
       g.fillStyle = 'rgba(6,18,11,.9)'; g.beginPath(); g.roundRect ? g.roundRect(x-tw/2, y-12, tw, 24, 4) : g.rect(x-tw/2, y-12, tw, 24); g.fill();
       g.strokeStyle = '#d4af37'; g.lineWidth = 1; g.stroke();
       g.fillStyle = '#e9cd6b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(w.text, x, y+1); g.globalAlpha = 1; }
-    if(this.fade > 0){ g.fillStyle = `rgba(5,14,9,${this.fade})`; g.fillRect(0,0,this.W,this.H); }
+    if(this.fade > 0) this.drawWipe(g);
+  }
+  drawWipe(g){
+    const W = this.W, H = this.H, f = this.fade, inn = this.fadeDir >= 0 && !this.wipeOut;
+    if(this.fadeDir > 0) this.wipeOut = false; else if(this.fadeDir < 0) this.wipeOut = true;
+    const e = f<.5 ? 2*f*f : 1-Math.pow(-2*f+2,2)/2, sk = H*.35, span = W + sk*2;
+    // entrando: a borda da frente avança da esquerda; saindo: a borda de trás avança e a cortina sai pela direita
+    const front = this.wipeOut ? W + sk : -sk + e*span, back = this.wipeOut ? -sk + (1-e)*span : -sk*2;
+    const L = this.wipeOut ? back : -sk*2, R = this.wipeOut ? W + sk*2 : front;
+    const H0 = this.o.home || {}, A0 = this.o.away || {};
+    const band = (x0, x1, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x1, 0); g.lineTo(x1 - sk, H); g.lineTo(x0 - sk, H); g.closePath(); g.fill(); };
+    g.save();
+    band(L, R, '#0b1f15');
+    band(R - 26, R - 14, H0.c1 || '#d4af37'); band(R - 12, R - 4, '#d4af37'); band(L + 4, L + 12, A0.c1 || '#d4af37');
+    // listras finas de "TV" e a marca no centro enquanto cobre
+    g.globalAlpha = .07; g.fillStyle = '#fff'; for(let y=0;y<H;y+=6) g.fillRect(Math.max(0,L), y, Math.min(W, R) - Math.max(0,L), 2); g.globalAlpha = 1;
+    if(e > .6){ g.globalAlpha = clamp((e-.6)/.3, 0, 1); g.fillStyle = '#d4af37'; g.font = `800 ${Math.round(Math.min(W,H)*.06)}px 'Barlow Condensed', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('FUTEBOL CARREIRA', W/2, H/2); g.globalAlpha = 1; }
+    g.restore();
   }
   drawIntro(g, r){
     const I = this.intro, H = this.o.home, A = this.o.away;
@@ -1173,14 +1298,23 @@ class View2D {
     if(I.t > 1.5 && I.t < 8){ g.fillStyle = 'rgba(238,242,234,.55)'; g.font = `600 10px Barlow, sans-serif`; g.fillText('toque para pular', cx, this.H - 44); }
     g.globalAlpha = 1;
   }
+  /* transição: cortina na horizontal (entra pela esquerda, a cena troca com a tela coberta e ela sai pela direita) */
+  stepFade(dt){
+    if(!this.fadeDir) return;
+    this.fade = clamp(this.fade + this.fadeDir*dt*2.4, 0, 1);
+    if(this.fade>=1 && this.fadeDir>0){ this.fadeDir = -1; const f = this.afterFade; this.afterFade = null; if(f) f(); }
+    if(this.fade<=0 && this.fadeDir<0) this.fadeDir = 0;
+  }
+  /* a aceleração (2x, 4x...) vale só com a bola rolando; comemoração, VAR, trocas, cartões e transições em tempo normal */
+  get liveScale(){ return (this.celebrate || this.varCk || this.pendingVar || this.intro || this.fadeDir || this.pfoul || (this.seq && this.seq.type==='injury') || (this.restart && this.restart.card)) ? 1 : this.timeScale; }
   loop(now){
     if(this.dead) return;
     const dt = clamp((now-this.last)/1000, 0, .05); this.last = now;
     if(this.hold > 0 && !this.paused) this.hold -= dt;
     if(!this.paused){
-      if(this.replay){ this.stepReplay(dt);
-        if(this.fadeDir){ this.fade = clamp(this.fade + this.fadeDir*dt*3.2, 0, 1); } }
-      else { const sdt = dt*this.timeScale, n = Math.max(1, Math.ceil(sdt/.025)); for(let i=0;i<n;i++) this.step(sdt/n); this.trackHeat(sdt); }
+      this.stepFade(dt);
+      if(this.replay) this.stepReplay(dt);
+      else { const sdt = dt*this.liveScale, n = Math.max(1, Math.ceil(sdt/.025)); for(let i=0;i<n;i++) this.step(sdt/n); this.trackHeat(sdt); }
     }
     if(this.W) this.draw(this.paused ? 0 : dt);
     this.raf = requestAnimationFrame(this.loop);

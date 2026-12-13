@@ -53,6 +53,24 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Mundo real: clubes, estádios, jogadores e divisões (v0.38.0)
+- 574 clubes reais em 29 divisões: Brasil (Séries A, B, C e D), Inglaterra (Premier, Championship, League One e League Two), Espanha, Itália, Alemanha, França, Portugal, Argentina e Uruguai com 3 divisões cada; acesso e rebaixamento entre todas elas.
+- Nomes, cores e estádios reais; competições com os nomes reais (Premier League, LaLiga, FA Cup, Copa del Rey, DFB-Pokal, UEFA Champions League…).
+- Elencos reais do EA SPORTS FC 26 (nome, idade, posições, atributos, valor, pé, altura, número) nas ligas licenciadas; Série A do Brasil com elencos reais escritos à parte; demais divisões com jogadores gerados.
+- Mercado com jogadores reais de outros clubes; valor de mercado real que acompanha a evolução do jogador.
+- Escudo de qualquer clube e logo/taça de qualquer competição podem ser trocados por imagens do celular.
+- Ligas com mais rodadas que semanas ganham rodadas no meio de semana.
+
+### Estádios, bandeirões e taças (v0.37.0)
+- Quatro tipos de estádio conforme o mandante (arena com cobertura e placas de LED, estádio clássico com pista e torres de luz, caldeirão, campo pequeno).
+- Vários bandeirões (listras, escudo gigante passeando, frases, ídolo) com pano ondulando; mosaico da torcida na entrada e nos gols; sinalizadores.
+- Levantamento da taça pelo capitão no lugar do antigo "Campeão!"; troféus 3D girando na sala de troféus.
+
+### Tela inicial, jornal e mensagens (v0.36.0)
+- Tela inicial sem rolagem: calendário em carrossel animado, clube e forma, Jornal da Bola e atalhos em grade.
+- Jornal da Bola: manchetes relevantes do mundo do jogo em carrossel automático, com imagem e matéria completa ao tocar.
+- Mensagens como cartas: remetente com foto/escudo, assunto, ficha do jogador ou clube, assinatura e respostas.
+
 ### Correções, empréstimos e negociação sob medida (v0.35.0)
 - Escanteio não trava mais a partida quando uma troca é pedida com a bola já parada.
 - Substituições pedidas juntas (dos dois times) acontecem ao mesmo tempo, com um só aviso.

@@ -60,7 +60,7 @@ class View2D {
     const dpr = Math.min(window.devicePixelRatio||1, 2);
     this.cv.width = Math.round(w*dpr); this.cv.height = Math.round(h*dpr);
     this.cv.style.width = w+'px'; this.cv.style.height = h+'px';
-    this.W = w; this.H = h; this.dpr = dpr; this._stf = null; this._stk = null; this._fl = null; this._flagTex = null;
+    this.W = w; this.H = h; this.dpr = dpr; this._stf = null; this._stk = null; this._fl = null; this._flagTex = null; this._mos = null; this._tx = null;
     const V = this.vert, padX = 8, padTop = V ? 146 : 30, padBot = V ? 104 : 34;
     const LW = V ? 2*PW + 11 : 2*PL + 7, LH = V ? 2*PL + 7 : 2*PW + 11;
     this.s = Math.min((w - padX*2)/LW, (h - padTop - padBot)/LH);
@@ -1125,12 +1125,19 @@ class View2D {
     const x0 = Math.min(...pts.map(p=>p[0])), x1 = Math.max(...pts.map(p=>p[0])), y0 = Math.min(...pts.map(p=>p[1])), y1 = Math.max(...pts.map(p=>p[1]));
     this._stb = {x0, x1, y0, y1};
     const home = C.home || {c1:'#c33',c2:'#fff'}, away = C.away || {c1:'#33c',c2:'#fff'};
+    const ST = C.stadium || {type:'classic'}, TY = ST.type, gap = 4 + (ST.track ? 9 : 0);   // pista de atletismo e placas afastam a torcida
+    this._stx = {ST, gap};
     const fill = clamp(C.fill ?? .6, .06, 1), ash = C.awayShare ?? .12, SK = ['#f1c9a5','#e0ac7e','#c68a5e','#9b6640','#6e4a30','#4a3020'];
     // gera os torcedores uma vez (posição, cores, jeito de torcer)
     const rng = srng(11 + (C.seed||1)), fans = [], zones = [];
+    const maxDep = TY==='small' ? 30 : 1e9;
     const zone = (ax, ay, bx, by, horiz, far) => {                     // far: lado da arquibancada que fica mais longe do campo
+      // campo pequeno: poucas fileiras, o resto é gramado e árvores
+      if(horiz && by-ay > maxDep){ if(far==='-') ay = by - maxDep; else by = ay + maxDep; }
+      if(!horiz && bx-ax > maxDep){ if(far==='-') ax = bx - maxDep; else bx = ax + maxDep; }
       if(bx - ax < 6 || by - ay < 6) return; zones.push({ax, ay, bx, by, horiz, far});
-      const rowS = 7.2, colS = 5.4, len = horiz ? bx-ax : by-ay, dep = horiz ? by-ay : bx-ax;
+      const rowS = TY==='caldeirao' ? 6.1 : 7.2, colS = TY==='caldeirao' ? 4.8 : 5.4, len = horiz ? bx-ax : by-ay, dep = horiz ? by-ay : bx-ax;
+      const Z = zones[zones.length-1]; Z.rowS = rowS;
       for(let r = 0; r*rowS < dep - 4; r++){
         for(let c = 0; c*colS < len - 4; c++){
           if(Math.floor(c / 22) !== Math.floor((c+1) / 22)) continue;   // escadas/corredores
@@ -1144,21 +1151,36 @@ class View2D {
         }
       }
     };
-    zone(0, 0, W, y0 - 1, true, '-'); zone(0, y1 + 1, W, H, true, '+'); zone(0, y0, x0 - 1, y1, false, '-'); zone(x1 + 1, y0, W, y1, false, '+');
+    // arena e caldeirão fecham as quinas; estádio clássico e campo pequeno deixam as quinas abertas (torres de luz)
+    const cx0 = (TY==='arena' || TY==='caldeirao') ? 0 : x0 - gap, cx1 = (TY==='arena' || TY==='caldeirao') ? W : x1 + gap;
+    zone(cx0, 0, cx1, y0 - gap, true, '-'); zone(cx0, y1 + gap, cx1, H, true, '+'); zone(0, y0 - (TY==='arena'?gap:0), x0 - gap, y1 + (TY==='arena'?gap:0), false, '-'); zone(x1 + gap, y0 - (TY==='arena'?gap:0), W, y1 + (TY==='arena'?gap:0), false, '+');
+    this._zones = zones;
     this._fans = fans;
     const frames = [];
     for(let k = 0; k < 4; k++){
       const cv = document.createElement('canvas'); cv.width = Math.round(W*dp); cv.height = Math.round(H*dp);
       const g = cv.getContext('2d'); g.scale(dp, dp);
-      g.fillStyle = '#0d110f'; g.fillRect(0,0,W,H);
-      zones.forEach(Z=>{                                                // degraus de concreto com luz e sombra
-        const horiz = Z.horiz, dep = horiz ? Z.by-Z.ay : Z.bx-Z.ax;
-        for(let a = 0; a < dep; a += 7.2){
-          const shade = .09 + .05*((a/7.2) % 2);
-          g.fillStyle = `rgba(150,160,150,${shade})`;
-          if(horiz){ const yy = Z.far==='-' ? Z.by - a - 7.2 : Z.ay + a; g.fillRect(Z.ax, yy, Z.bx-Z.ax, 6); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(Z.ax, Z.far==='-' ? yy : yy+6, Z.bx-Z.ax, 1); }
-          else { const xx = Z.far==='-' ? Z.bx - a - 7.2 : Z.ax + a; g.fillRect(xx, Z.ay, 6, Z.by-Z.ay); }
+      this.stadiumBase(g, W, H, x0, x1, y0, y1, ST, home, gap);
+      zones.forEach(Z=>{                                                // degraus/cadeiras conforme o estádio
+        const horiz = Z.horiz, dep = horiz ? Z.by-Z.ay : Z.bx-Z.ax, rs = Z.rowS || 7.2;
+        for(let a = 0; a < dep; a += rs){
+          const row = Math.round(a/rs);
+          let fill;
+          if(TY==='arena') fill = (Math.floor(row/3) % 2 ? home.c2 : home.c1);
+          else if(TY==='small') fill = row % 2 ? '#6b4a2b' : '#7a5733';
+          else if(TY==='caldeirao') fill = row % 4 === 0 ? home.c1 : row % 4 === 2 ? home.c2 : 'rgba(150,160,150,.14)';
+          else fill = `rgba(150,160,150,${.09 + .05*(row % 2)})`;
+          g.fillStyle = fill; g.globalAlpha = TY==='arena' ? .42 : TY==='caldeirao' && row % 2 === 0 ? .35 : 1;
+          if(horiz){ const yy = Z.far==='-' ? Z.by - a - rs : Z.ay + a; g.fillRect(Z.ax, yy, Z.bx-Z.ax, rs-1.2); g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(Z.ax, Z.far==='-' ? yy : yy+rs-1.2, Z.bx-Z.ax, 1);
+            if(TY==='arena'){ g.fillStyle = 'rgba(0,0,0,.28)'; for(let q = Z.ax; q < Z.bx; q += 5.4) g.fillRect(q, yy, 1, rs-1.2); } }
+          else { const xx = Z.far==='-' ? Z.bx - a - rs : Z.ax + a; g.fillRect(xx, Z.ay, rs-1.2, Z.by-Z.ay); g.globalAlpha = 1;
+            if(TY==='arena'){ g.fillStyle = 'rgba(0,0,0,.28)'; for(let q = Z.ay; q < Z.by; q += 5.4) g.fillRect(xx, q, rs-1.2, 1); } }
+          g.globalAlpha = 1;
         }
+        // escadas (corredores) em concreto claro
+        g.fillStyle = 'rgba(200,205,200,.13)';
+        if(horiz) for(let q = Z.ax + 22*5.4; q < Z.bx; q += 22*5.4 + 5.4) g.fillRect(q - 1, Z.ay, 4, Z.by-Z.ay);
+        else for(let q = Z.ay + 22*5.4; q < Z.by; q += 22*5.4 + 5.4) g.fillRect(Z.ax, q - 1, Z.bx-Z.ax, 4);
         // sombra da cobertura no fundo e mureta junto ao campo
         const gr = horiz ? g.createLinearGradient(0, Z.far==='-' ? Z.ay : Z.by, 0, Z.far==='-' ? Z.by : Z.ay) : g.createLinearGradient(Z.far==='-' ? Z.ax : Z.bx, 0, Z.far==='-' ? Z.bx : Z.ax, 0);
         gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.45, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(Z.ax, Z.ay, Z.bx-Z.ax, Z.by-Z.ay);
@@ -1172,10 +1194,120 @@ class View2D {
         if(f.arms && (k % 2 === 0)){ g.strokeStyle = f.skin; g.lineWidth = 1; g.beginPath(); g.moveTo(x-2, y); g.lineTo(x-2.8, y-3.4); g.moveTo(x+2, y); g.lineTo(x+2.8, y-3.4); g.stroke(); }
         g.fillStyle = f.skin; g.beginPath(); g.arc(x, y - 1.1, 1.35, 0, Math.PI*2); g.fill();
       });
+      this.stadiumTop(g, W, H, zones, ST, home);
       frames.push(cv);
     }
     this._stk = key; this._stf = frames;
     return frames;
+  }
+  /* fundo do estádio: chão, pista de atletismo, gramado e árvores (campo pequeno) */
+  stadiumBase(g, W, H, x0, x1, y0, y1, ST, home, gap){
+    const TY = ST.type;
+    if(TY==='small'){ const gr = g.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#14301c'); gr.addColorStop(1,'#0f2616'); g.fillStyle = gr; g.fillRect(0,0,W,H);
+      const r = srng(ST.seed||7); for(let i=0;i<90;i++){ const x = r()*W, y = r()*H; if(x > x0-40 && x < x1+40 && y > y0-40 && y < y1+40) continue;
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.arc(x+2, y+3, 7 + r()*6, 0, Math.PI*2); g.fill();
+        g.fillStyle = ['#1f4d2a','#255a31','#2c6a38'][i%3]; g.beginPath(); g.arc(x, y, 6 + r()*6, 0, Math.PI*2); g.fill(); } }
+    else { g.fillStyle = TY==='arena' ? '#121518' : '#0d110f'; g.fillRect(0,0,W,H); }
+    if(ST.track){ const t = 9, X0 = x0 - t - 1, Y0 = y0 - t - 1, X1 = x1 + t + 1, Y1 = y1 + t + 1;
+      g.fillStyle = '#a5503a'; g.fillRect(X0, Y0, X1-X0, Y1-Y0);
+      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = .6; for(let k=1;k<4;k++){ g.strokeRect(X0 + k*2.2, Y0 + k*2.2, X1-X0-k*4.4, Y1-Y0-k*4.4); } }
+    // fosso/alambrado entre campo e torcida
+    if(TY==='classic' || TY==='small'){ g.strokeStyle = 'rgba(200,210,205,.35)'; g.lineWidth = 1; g.setLineDash([1.5,1.5]); g.strokeRect(x0 - gap + 1.5, y0 - gap + 1.5, x1-x0 + 2*gap - 3, y1-y0 + 2*gap - 3); g.setLineDash([]); }
+  }
+  /* cobertura (arena) e mureta de trás */
+  stadiumTop(g, W, H, zones, ST, home){
+    if(!ST.roof) return;
+    zones.forEach(Z=>{ const rw = 9;
+      g.fillStyle = 'rgba(40,44,48,.92)';
+      if(Z.horiz){ const y = Z.far==='-' ? Z.ay : Z.by - rw; g.fillRect(Z.ax, y, Z.bx-Z.ax, rw);
+        g.strokeStyle = 'rgba(160,170,180,.35)'; g.lineWidth = .7; for(let x = Z.ax; x < Z.bx; x += 9){ g.beginPath(); g.moveTo(x, y); g.lineTo(x + 9, y + rw); g.moveTo(x + 9, y); g.lineTo(x, y + rw); g.stroke(); }
+        g.fillStyle = 'rgba(255,250,220,.7)'; for(let x = Z.ax + 4; x < Z.bx; x += 14) g.fillRect(x, Z.far==='-' ? y + rw - 1.5 : y, 2.5, 1.5); }
+      else { const x = Z.far==='-' ? Z.ax : Z.bx - rw; g.fillRect(x, Z.ay, rw, Z.by-Z.ay);
+        g.strokeStyle = 'rgba(160,170,180,.35)'; g.lineWidth = .7; for(let y = Z.ay; y < Z.by; y += 9){ g.beginPath(); g.moveTo(x, y); g.lineTo(x + rw, y + 9); g.moveTo(x, y + 9); g.lineTo(x + rw, y); g.stroke(); } }
+      const sh = Z.horiz ? g.createLinearGradient(0, Z.far==='-' ? Z.ay + rw : Z.by - rw, 0, Z.far==='-' ? Z.ay + rw + 16 : Z.by - rw - 16) : g.createLinearGradient(Z.far==='-' ? Z.ax + rw : Z.bx - rw, 0, Z.far==='-' ? Z.ax + rw + 16 : Z.bx - rw - 16, 0);
+      sh.addColorStop(0, 'rgba(0,0,0,.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(Z.ax, Z.ay, Z.bx-Z.ax, Z.by-Z.ay);
+    });
+  }
+  /* placas de publicidade (LED animado na arena) e torres de iluminação */
+  drawBoards(g, now){
+    const B = this._stb, X = this._stx; if(!B || !X) return;
+    const ST = X.ST, TY = ST.type, gap = X.gap, C = this.o.crowd || {}, home = C.home || {c1:'#c33', c2:'#fff'};
+    const ox = B.x0 - 2.6, oy = B.y0 - 2.6, ow = B.x1 - B.x0 + 5.2, oh = B.y1 - B.y0 + 5.2, th = 2.4;
+    const brands = this._brands || (this._brands = (typeof CLUB_BRANDS!=='undefined' ? CLUB_BRANDS : ['FUTEBOL']).slice(0, 8));
+    const segs = [[ox, oy, ow, th, 1], [ox, oy + oh - th, ow, th, 1], [ox, oy, th, oh, 0], [ox + ow - th, oy, th, oh, 0]];
+    segs.forEach(([x, y, w, h, hz], si)=>{
+      const L = hz ? w : h, n = Math.max(1, Math.floor(L/34));
+      for(let i=0;i<n;i++){ const a = i*L/n, len = L/n - .6;
+        const led = TY==='arena', k = led ? Math.floor(now*.5 + i*.37 + si) : i + si;
+        const cA = led ? [home.c1, '#0b0f14', home.c2, '#e6e6e6', '#1b6cff'][k % 5] : ['#d9d4c5','#1d4f8a','#b33','#e3b23c','#245e3a'][k % 5];
+        g.fillStyle = cA; if(hz) g.fillRect(x + a, y, len, h); else g.fillRect(x, y + a, w, len);
+        if(led){ g.fillStyle = 'rgba(255,255,255,.12)'; const sh = (now*30 + i*11) % len; if(hz) g.fillRect(x + a + sh, y, 3, h); else g.fillRect(x, y + a + sh, w, 3); } }
+    });
+    if(TY==='classic' || TY==='small'){                               // torres de luz nas quinas abertas
+      [[B.x0 - gap - 8, B.y0 - gap - 8], [B.x1 + gap + 8, B.y0 - gap - 8], [B.x0 - gap - 8, B.y1 + gap + 8], [B.x1 + gap + 8, B.y1 + gap + 8]].forEach(([x, y])=>{
+        g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x - 1, y - 1, 6, 6);
+        g.fillStyle = '#6b7276'; g.fillRect(x - 3.5, y - 3.5, 7, 7);
+        g.fillStyle = '#fffbe0'; for(let i=0;i<3;i++) for(let j=0;j<3;j++) g.fillRect(x - 3 + i*2.2, y - 3 + j*2.2, 1.6, 1.6);
+        const gl = g.createRadialGradient(x, y, 0, x, y, 22); gl.addColorStop(0, 'rgba(255,250,220,.35)'); gl.addColorStop(1, 'rgba(255,250,220,0)'); g.fillStyle = gl; g.beginPath(); g.arc(x, y, 22, 0, Math.PI*2); g.fill(); });
+    }
+  }
+  /* bandeirões: textura do pano por tipo (listras, escudo, frase, ídolo) */
+  tifoTex(T, bw, bh){
+    const C = this.o.crowd || {}, home = C.home || {c1:'#c33', c2:'#fff'}, cv = document.createElement('canvas');
+    cv.width = Math.round(bw*2); cv.height = Math.round(bh*2); const t = cv.getContext('2d'); t.scale(2,2);
+    const ink = c => isLight(c) ? '#111' : '#fff';
+    const fit = (txt, maxW, h0) => { let fs = h0; t.font = `800 ${fs}px 'Barlow Condensed', sans-serif`; while(t.measureText(txt).width > maxW && fs > 6){ fs -= 1; t.font = `800 ${fs}px 'Barlow Condensed', sans-serif`; } };
+    if(T.t==='stripes'){ for(let q=-6;q<Math.ceil(bw/20)+6;q++){ t.fillStyle = q%2 ? home.c1 : home.c2; t.beginPath(); t.moveTo(q*20, 0); t.lineTo(q*20+20, 0); t.lineTo(q*20+20-bh*.7, bh); t.lineTo(q*20-bh*.7, bh); t.fill(); }
+      t.fillStyle = 'rgba(0,0,0,.2)'; t.fillRect(0, bh*.24, bw, bh*.52); t.fillStyle = ink(home.c1); fit(T.text||'', bw*.9, Math.round(bh*.46)); t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(T.text||'', bw/2, bh/2 + 1); }
+    else if(T.t==='phrase' || T.t==='idol'){
+      t.fillStyle = home.c1; t.fillRect(0, 0, bw, bh); t.fillStyle = home.c2; t.fillRect(0, 0, bw, bh*.12); t.fillRect(0, bh*.88, bw, bh*.12);
+      t.fillStyle = ink(home.c1); t.textAlign = 'center'; t.textBaseline = 'middle';
+      if(T.t==='idol'){ t.font = `700 ${Math.round(bh*.2)}px 'Barlow Condensed', sans-serif`; t.globalAlpha = .85; t.fillText('★ ★ ★', bw/2, bh*.27); t.globalAlpha = 1; fit(T.text, bw*.86, Math.round(bh*.44)); t.fillText(T.text, bw/2, bh*.62); }
+      else { fit(T.text||'', bw*.9, Math.round(bh*.5)); t.fillText(T.text||'', bw/2, bh/2 + 1); } }
+    else if(T.t==='crest'){
+      const bands = 7; for(let q=0;q<bands;q++){ t.fillStyle = q%2 ? home.c1 : home.c2; t.fillRect(q*bw/bands, 0, bw/bands + 1, bh); }
+      t.fillStyle = 'rgba(0,0,0,.25)'; t.fillRect(0,0,bw,bh);
+      const img = new Image(), sz = bh*.9, me = {c1:home.c1, c2:home.c2, short: C.short||'', name: C.name||''};
+      img.onload = ()=>{ t.drawImage(img, bw/2 - sz*.43, bh*.05, sz*.87, sz); };
+      try { img.src = (typeof ART!=='undefined' && C.id && ART.crest[C.id]) ? ART.crest[C.id] : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(crest(me, 100).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); } catch(e){} }
+    return cv;
+  }
+  /* pano tremulando: fatias com onda dupla, rajadas de vento, dobras (encolhe/estica) e luz conforme a inclinação */
+  drawCloth(g, tex, bx, by, bw, bh, now, seed, unf){
+    const n = Math.max(24, Math.round(bw/4)), sw = bw/n, gust = .6 + .4*Math.sin(now*.37 + seed) + .25*Math.sin(now*1.3 + seed*2);
+    const hh = bh*unf; if(hh < 1) return;
+    for(let i=0;i<n;i++){
+      const u = i/n, ph = now*2.1 - i*.23 + seed, ph2 = now*3.3 - i*.51 + seed*1.7;
+      const off = (Math.sin(ph)*3 + Math.sin(ph2)*1.2)*gust, slope = Math.cos(ph)*.9 + Math.cos(ph2)*.5;
+      const sq = 1 - .07*Math.abs(Math.sin(ph))*gust;                 // dobra: a fatia encurta um pouco
+      const yy = by + off + (bh - hh) + (bh*(1-sq))/2;
+      g.drawImage(tex, i*sw*2, 0, sw*2+1, tex.height, bx + i*sw, yy, sw+.7, hh*sq);
+      const lit = slope*gust; g.fillStyle = lit > 0 ? `rgba(255,255,255,${Math.min(.2, lit*.1)})` : `rgba(0,0,0,${Math.min(.32, -lit*.17)})`;
+      g.fillRect(bx + i*sw, yy, sw+.7, hh*sq);
+    }
+    // mãos segurando as bordas
+    g.fillStyle = '#e0ac7e'; for(let i=0;i<=n;i+=Math.max(4, Math.round(n/7))){ const ph = now*2.1 - i*.23 + seed; g.beginPath(); g.arc(bx + i*sw, by + Math.sin(ph)*3*gust + bh, 1.6, 0, Math.PI*2); g.fill(); }
+  }
+  /* mosaico: a torcida levanta cartões e forma as cores e o nome do clube */
+  drawMosaic(g, Z, now, alpha){
+    const C = this.o.crowd || {}, home = C.home || {c1:'#c33', c2:'#fff'}, w = Z.bx-Z.ax, h = Z.by-Z.ay; if(w < 20 || h < 12) return;
+    if(!this._mos || this._mos.w !== w || this._mos.h !== h){ const cv = document.createElement('canvas'); cv.width = Math.round(w); cv.height = Math.round(h); const t = cv.getContext('2d');
+      const n = 9; for(let q=0;q<n;q++){ t.fillStyle = q%2 ? home.c1 : home.c2; t.fillRect(q*w/n, 0, w/n + 1, h); }
+      t.fillStyle = isLight(home.c1) ? '#111' : home.c1; t.fillRect(0, h*.28, w, h*.44);
+      t.fillStyle = isLight(home.c1) ? home.c2 : '#fff'; t.textAlign = 'center'; t.textBaseline = 'middle'; let fs = Math.round(h*.4); t.font = `800 ${fs}px 'Barlow Condensed', sans-serif`;
+      const txt = (C.name || C.short || '').toUpperCase(); while(t.measureText(txt).width > w*.9 && fs > 6){ fs--; t.font = `800 ${fs}px 'Barlow Condensed', sans-serif`; } t.fillText(txt, w/2, h/2 + 1);
+      // pixeliza em "cartões"
+      const px = 3.2, out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.imageSmoothingEnabled = false;
+      const sm = document.createElement('canvas'); sm.width = Math.max(1, Math.round(w/px)); sm.height = Math.max(1, Math.round(h/px)); sm.getContext('2d').drawImage(cv, 0, 0, sm.width, sm.height);
+      o.drawImage(sm, 0, 0, sm.width, sm.height, 0, 0, out.width, out.height);
+      o.fillStyle = 'rgba(0,0,0,.22)'; for(let x=0;x<out.width;x+=px) o.fillRect(x, 0, .6, out.height); for(let y=0;y<out.height;y+=px) o.fillRect(0, y, out.width, .6);
+      this._mos = {cv: out, w, h}; }
+    g.globalAlpha = alpha; g.drawImage(this._mos.cv, Z.ax, Z.ay, w, h);
+    // brilho correndo e alguns cartões virando
+    const sx = ((now*60) % (w + 60)) - 30; const gr = g.createLinearGradient(Z.ax + sx - 20, 0, Z.ax + sx + 20, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(Z.ax, Z.ay, w, h);
+    g.fillStyle = 'rgba(0,0,0,.35)'; for(let i=0;i<18;i++){ const x = Z.ax + ((i*97.3 + Math.floor(now*3)*31) % w), y = Z.ay + ((i*53.1 + Math.floor(now*3)*17) % h); g.fillRect(x, y, 3.2, 3.2); }
+    g.globalAlpha = 1;
   }
   drawStands(g, dt){
     const F = this.standsFrames(), C = this.o.crowd || {}, now = performance.now()/1000;
@@ -1188,23 +1320,40 @@ class View2D {
     (this._fans||[]).forEach(f=>{ if(!f.flag) return; const w = Math.sin(now*4 + f.ph)*2.2;
       g.strokeStyle = '#ddd'; g.lineWidth = .8; g.beginPath(); g.moveTo(f.x+1.6, f.y); g.lineTo(f.x+1.6, f.y-8); g.stroke();
       g.fillStyle = f.flag; g.beginPath(); g.moveTo(f.x+1.6, f.y-8); g.quadraticCurveTo(f.x+5, f.y-8 + w*.5, f.x+8, f.y-7 + w); g.lineTo(f.x+8, f.y-3.5 + w); g.quadraticCurveTo(f.x+5, f.y-4 + w*.5, f.x+1.6, f.y-4.5); g.fill(); });
+    this.drawBoards(g, now);
+    // mosaico na entrada dos times, no começo do jogo e nos gols do mandante
+    const Zs = this._zones || [], endZ = Zs.filter(Z=>Z.horiz).sort((a,b)=>(b.bx-b.ax)*(b.by-b.ay) - (a.bx-a.ax)*(a.by-a.ay))[0];
+    this._t0 = this._t0 || now;
+    const since = now - this._t0, homeParty = party;
+    if(C.mosaic && endZ){ const a = this.intro ? 1 : since < 28 ? clamp((28 - since)/3, 0, 1) : homeParty ? .95 : 0; if(a > .01) this.drawMosaic(g, endZ, now, a); }
+    // bandeirões: cada um no seu setor, aparecem e somem (desenrolando) ao longo do jogo
+    const TF = C.tifos || (C.big ? [{t:'stripes', text: C.banner || ''}] : []);
+    if(TF.length){
+      const slots = [];
+      Zs.filter(Z=>Z.horiz).forEach(Z=>{ const zh = Z.by - Z.ay, zw = Z.bx - Z.ax; if(zh < 16) return;
+        const bh = Math.min(zh - 6, 48), y = Z.far==='-' ? Z.by - bh - 4 : Z.ay + 3;
+        slots.push({x: Z.ax + zw*.18, y, w: zw*.64, h: bh, main: true}); });
+      Zs.filter(Z=>!Z.horiz).forEach(Z=>{ const zw = Z.bx - Z.ax, zh = Z.by - Z.ay; if(zw < 22) return;
+        slots.push({x: Z.ax + 2, y: Z.ay + zh*.3, w: zw - 4, h: Math.min(zh*.4, 60), vert: true}); });
+      this._tx = this._tx || {};
+      TF.forEach((T, i)=>{
+        const sl = slots[i % Math.max(1, slots.length)]; if(!sl) return;
+        if(i >= slots.length && !(this.intro || homeParty)) return;
+        // ciclo: o principal fica; os outros alternam (25 s à mostra, 12 s guardados)
+        const cyc = 37, ph = (since + i*13) % cyc, show = i===0 || this.intro || homeParty || ph < 25;
+        const st = this._tx[i] = this._tx[i] || {u: 0};
+        st.u = clamp(st.u + (show ? 1 : -1)*.02, 0, 1);
+        if(st.u <= 0) return;
+        let {x, y, w, h} = sl;
+        if(sl.main && w > 150){ const ww = Math.min(w, 300); x = x + (w - ww)/2; w = ww; }
+        if(T.t==='crest' && sl.main){ const ww = Math.min(w*.7, h*2.2); x = sl.x + (sl.w - ww)/2 + Math.sin(since*.12)*(sl.w - ww)/2; w = ww; }   // bandeirão gigante passeando pela arquibancada
+        const key = T.t + '|' + Math.round(w) + '|' + Math.round(h) + '|' + (T.text||'') + (sl.vert ? 'v' : '');
+        if(!st.tex || st.key !== key){ st.key = key; st.tex = sl.vert ? this.tifoTex(T, h, w) : this.tifoTex(T, w, h); }
+        if(sl.vert){ g.save(); g.translate(x + w/2, y + h/2); g.rotate(-Math.PI/2); this.drawCloth(g, st.tex, -h/2, -w/2, h, w, now, i*1.9, st.u); g.restore(); }
+        else this.drawCloth(g, st.tex, x, y, w, h, now, i*1.9, st.u);
+      });
+    }
     if(C.big){
-      // bandeirão tremulando: a imagem do pano é cortada em fatias que sobem e descem como onda
-      const bw = Math.min(this.W*.74, 310), bh = Math.min(this.H - B.y1 - 12, 50), bx = this.W/2 - bw/2, by = B.y1 + 7;
-      if(bh > 18){
-        if(!this._flagTex || this._flagTex.w !== bw){ const T = document.createElement('canvas'); T.width = Math.round(bw*2); T.height = Math.round(bh*2); const t = T.getContext('2d'); t.scale(2,2);
-          const home = C.home || {c1:'#c33', c2:'#fff'};
-          for(let q=-6;q<24;q++){ t.fillStyle = q%2 ? home.c1 : home.c2; t.beginPath(); t.moveTo(q*20, 0); t.lineTo(q*20+20, 0); t.lineTo(q*20+20-bh*.7, bh); t.lineTo(q*20-bh*.7, bh); t.fill(); }
-          t.fillStyle = 'rgba(0,0,0,.18)'; t.fillRect(0, bh*.5-bh*.26, bw, bh*.52);
-          t.fillStyle = isLight(home.c1) ? '#111' : '#fff'; t.font = `800 ${Math.round(bh*.46)}px 'Barlow Condensed', sans-serif`; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(C.banner || '', bw/2, bh/2 + 1);
-          this._flagTex = {cv:T, w:bw}; }
-        const T = this._flagTex.cv, n = 48, sw = bw/n;
-        for(let i=0;i<n;i++){ const ph = now*2.4 - i*.32, off = Math.sin(ph)*3.2, lit = Math.cos(ph);
-          g.drawImage(T, i*sw*2, 0, sw*2+1, bh*2, bx + i*sw, by + off, sw+.6, bh);
-          g.fillStyle = lit > 0 ? `rgba(255,255,255,${lit*.12})` : `rgba(0,0,0,${-lit*.22})`; g.fillRect(bx + i*sw, by + off, sw+.6, bh); }
-        // mãos segurando as pontas
-        g.fillStyle = '#e0ac7e'; [bx, bx+bw].forEach(x=>{ g.beginPath(); g.arc(x, by + Math.sin(now*2.4)*3 + bh*.5, 2.2, 0, Math.PI*2); g.fill(); });
-      }
       // sinalizadores: chama forte, faíscas e fumaça colorida que sobe e se espalha com o vento
       this._fl = this._fl || Array.from({length: 9}, (_,i)=>{ const top = i%2===0;
         return {x: B.x0 + (i+.5)*(B.x1-B.x0)/9 + rnd(-8,8), y: top ? Math.max(8, B.y0 - rnd(8, Math.max(9, B.y0-12))) : Math.min(this.H - 8, B.y1 + rnd(8, Math.max(9, this.H - B.y1 - 12))),

@@ -48,7 +48,8 @@ const OVR_WEIGHTS = {
 };
 
 /* Clubes fictícios (nomes e escudos originais). cc = país */
-const CLUBS = [
+/* clubes fictícios das versões antigas (carreiras salvas antes dos dados reais continuam funcionando) */
+const LEGACY_CLUBS = [
   {id:'gua',name:'Guanabara FC',short:'GUA',flag:'🇧🇷',cc:'br',reg:'br',league:'Brasil • Série A',c1:'#c8102e',c2:'#111111',rep:5,budget:180},
   {id:'pau',name:'Paulistânia',short:'PAU',flag:'🇧🇷',cc:'br',reg:'br',league:'Brasil • Série A',c1:'#f2f2f2',c2:'#111111',rep:4,budget:150},
   {id:'pam',name:'Pampa Porto',short:'PAM',flag:'🇧🇷',cc:'br',reg:'br',league:'Brasil • Série A',c1:'#1e5bc6',c2:'#0a0a0a',rep:4,budget:120},
@@ -65,7 +66,9 @@ const CLUBS = [
   {id:'rkr',name:'Rhein Kraft',short:'RKR',flag:'🇩🇪',cc:'de',reg:'eu',league:'Alemanha • Bundesliga',c1:'#e10600',c2:'#ffffff',rep:4,budget:240},
   {id:'plu',name:'Paris Lumière',short:'PLU',flag:'🇫🇷',cc:'fr',reg:'eu',league:'França • Ligue 1',c1:'#13294b',c2:'#e8c547',rep:4,budget:300}
 ];
-const CC_FLAG = {br:'🇧🇷',ar:'🇦🇷',uy:'🇺🇾',pt:'🇵🇹',es:'🇪🇸',gb:'🇬🇧',it:'🇮🇹',de:'🇩🇪',fr:'🇫🇷'};
+/* clubes reais (js/realdata.js); sem o arquivo, volta aos fictícios */
+const CLUBS = (typeof REAL_TEAMS!=='undefined' && REAL_TEAMS.length) ? REAL_TEAMS : LEGACY_CLUBS;
+const CC_FLAG = {br:'🇧🇷',ar:'🇦🇷',uy:'🇺🇾',pt:'🇵🇹',es:'🇪🇸',gb:'🏴󠁧󠁢󠁥󠁮󠁧󠁿',it:'🇮🇹',de:'🇩🇪',fr:'🇫🇷'};
 const CC_REG  = {br:'br',ar:'am',uy:'am',pt:'eu',es:'eu',gb:'eu',it:'eu',de:'eu',fr:'eu'};
 
 /* Clubes complementares das ligas (gerados) */

@@ -114,7 +114,8 @@ function preMatchHTML(d, fx){
     const aux = d.w.staff.aux;
     return `<div class="card pre">
       <div class="kpis"><div><small>Seu time</small><b>${r}</b></div><div><small>Adversário</small><b>${o}</b></div><div><small>Mando</small><b>${fx.home?'Casa':'Fora'}</b></div></div>
-      <p class="muted" style="margin:10px 0">${d.w.lineup.formation} • ${COACH_STYLES.find(s=>s.id===d.w.lineup.style).name}${aux?` • ${icon('brain')} ${esc(aux.name)} vai ler o jogo`:' • Sem auxiliar técnico (sem dicas)'}</p>
+      ${(H=>H && H.stadium ? `<p class="pre-stad">${icon('map-pin')} ${esc(H.stadium)}</p>` : '')(fx.home ? myTeam(d) : fx.opp)}
+      <p class="muted" style="margin:10px 0">${d.w.lineup.formation} • ${(COACH_STYLES.find(s=>s.id===d.w.lineup.style)||COACH_STYLES[0]).name}${aux?` • ${icon('brain')} ${esc(aux.name)} vai ler o jogo`:' • Sem auxiliar técnico (sem dicas)'}</p>
       <button class="mini" id="adj">${icon('layout-grid')} Ajustar escalação</button></div>`;
   }
   const st = meStatus(d);
@@ -176,8 +177,41 @@ function crowdOf(d, M){
   const big = final || ko || bigLeague || ((me.rep||0) >= 4 && (M.opp.rep||0) >= 4);
   if(big) fill += .28;
   if(d.level==='base') fill *= .35;
+  const st = stadiumOf(H);
   return {fill: clamp(fill + rnd(-.05,.05), .1, 1), big, final, home:{c1:H.c1, c2:H.c2}, away:{c1:A.c1, c2:A.c2}, homeSide: 0,
-    awayShare: final ? .4 : M.home ? .1 : .14, banner: big ? 'VAMOS ' + H.short : '', seed: (H.id||'').length*31 + (A.id||'').length};
+    awayShare: final ? .4 : M.home ? .1 : .14, banner: big ? 'VAMOS ' + H.short : '', seed: (H.id||'').length*31 + (A.id||'').length,
+    stadium: st, tifos: tifosOf(d, H, big, final), id: H.id, stadiumName: H.stadium || '', mosaic: big && (final || hashId(String(H.id)+d.w.season) % 3 === 0), short: H.short, name: H.name};
+}
+/* cada clube tem o seu estádio: arena moderna, estádio clássico de concreto, caldeirão ou campo pequeno */
+function stadiumOf(T){
+  const h = hashId('est|' + (T.id||T.name||'')), rep = T.rep || 3;
+  const type = rep >= 4 ? ['arena','arena','caldeirao','classic'][h % 4] : rep === 3 ? ['classic','arena','caldeirao','classic'][h % 4] : ['small','small','classic'][h % 3];
+  return {type, track: type==='classic' && (h>>>4) % 3 === 0, roof: type==='arena' || (type==='caldeirao' && (h>>>6) % 2 === 0), seed: h};
+}
+const TIFO_PHRASES = {
+  br:['AQUI É {S}','EU ACREDITO','ATÉ O FIM','RAÇA, AMOR E PAIXÃO','NUNCA VOU TE ABANDONAR','O MAIOR É {S}','JUNTOS SOMOS MAIS FORTES','ESSA CAMISA É SAGRADA'],
+  es:['VAMOS {S}','HASTA LA MUERTE','SIEMPRE CONTIGO','ESTA ES TU HINCHADA','EL ORGULLO DE LA CIUDAD'],
+  it:['FORZA {S}','SEMPRE CON TE','FINO ALLA FINE','LA CURVA NON MOLLA'],
+  en:['COME ON {S}','NEVER GIVE UP','WE ARE {S}','ONE CLUB, ONE CITY'],
+  de:['AUF GEHT\'S {S}','IMMER WEITER','WIR SIND {S}'],
+  fr:['ALLEZ {S}','ENSEMBLE','FIERS D\'ÊTRE {S}'],
+  pt:['FORÇA {S}','ATÉ AO FIM','SEMPRE CONTIGO']
+};
+function tifosOf(d, T, big, final){
+  const cc = String(T.cc || T.nat || 'br').toLowerCase(), lang = ['ar','uy','es','co','cl','mx','py','pe','ec','bo','ve'].includes(cc) ? 'es' : cc==='it' ? 'it' : ['gb','us','en','sc'].includes(cc) ? 'en' : cc==='de' ? 'de' : cc==='fr' ? 'fr' : cc==='pt' ? 'pt' : 'br';
+  const P = TIFO_PHRASES[lang], h = hashId('tifo|' + (T.id||T.name) + d.w.season), S = (T.short||'').toUpperCase();
+  const phrase = P[h % P.length].replace('{S}', S);
+  // ídolo: o artilheiro/craque do clube (seu elenco quando o mandante é você)
+  let idol = '';
+  if(T.id===d.clubId){ const q = (d.w.squad||[]).slice().sort((a,b)=>(b.goals||0)*3 + b.ovr - ((a.goals||0)*3 + a.ovr))[0]; if(q) idol = q.name; }
+  else { try { const R = rosterOf(d, T) || []; const q = R.find(p=>p.pos==='ATA') || R[0]; if(q) idol = q.n || q.name || ''; } catch(e){} }
+  const L = [{t:'stripes', text:'VAMOS ' + S}];
+  if(big){ L.push({t:'crest'}, {t:'phrase', text: phrase}); if(idol) L.push({t:'idol', text: idol.toUpperCase()}); if(final) L.push({t:'phrase', text: lang==='br' ? 'RUMO AO TÍTULO' : lang==='es' ? 'VAMOS POR LA COPA' : 'FINAL'}); }
+  else if(h % 4 === 0) L.splice(0, 1, {t:'phrase', text: phrase});
+  return L;
+}
+function _unusedCrowd(){
+  return 0;
 }
 /* lances da partida. Com o campo 2D na tela, o aviso do canto só aparece quando o lance acontece no campo;
    o que a simulação conta sem mostrar (QUIET_EV) vai só para a lista de lances. */

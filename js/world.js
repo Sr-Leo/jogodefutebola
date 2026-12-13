@@ -291,7 +291,7 @@ function initWorld(d){
   buildWorld(d);
   const t = myTeam(d);
   if(d.mode==='treinador'){
-    d.w.squad = makeSquad(t.str, c.cc, d.level);
+    d.w.squad = makeSquad(t.str, c.cc, d.level, d.clubId);
     d.w.youth = Array.from({length:5},()=>genYouth(c.cc));
     const formation = d.profile.style==='retranca' ? '5-3-2' : d.profile.style==='ofensivo' ? '4-3-3' : d.profile.style==='posse' ? '4-2-3-1' : '4-4-2';
     d.w.lineup = {formation, style:d.profile.style, slots:[]};
@@ -337,6 +337,10 @@ function finishRound(d, myScore, extra={}){
   const gf = fx.home?myScore[0]:myScore[1], ga = fx.home?myScore[1]:myScore[0];
   const outcome = gf>ga?'win':gf<ga?'loss':'draw';
   w.last = {r, opp:fx.opp.id, home:fx.home, gf, ga, outcome};
+  if(typeof headline==='function'){ const me = myTeam(d), op = fx.opp, H = fx.home ? me : op, A = fx.home ? op : me;
+    const t = outcome==='win' ? pick([`${me.name} vence o ${op.name} por ${gf} a ${ga}`, `Vitória do ${me.name}: ${gf} a ${ga} sobre o ${op.name}`]) : outcome==='loss' ? pick([`${me.name} perde para o ${op.name}: ${ga} a ${gf}`, `${op.name} derrota o ${me.name} por ${ga} a ${gf}`]) : `${me.name} e ${op.name} empatam em ${gf} a ${ga}`;
+    headline(d, {cat:'result', title:t, clubs:[H.name, A.name], score: fx.home ? [gf, ga] : [ga, gf], body:[`Pela ${r+1}ª rodada do ${w.league.name}, ${fx.home ? 'em casa' : 'fora de casa'}.`, outcome==='win' ? 'O resultado anima a torcida para a sequência.' : outcome==='loss' ? 'A derrota liga o sinal de alerta no clube.' : 'O empate deixa a sensação de que dava para mais.', posTxt(d, me)].filter(Boolean)}); }
+  if(typeof roundNews==='function') roundNews(d, w.league, r);
   postMatch(d, outcome, fx.home, extra, gf, ga);
   w.round++;
   syncLeagues(d);

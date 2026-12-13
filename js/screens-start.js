@@ -209,8 +209,10 @@ Object.assign(SCREENS, {
   /* 5. Escolha do clube */
   clubs(){
     const d = draft, isCoach = d.mode==='treinador';
-    d._reg = d._reg || 'all';
-    const list = CLUBS.filter(c=>d._reg==='all'||c.reg===d._reg);
+    d._reg = d._reg || 'br';
+    const lks = Object.keys(LEAGUE_DEFS).filter(k=>d._reg==='all' || CC_REG[LEAGUE_DEFS[k].cc]===d._reg || (d._reg==='am' && ['ar','uy'].includes(LEAGUE_DEFS[k].cc)));
+    if(!lks.includes(d._lg)) d._lg = lks[0];
+    const list = CLUBS.filter(c=>c.league===(LEAGUE_DEFS[d._lg]||{}).tag).sort((a,b)=>b.rep-a.rep || a.name.localeCompare(b.name));
     const lvlLabel = d.level==='base' ? 'Sub-20' : 'Profissional';
     return {
       title:'Escolha o clube', cls:'gridlist',
@@ -221,13 +223,17 @@ Object.assign(SCREENS, {
           <button data-v="principal" class="${d.level==='principal'?'sel':''}">${icon('trophy')} Principal</button>
         </div>
         <div class="chips" id="reg" style="margin-bottom:14px">
-          ${[['all','Todos'],['br','Brasil'],['am','América'],['eu','Europa']].map(([k,v])=>`<button class="chip ${d._reg===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}
+          ${[['br','Brasil'],['am','América do Sul'],['eu','Europa']].map(([k,v])=>`<button class="chip ${d._reg===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}
+        </div>
+        <div class="chips" id="lgs" data-title="Escolher divisão" style="margin-bottom:12px">
+          ${lks.map(k=>`<button class="chip ${d._lg===k?'sel':''}" data-v="${k}">${CC_FLAG[LEAGUE_DEFS[k].cc]||''} ${esc(LEAGUE_DEFS[k].name)}</button>`).join('')}
         </div>
         ${list.map(c=>clubCard(c, d.clubId===c.id, lvlLabel)).join('')}`,
       footer:`<button class="btn-next" id="next" ${d.clubId?'':'disabled'}>${isCoach?'Assinar':'Assinar'} ›</button>`,
       mount(){
         document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{ d.level=b.dataset.v; go('clubs',true); });
-        bindChips('#reg', v=>{ d._reg=v; go('clubs',true); });
+        bindChips('#reg', v=>{ d._reg=v; d._lg=null; go('clubs',true); });
+        bindChips('#lgs', v=>{ d._lg=v; go('clubs',true); });
         bindClubCards(()=>{ $('#next').disabled=!draft.clubId; });
         $('#next').onclick = finishCareer;
       }

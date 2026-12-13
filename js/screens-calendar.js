@@ -126,7 +126,7 @@ SCREENS.coach = () => {
         <div class="chips yrs" id="ty" data-title="Escolher ano">${years.map(y=>{ const n = tro.filter(x=>x.season===y).length; return `<button class="chip ${d._ty===y?'sel':''}" data-v="${y}">${y}${n?` <b class="cnt">${n}</b>`:''}</button>`; }).join('')}</div></div>
       <div class="sec-title">TEMPORADA ${d._ty}</div>
       ${list.length ? `<div class="shelf yearshelf"><div class="shi">${list.map(x=>{ const cl = teamOf(d,x.club)||club(x.club), k = kinds.includes(x.comp) ? x.comp : 'copa';
-          return `<div class="tro pop">${trophySVG(k==='super'||k==='est'?'copa':k)}<b>${esc(x.name)}</b><small>${esc(COMP_LABEL[k]||'')} • ${esc(cl?cl.short:'')}</small></div>`; }).join('')}</div></div>`
+          return `<div class="tro pop">${trophySVG(k, undefined, x.name)}<b>${esc(x.name)}</b><small>${esc(COMP_LABEL[k]||'')} • ${esc(cl?cl.short:'')}</small></div>`; }).join('')}</div></div>`
         : `<div class="shelf"><div class="shi"><div class="tro empty">${trophySVG('liga',40)}<small>Nenhum troféu em ${d._ty}</small></div></div></div>`}
       <div class="sec-title">TOTAL NA CARREIRA</div>
       <div class="cnums">${kinds.map(k=>`<div><small>${COMP_LABEL[k]}</small><b>${tro.filter(x=>x.comp===k).length}</b></div>`).join('')}</div>`;

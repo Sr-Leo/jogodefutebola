@@ -97,8 +97,8 @@ const randi = (a,b) => Math.floor(rnd(a,b+1));
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const pick = a => a[Math.floor(Math.random()*a.length)];
 const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
-const nation = code => NATIONS.find(n=>n[0]===code) || NATIONS[0];
-const club = id => CLUBS.find(c=>c.id===id);
+const nation = code => NATIONS.find(n=>n[0]===code) || (typeof REAL_NATIONS!=='undefined' && REAL_NATIONS.find(n=>n[0]===code)) || NATIONS[0];
+const club = id => CLUBS.find(c=>c.id===id) || LEGACY_CLUBS.find(c=>c.id===id);
 const stars = n => '★'.repeat(n) + '☆'.repeat(5-n);
 /* moedas: valores adaptados à realidade de cada mercado, não câmbio direto.
    O real usa ~2,4 por euro interno, para que salários, caixa e preços fiquem na escala

@@ -347,7 +347,8 @@ function transferOffers(d){
   w.squad.forEach(p=>{
     const open = inbox(d).some(m=>m.kind==='offer' && m.pid===p.id && !m.done);
     if(open) return;
-    if(p.loanListed && w.window && !inbox(d).some(m=>m.kind==='loanOffer' && m.pid===p.id && !m.done) && Math.random() < .3){
+    if(p.loanListed && w.window && !inbox(d).some(m=>m.kind==='loanOffer' && m.pid===p.id && !m.done) && (w.date||0) - (p.loAt||-99) >= 21 && Math.random() < .3){
+      p.loAt = w.date||0;
       const c = buyerClub(d, p), sh = pick([50, 70, 100, 100]);
       addMsg(d,{kind:'loanOffer', pid:p.id, club:c.name, share:sh, icon:'repeat', from:c.name, tag:'Lista de empréstimos',
         text:`O ${esc(c.name)} quer ${esc(p.name)} (${p.pos}, ${p.ovr}) emprestado e se propõe a pagar ${sh}% do salário. Abra a ficha para definir duração, taxa e opção de compra.`, opts:['Abrir ficha','Recusar']});

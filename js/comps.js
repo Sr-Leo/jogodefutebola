@@ -10,28 +10,64 @@
 /* ---------- ligas ---------- */
 const Z = (from, to, k, label) => ({from, to, k, label});
 const LEAGUE_DEFS = {
-  'br-a':{cc:'br', tag:'Brasil • Série A', name:'Brasileirão Série A', size:20, legs:2, start:[1,4], end:[11,2], down:'br-b', nDown:4,
-    zones:[Z(1,4,'lib','Libertadores'),Z(5,5,'pre','Pré-Libertadores'),Z(6,11,'sula','Sul-Americana'),Z(17,20,'down','Rebaixamento')]},
-  'br-b':{cc:'br', tag:'Brasil • Série B', name:'Brasileirão Série B', size:20, legs:2, start:[2,21], end:[10,28], up:'br-a', nUp:4, down:'br-c', nDown:4,
+  'br-a':{cc:'br', tier:1, tag:'Brasil • Série A', name:'Brasileirão Série A', size:20, legs:2, start:[0,28], end:[11,2], down:'br-b', nDown:4,
+    zones:[Z(1,4,'lib','Libertadores'),Z(5,6,'pre','Pré-Libertadores'),Z(7,12,'sula','Sul-Americana'),Z(17,20,'down','Rebaixamento')]},
+  'br-b':{cc:'br', tier:2, tag:'Brasil • Série B', name:'Brasileirão Série B', size:20, legs:2, start:[2,21], end:[10,28], up:'br-a', nUp:4, down:'br-c', nDown:4,
     zones:[Z(1,4,'up','Acesso'),Z(17,20,'down','Rebaixamento')]},
-  'br-c':{cc:'br', tag:'Brasil • Série C', name:'Brasileirão Série C', size:20, legs:1, start:[3,5], end:[7,29], up:'br-b', nUp:4, nDown:2, quad:true,
-    zones:[Z(1,8,'quad','Quadrangular de acesso'),Z(19,20,'down','Rebaixamento')]},
-  'ar-1':{cc:'ar', tag:'Argentina • Primera', name:'Liga Argentina', size:20, legs:2, start:[1,7], end:[11,6], nDown:2,
-    zones:[Z(1,4,'lib','Libertadores'),Z(5,5,'pre','Pré-Libertadores'),Z(6,11,'sula','Sul-Americana'),Z(19,20,'down','Rebaixamento')]},
-  'uy-1':{cc:'uy', tag:'Uruguai • Primera', name:'Liga Uruguaia', size:16, legs:2, start:[1,14], end:[10,29], nDown:1,
-    zones:[Z(1,2,'lib','Libertadores'),Z(3,3,'pre','Pré-Libertadores'),Z(4,7,'sula','Sul-Americana'),Z(16,16,'down','Rebaixamento')]},
-  'pt-1':{cc:'pt', tag:'Portugal • Liga', name:'Liga Portuguesa', size:18, legs:2, start:[1,7], end:[11,6], nDown:2, po:16,
+  'br-c':{cc:'br', tier:3, tag:'Brasil • Série C', name:'Brasileirão Série C', size:20, legs:1, start:[3,5], end:[7,29], up:'br-b', nUp:4, down:'br-d', nDown:4, quad:true,
+    zones:[Z(1,8,'quad','Quadrangular de acesso'),Z(17,20,'down','Rebaixamento')]},
+  'br-d':{cc:'br', tier:4, tag:'Brasil • Série D', name:'Brasileirão Série D', size:20, legs:1, start:[3,12], end:[8,30], up:'br-c', nUp:4,
+    zones:[Z(1,4,'up','Acesso')]},
+  'ar-1':{cc:'ar', tier:1, tag:'Argentina • Primera', name:'Liga Profesional', size:30, legs:1, start:[0,25], end:[10,30], down:'ar-2', nDown:2,
+    zones:[Z(1,4,'lib','Libertadores'),Z(5,6,'pre','Pré-Libertadores'),Z(7,12,'sula','Sul-Americana'),Z(29,30,'down','Rebaixamento')]},
+  'ar-2':{cc:'ar', tier:2, tag:'Argentina • Primera Nacional', name:'Primera Nacional', size:20, legs:2, start:[1,7], end:[10,30], up:'ar-1', nUp:2, down:'ar-3', nDown:2,
+    zones:[Z(1,2,'up','Acesso'),Z(19,20,'down','Rebaixamento')]},
+  'ar-3':{cc:'ar', tier:3, tag:'Argentina • Primera B', name:'Primera B Metropolitana', size:20, legs:2, start:[1,14], end:[10,30], up:'ar-2', nUp:2,
+    zones:[Z(1,2,'up','Acesso')]},
+  'uy-1':{cc:'uy', tier:1, tag:'Uruguai • Primera', name:'Liga AUF Uruguaya', size:16, legs:2, start:[1,14], end:[10,29], down:'uy-2', nDown:2,
+    zones:[Z(1,2,'lib','Libertadores'),Z(3,3,'pre','Pré-Libertadores'),Z(4,7,'sula','Sul-Americana'),Z(15,16,'down','Rebaixamento')]},
+  'uy-2':{cc:'uy', tier:2, tag:'Uruguai • Segunda', name:'Segunda División Profesional', size:14, legs:2, start:[3,5], end:[10,29], up:'uy-1', nUp:2, down:'uy-3', nDown:2,
+    zones:[Z(1,2,'up','Acesso'),Z(13,14,'down','Rebaixamento')]},
+  'uy-3':{cc:'uy', tier:3, tag:'Uruguai • Primera Amateur', name:'Primera División Amateur', size:14, legs:2, start:[3,12], end:[10,29], up:'uy-2', nUp:2,
+    zones:[Z(1,2,'up','Acesso')]},
+  'pt-1':{cc:'pt', tier:1, tag:'Portugal • Liga', name:'Liga Portugal', size:18, legs:2, start:[1,7], end:[11,6], down:'pt-2', nDown:2, po:16,
     zones:[Z(1,2,'ucl','Champions League'),Z(3,4,'uel','Liga Europa'),Z(16,16,'po','Playoff de rebaixamento'),Z(17,18,'down','Rebaixamento')]},
-  'es-1':{cc:'es', tag:'Espanha • Primera', name:'Liga Espanhola', size:20, legs:2, start:[1,7], end:[11,6], nDown:3,
+  'pt-2':{cc:'pt', tier:2, tag:'Portugal • Liga 2', name:'Liga Portugal 2', size:18, legs:2, start:[1,7], end:[11,6], up:'pt-1', nUp:2, down:'pt-3', nDown:2,
+    zones:[Z(1,2,'up','Acesso'),Z(17,18,'down','Rebaixamento')]},
+  'pt-3':{cc:'pt', tier:3, tag:'Portugal • Liga 3', name:'Liga 3', size:20, legs:2, start:[1,14], end:[11,6], up:'pt-2', nUp:2,
+    zones:[Z(1,2,'up','Acesso')]},
+  'es-1':{cc:'es', tier:1, tag:'Espanha • Primera', name:'LaLiga', size:20, legs:2, start:[1,7], end:[11,6], down:'es-2', nDown:3,
     zones:[Z(1,4,'ucl','Champions League'),Z(5,6,'uel','Liga Europa'),Z(18,20,'down','Rebaixamento')]},
-  'gb-1':{cc:'gb', tag:'Inglaterra • Premier', name:'Liga Inglesa', size:20, legs:2, start:[1,7], end:[11,6], nDown:3,
+  'es-2':{cc:'es', tier:2, tag:'Espanha • Segunda', name:'LaLiga Hypermotion', size:22, legs:2, start:[1,7], end:[11,6], up:'es-1', nUp:3, down:'es-3', nDown:4,
+    zones:[Z(1,3,'up','Acesso'),Z(19,22,'down','Rebaixamento')]},
+  'es-3':{cc:'es', tier:3, tag:'Espanha • Primera Federación', name:'Primera Federación', size:20, legs:2, start:[1,14], end:[11,6], up:'es-2', nUp:4,
+    zones:[Z(1,4,'up','Acesso')]},
+  'gb-1':{cc:'gb', tier:1, tag:'Inglaterra • Premier', name:'Premier League', size:20, legs:2, start:[1,7], end:[11,6], down:'gb-2', nDown:3,
     zones:[Z(1,4,'ucl','Champions League'),Z(5,6,'uel','Liga Europa'),Z(18,20,'down','Rebaixamento')]},
-  'it-1':{cc:'it', tag:'Itália • Serie A', name:'Liga Italiana', size:20, legs:2, start:[1,7], end:[11,6], nDown:3,
+  'gb-2':{cc:'gb', tier:2, tag:'Inglaterra • Championship', name:'EFL Championship', size:24, legs:2, start:[1,7], end:[11,6], up:'gb-1', nUp:3, down:'gb-3', nDown:3,
+    zones:[Z(1,3,'up','Acesso'),Z(22,24,'down','Rebaixamento')]},
+  'gb-3':{cc:'gb', tier:3, tag:'Inglaterra • League One', name:'EFL League One', size:24, legs:2, start:[1,7], end:[11,6], up:'gb-2', nUp:3, down:'gb-4', nDown:4,
+    zones:[Z(1,3,'up','Acesso'),Z(21,24,'down','Rebaixamento')]},
+  'gb-4':{cc:'gb', tier:4, tag:'Inglaterra • League Two', name:'EFL League Two', size:24, legs:2, start:[1,7], end:[11,6], up:'gb-3', nUp:4,
+    zones:[Z(1,4,'up','Acesso')]},
+  'it-1':{cc:'it', tier:1, tag:'Itália • Serie A', name:'Serie A', size:20, legs:2, start:[1,7], end:[11,6], down:'it-2', nDown:3,
     zones:[Z(1,4,'ucl','Champions League'),Z(5,6,'uel','Liga Europa'),Z(18,20,'down','Rebaixamento')]},
-  'de-1':{cc:'de', tag:'Alemanha • Bundesliga', name:'Liga Alemã', size:18, legs:2, start:[1,7], end:[11,6], nDown:2, po:16,
+  'it-2':{cc:'it', tier:2, tag:'Itália • Serie B', name:'Serie B', size:20, legs:2, start:[1,7], end:[11,6], up:'it-1', nUp:3, down:'it-3', nDown:3,
+    zones:[Z(1,3,'up','Acesso'),Z(18,20,'down','Rebaixamento')]},
+  'it-3':{cc:'it', tier:3, tag:'Itália • Serie C', name:'Serie C', size:20, legs:2, start:[1,14], end:[11,6], up:'it-2', nUp:3,
+    zones:[Z(1,3,'up','Acesso')]},
+  'de-1':{cc:'de', tier:1, tag:'Alemanha • Bundesliga', name:'Bundesliga', size:18, legs:2, start:[1,7], end:[11,6], down:'de-2', nDown:2, po:16,
     zones:[Z(1,4,'ucl','Champions League'),Z(5,6,'uel','Liga Europa'),Z(16,16,'po','Playoff de rebaixamento'),Z(17,18,'down','Rebaixamento')]},
-  'fr-1':{cc:'fr', tag:'França • Ligue 1', name:'Liga Francesa', size:18, legs:2, start:[1,7], end:[11,6], nDown:2, po:16,
-    zones:[Z(1,3,'ucl','Champions League'),Z(4,5,'uel','Liga Europa'),Z(16,16,'po','Playoff de rebaixamento'),Z(17,18,'down','Rebaixamento')]}
+  'de-2':{cc:'de', tier:2, tag:'Alemanha • 2. Bundesliga', name:'2. Bundesliga', size:18, legs:2, start:[1,7], end:[11,6], up:'de-1', nUp:2, down:'de-3', nDown:2,
+    zones:[Z(1,2,'up','Acesso'),Z(17,18,'down','Rebaixamento')]},
+  'de-3':{cc:'de', tier:3, tag:'Alemanha • 3. Liga', name:'3. Liga', size:20, legs:2, start:[1,7], end:[11,6], up:'de-2', nUp:2,
+    zones:[Z(1,2,'up','Acesso')]},
+  'fr-1':{cc:'fr', tier:1, tag:'França • Ligue 1', name:'Ligue 1', size:18, legs:2, start:[1,7], end:[11,6], down:'fr-2', nDown:2, po:16,
+    zones:[Z(1,3,'ucl','Champions League'),Z(4,5,'uel','Liga Europa'),Z(16,16,'po','Playoff de rebaixamento'),Z(17,18,'down','Rebaixamento')]},
+  'fr-2':{cc:'fr', tier:2, tag:'França • Ligue 2', name:'Ligue 2', size:18, legs:2, start:[1,7], end:[11,6], up:'fr-1', nUp:2, down:'fr-3', nDown:2,
+    zones:[Z(1,2,'up','Acesso'),Z(17,18,'down','Rebaixamento')]},
+  'fr-3':{cc:'fr', tier:3, tag:'França • National', name:'National', size:18, legs:2, start:[1,14], end:[11,6], up:'fr-2', nUp:2,
+    zones:[Z(1,2,'up','Acesso')]}
 };
 const ZONE_CLS = {lib:'z-lib', pre:'z-pre', sula:'z-sula', ucl:'z-lib', uel:'z-sula', up:'z-up', quad:'z-up', down:'z-down', po:'z-pre'};
 const SA_CC = ['cl','co','py','pe','ec','bo','ve'], EU_CC = ['nl','be','tr','sc','at','ch','gr','cz','hr','dk','ua','rs'];
@@ -71,7 +107,7 @@ function makeLeagueTeams(d, key, mine){
   const avg = key.startsWith('br-') ? [3, 2, 1.2][tier-1] : 3;
   const teams = real.map(c=>({...c}));
   while(teams.length < D.size){ const f = makeFiller(D.cc, clamp(Math.round(avg + rnd(-1.2,1.2)), 1, key.startsWith('br-') ? (tier===1?4:tier===2?3:2) : 4), used); teams.push(f); }
-  teams.forEach(t=>{ t.lk = key; t.str = baseStr(t.rep, d.level) + (t.id!==d.clubId && d.mode==='treinador' && diffOf(d) ? diffOf(d).rival : 0); });
+  teams.forEach(t=>{ t.lk = key; t.str = (t.str0 && d.level!=='base' ? Math.round(t.str0) : baseStr(t.rep, d.level)) + (t.id!==d.clubId && d.mode==='treinador' && diffOf(d) ? diffOf(d).rival : 0); });
   return teams;
 }
 function newLeague(d, key, teams){
@@ -335,8 +371,8 @@ function compReach(d, c){
 }
 
 /* ---------- copas da temporada ---------- */
-function natCupName(cc){ return {br:'Copa do Brasil', ar:'Copa Argentina', uy:'Copa AUF Uruguai', pt:'Taça de Portugal', es:'Copa do Rei', gb:'Copa da Inglaterra', it:'Copa da Itália', de:'Copa da Alemanha', fr:'Copa da França'}[cc] || 'Copa Nacional'; }
-function natSuperName(cc){ return {br:'Supercopa Rei', ar:'Supercopa Argentina', uy:'Supercopa Uruguaia', pt:'Supertaça Cândido de Oliveira', es:'Supercopa da Espanha', gb:'Supercopa da Inglaterra', it:'Supercopa da Itália', de:'Supercopa da Alemanha', fr:'Troféu dos Campeões'}[cc] || 'Supercopa'; }
+function natCupName(cc){ return {br:'Copa do Brasil', ar:'Copa Argentina', uy:'Copa AUF Uruguay', pt:'Taça de Portugal', es:'Copa del Rey', gb:'FA Cup', it:'Coppa Italia', de:'DFB-Pokal', fr:'Coupe de France'}[cc] || 'Copa Nacional'; }
+function natSuperName(cc){ return {br:'Supercopa Rei', ar:'Supercopa Argentina', uy:'Supercopa Uruguaya', pt:'Supertaça Cândido de Oliveira', es:'Supercopa de España', gb:'Community Shield', it:'Supercoppa Italiana', de:'DFL-Supercup', fr:'Trophée des Champions'}[cc] || 'Supercopa'; }
 function mkStage(type, name, o={}){ return Object.assign({type, name, legs:1, direct:[], feeds:[], res:{}, pen:{}, done:false, drawn:false}, o); }
 function fillerTeams(d, cc, n, repLo, repHi){
   const used = new Set(), out = [];
@@ -394,7 +430,7 @@ function buildSeasonComps(d){
     mkStage('ko','Quartas de final',{legs:2, feeds:[{c:id,s:2,take:'w'}], dates:KOd(8,23,8,30).map(x=>x+off), drawDay:wedOf(y,8,2)+off}),
     mkStage('ko','Semifinal',{legs:2, feeds:[{c:id,s:3,take:'w'}], dates:KOd(9,21,9,28).map(x=>x+off), drawDay:wedOf(y,9,2)+off}),
     mkStage('ko','Final',{feeds:[{c:id,s:4,take:'w'}], dates:[finalDay], drawDay:finalDay-14})]});
-  cups.push(euro('ucl','Champions League', Q.ucl, 0, weekdayOn(y,10,21,6)), euro('uel','Liga Europa', Q.uel, 1, wedOf(y,10,11)));
+  cups.push(euro('ucl','UEFA Champions League', Q.ucl, 0, weekdayOn(y,10,21,6)), euro('uel','UEFA Europa League', Q.uel, 1, wedOf(y,10,11)));
   /* supercopas (jogo único) */
   const sup = (id, name, a, b, day, followed) => a && b && a!==b ? {id, kind:'super', name, followed, stages:[mkStage('ko','Final',{pairs:[[a,b]], drawn:true, dates:[day]})]} : null;
   const rec = P.lib && P.sula && P.lib!==P.sula ? {id:'recopa', kind:'super', name:'Recopa Sul-Americana', stages:[mkStage('ko','Final',{legs:2, pairs:[[P.sula, P.lib]], drawn:true, dates:[wedOf(y,1,18), wedOf(y,1,25)]})]} : null;
@@ -448,12 +484,17 @@ function prepStageFromLeague(d, c, si){
 /* ---------- ligas no ritmo do calendário ---------- */
 function leagueDays(d, L){
   const D = defOf(L), y = d.w.season, s = sunOf(y, D.start[0], D.start[1]), e = sunOf(y, D.end[0], D.end[1]), n = L.fixtures.length;
-  return L.fixtures.map((_,r)=> n>1 ? s + Math.round((e-s)*r/(n-1)/7)*7 : s);
+  if(n - 1 <= Math.floor((e-s)/7)) return L.fixtures.map((_,r)=> n>1 ? s + Math.round((e-s)*r/(n-1)/7)*7 : s);
+  // calendário apertado: rodadas também às quartas-feiras (domingo / quarta), sempre com pelo menos 3 dias entre elas
+  const out = []; let last = -99;
+  for(let r=0;r<n;r++){ let x = s + Math.round((e-s)*r/(n-1)); const wd = (x - s) % 7; x += wd <= 1 ? -wd : wd <= 4 ? 3 - wd : 7 - wd; if(x < last + 3) x = last + 3 + ((last + 3 - s) % 7 === 0 || (last + 3 - s) % 7 === 3 ? 0 : 0); out.push(x); last = x; }
+  return out;
 }
 function syncLeague(d, L, frac){
   const target = Math.min(L.fixtures.length, Math.floor(frac * L.fixtures.length + 1e-6));
   for(let r=0; r<target; r++){ if(L.results[r]) continue;
-    L.results[r] = L.fixtures[r].map(g=>{ const sc = simScore(d, g[0], g[1]); creditMatch(d, 'L:'+L.key, g, sc); return sc; }); }
+    L.results[r] = L.fixtures[r].map(g=>{ const sc = simScore(d, g[0], g[1]); creditMatch(d, 'L:'+L.key, g, sc); return sc; });
+    if(typeof roundNews==='function' && !d.w.worldDone) roundNews(d, L, r); }
 }
 function syncLeagues(d){
   const w = d.w, day = w.date || 0;
@@ -478,26 +519,25 @@ function worldNewSeason(d){
   if(d.level!=='base'){
     const cdb = cupOf(d,'cdb'), nat = cupOf(d,'natcup'), natCup = {}; if(nat) natCup[myTeam(d).cc] = nat.champion;
     w.qual = qualifyFrom(d, T, {brCopa:cdb&&cdb.champion, brCopaVice:cdb&&cdb.runnerUp, lib:champOf('lib'), sula:champOf('sula'), ucl:champOf('ucl'), uel:champOf('uel'), natCup});
-    // acesso e rebaixamento no Brasil (Série C: os 2 primeiros de cada quadrangular sobem)
-    const q = cupOf(d,'quad'); let upC = T['br-c'].slice(0,4);
+    // acesso e rebaixamento em todas as divisões de cada país (Série C: os 2 primeiros de cada quadrangular sobem)
+    const q = cupOf(d,'quad'); let upC = T['br-c'] ? T['br-c'].slice(0,4) : [];
     if(q && q.stages[0].done){ upC = []; [0,1].forEach(gi=>groupTable(d, q.stages[0], gi).slice(0,2).forEach(r=>upC.push(r.t.id))); }
-    const A = w.leagues['br-a'], B = w.leagues['br-b'], C = w.leagues['br-c'];
-    const downA = T['br-a'].slice(-4), upB = T['br-b'].slice(0,4), downB = T['br-b'].slice(-4), downC = T['br-c'].slice(-2);
     const move = (ids, from, to) => ids.forEach(id=>{ const i = from.teams.findIndex(t=>t.id===id); if(i<0) return; const t = from.teams.splice(i,1)[0]; t.lk = to.key; to.teams.push(t); });
-    move(downA, A, B); move(upB, B, A); move(downB, B, C); move(upC, C, B);
-    downC.forEach(id=>{ const i = C.teams.findIndex(t=>t.id===id); if(i>=0) C.teams.splice(i,1); });
+    const moves = [];
+    Object.keys(w.leagues).forEach(k=>{ const D = LEAGUE_DEFS[k]; if(!D || !D.down || !w.leagues[D.down] || !T[k] || !T[D.down]) return;
+      const n = Math.min(D.nDown || 0, (LEAGUE_DEFS[D.down]||{}).nUp || D.nDown || 0); if(!n) return;
+      const down = T[k].slice(-n), up = (D.down==='br-c' ? upC : T[D.down]).slice(0, n);
+      moves.push([down, w.leagues[k], w.leagues[D.down]], [up, w.leagues[D.down], w.leagues[k]]); });
+    moves.forEach(([ids, a, b])=>move(ids, a, b));
+    // ligas antigas (antes das divisões reais): completa com clubes gerados se faltar alguém
     const usedNames = new Set(Object.values(w.leagues).flatMap(L=>L.teams.map(t=>t.name)));
-    while(C.teams.length < 20){ const f = makeFiller('br', randi(1,2), usedNames); f.lk = 'br-c'; f.str = baseStr(f.rep, d.level); C.teams.push(f); }
-    // ligas de elite de fora: rebaixados saem, sobem clubes novos (playoff: 50%)
-    Object.entries(w.leagues).forEach(([k,L])=>{ if(k.startsWith('br-')) return; const D = LEAGUE_DEFS[k], tb = T[k];
-      const isReal = id => CLUBS.some(c=>c.id===id) || id===d.clubId, cand = tb.slice().reverse().filter(id=>!isReal(id));
-      const out = cand.slice(0, D.nDown + (D.po && Math.random()<.5 ? 1 : 0));   // clubes reais ficam na elite
-      out.forEach(id=>{ if(id===d.clubId) return; const i = L.teams.findIndex(t=>t.id===id); if(i>=0) L.teams.splice(i,1); });
-      while(L.teams.length < D.size){ const f = makeFiller(D.cc, randi(2,3), usedNames); f.lk = k; f.str = baseStr(f.rep, d.level); L.teams.push(f); } });
+    Object.entries(w.leagues).forEach(([k,L])=>{ const D = LEAGUE_DEFS[k]; if(!D) return;
+      while(L.teams.length < D.size){ const f = makeFiller(D.cc, randi(1,2), usedNames); f.lk = k; f.str = baseStr(f.rep, d.level); L.teams.push(f); }
+      while(L.teams.length > D.size + 2){ const tb = standingsOf(L).map(r=>r.t.id).reverse(); const id = tb.find(x=>x!==d.clubId && L.teams.find(t=>t.id===x && t.filler)); if(!id) break; L.teams.splice(L.teams.findIndex(t=>t.id===id), 1); } });
     // notícias do seu clube
     const me = d.clubId, myK = Object.keys(w.leagues).find(k=>w.leagues[k].teams.some(t=>t.id===me));
     if(myK && myK!==w.lk){
-      const up = ['br-c','br-b','br-a'].indexOf(myK) > ['br-c','br-b','br-a'].indexOf(w.lk);
+      const up = (LEAGUE_DEFS[myK]||{tier:9}).tier < (LEAGUE_DEFS[w.lk]||{tier:9}).tier;
       news(d, up?'arrow-up':'arrow-down', `${myTeam(d).name} ${up?'conquista o acesso à':'é rebaixado para a'} ${LEAGUE_DEFS[myK].name}.`);
       w.moved = up ? 'up' : 'down'; w.lk = myK;
     } else w.moved = null;

@@ -53,6 +53,15 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Tela de decisão, chute com curva e trocas na parada (v0.42.0)
+- **Tela de decisão própria**: nas chances de gol, a jogada abre numa tela ampliada com o gol grande no alto e os jogadores como botões. O retângulo amarelo saiu.
+  - Arraste o dedo até o gol para chutar: a curva do dedo vira a curva da bola.
+  - O goleiro (um botão) corre para alcançar a bola; quando não chega, é gol.
+  - Toque no companheiro: passe. Dois toques: lançamento. Arraste para o espaço vazio: bola enfiada.
+  - Na falta, um toque no gol também chuta. Pênaltis continuam com a cena dos jogadores desenhados.
+- **Substituições**: trocas pedidas na mesma parada saem juntas. Se uma troca chega quando a outra já está acontecendo, ela espera a próxima bola parada e o jogo recomeça normalmente.
+- **Contrato de produtividade**: o bônus muda com a posição. Atacante e ponta ganham por gol, meias por assistência, defensores e goleiros por jogo sem sofrer gol.
+
 ### Mercado mundial, câmera nos lances e bandeirões (v0.41.0)
 - **Mercado mundial**: a busca olha todos os jogadores de todos os clubes do jogo. Nada aparece antes de escolher um filtro, e o resultado traz todos que se encaixam (40 por vez, com "Mostrar mais").
 - **Novos filtros**: "À venda" (lista de transferências do clube) e "Para empréstimo". Jogadores fora dessas listas continuam negociáveis; quem está à venda sai mais barato e quem está na lista de empréstimo é liberado.

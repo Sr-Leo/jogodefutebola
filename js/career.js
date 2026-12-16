@@ -695,10 +695,16 @@ function postPressQuestions(d, F){
   return qs.slice(0,3);
 }
 
-/* bônus de contrato: por jogo (produtividade) e por gol */
+/* bônus por desempenho conforme a posição: atacante ganha por gol, meia por assistência, defensor e goleiro por jogo sem sofrer gol */
+const BONUS_KIND = {g:{n:'Por gol', s:'por gol', ask:'ganhar por gol marcado'}, a:{n:'Por assistência', s:'por assistência', ask:'ganhar por assistência'}, cs:{n:'Por jogo sem sofrer gol', s:'por jogo sem sofrer gol', ask:'ganhar por jogo sem sofrer gol'}};
+const bonusKind = p => { const r = (p && p.pos) || 'MC'; return ['ATA','SA','PD','PE','CA'].includes(r) ? 'g' : ['MEI','MC','ME','MD'].includes(r) ? 'a' : 'cs'; };
+const bonusOf = (p, c) => BONUS_KIND[(c && c.bKind) || bonusKind(p)];
+/* bônus de contrato: por jogo (produtividade) e pelo objetivo da posição */
 function payBonuses(d, M){
-  let tot = 0;
-  M.played.forEach(id=>{ const p = pById(d,id); if(!p || !p.ctr) return; tot += (p.ctr.bApp||0) + (p.ctr.bGoal||0)*(M.goalsBy[id]||0); });
+  let tot = 0; const oi = M.home ? 1 : 0, conceded = (M.sc||[0,0])[M.home ? 1 : 0];
+  M.played.forEach(id=>{ const p = pById(d,id); if(!p || !p.ctr) return; const k = p.ctr.bKind || bonusKind(p), st = (M.pst||{})[id] || {};
+    const n = k==='g' ? (M.goalsBy[id]||0) : k==='a' ? (st.as||0) : (conceded===0 ? 1 : 0);
+    tot += (p.ctr.bApp||0) + (p.ctr.bGoal||0)*n; });
   if(tot > 0){ d.w.money -= tot; d.w.lastBonus = tot; }
 }
 /* título: bônus de quem tem cláusula */
@@ -837,7 +843,7 @@ function contractSheet(d, p){
   const row = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
   sheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">${posBadge(p.pos)}<div style="flex:1;min-width:0"><h3 style="margin:0">${esc(p.name)}</h3><div class="muted">${p.age} anos • geral ${p.ovr} • moral ${Math.round(p.mor??70)}</div></div></div>
     <div class="card cinfo">${row('Tipo', p.loanIn?'Empréstimo':c.type==='prod'?'Produtividade':'Fixo')}${row('Válido', p.loanIn?`até o fim de ${w.season}`:`até ${ctrEnd(d, c)}`)}${row(c.type==='prod'?'Base/mês':'Salário/mês', moneyM(wageOf(p)))}
-      ${row('Função', roleName(c.role))}${row('Por jogo', c.bApp?moneyM(c.bApp):'—')}${row('Por gol', c.bGoal?moneyM(c.bGoal):'—')}${row('Por título', c.bTitle?moneyM(c.bTitle):'—')}${row('Restam', p.loanIn?'—':`${ml} ${ml===1?'mês':'meses'}`)}${row('Multa rescisória', p.loanIn?'—':moneyM(fine))}</div>
+      ${row('Função', roleName(c.role))}${row('Por jogo', c.bApp?moneyM(c.bApp):'—')}${row(bonusOf(p, c).n, c.bGoal?moneyM(c.bGoal):'—')}${row('Por título', c.bTitle?moneyM(c.bTitle):'—')}${row('Restam', p.loanIn?'—':`${ml} ${ml===1?'mês':'meses'}`)}${row('Multa rescisória', p.loanIn?'—':moneyM(fine))}</div>
     ${p.leaving?`<p class="banwarn">${icon('user-x')} Ele já avisou que sai no fim do contrato. Uma renovação ainda pode mudar isso.</p>`:''}
     ${p.loanIn ? `<p class="muted">Contrato com o ${esc(p.loanIn.from)}. Não pode ser renovado nem rescindido por você.</p><button class="btn-ghost" style="width:100%;margin-top:12px" data-close>Fechar</button>`
     : `<div class="pacts" style="margin-top:12px">

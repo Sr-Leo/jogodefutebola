@@ -249,13 +249,13 @@ function profileTalk(P){
 function negotiate(d, p, opts){
   const w = d.w, P = plyNeg(d, p, opts), exp = P.exp, demand = () => P.D;
   const curWage = p.ctr && p.ctr.wage ? p.ctr.wage : pWage(p);
-  const attacker = ['ATA','SA','PD','PE','MEI'].includes(p.pos);
+  const attacker = ['ATA','SA','PD','PE','MEI'].includes(p.pos), BK = bonusKind(p), BL = BONUS_KIND[BK];
   const pf = P.pf;
-  const st = {type: p.ctr && p.ctr.type==='prod' ? 'prod' : 'fixo', y: opts.loan ? 0 : (p.age>=31 ? 1 : 3), wage: r3(curWage), luvas:0, role:exp, bGoal:false, bTitle:false, rel:false, pTit:false, prom:'', bGoalV: r3(curWage*.12), bTitleV: r3(curWage*2), relV: r3(pValue(p)*2), base: r3(curWage*.55), game: r3(curWage*.13*1.2), goal: r3(curWage*.2*(attacker?1:.6))};
+  const st = {type: p.ctr && p.ctr.type==='prod' ? 'prod' : 'fixo', y: opts.loan ? 0 : (p.age>=31 ? 1 : 3), wage: r3(curWage), luvas:0, role:exp, bGoal:false, bTitle:false, rel:false, pTit:false, prom:'', bGoalV: r3(curWage*.12), bTitleV: r3(curWage*2), relV: r3(pValue(p)*2), base: r3(curWage*.55), game: r3(curWage*.13*1.2), goal: r3(curWage*(BK==='g' ? .2 : BK==='a' ? .16 : .14))};
   let reply = opts.renew && P.I < .3 ? `"${esc(p.name.split(' ')[0])} anda insatisfeito. Vai ser difícil convencê-lo." ${profileTalk(pf)}` : profileTalk(pf), tone = 'info';
   const luvasOpts = [[0,'Sem luvas'],[3,'3 salários'],[6,'6 salários'],[12,'12 salários']];
   const playShare = {imp:.95, tit:.8, rod:.55, res:.3, jov:.4};
-  const gpm = attacker ? 1.6 : ['MC','MD','ME','VOL'].includes(p.pos) ? .6 : .2;
+  const gpm = BK==='g' ? 1.6 : BK==='a' ? 1.1 : 1.2;   // quantas vezes por mês ele bate o objetivo da posição
   const estProd = () => st.base + st.game*4*playShare[st.role] + st.goal*gpm*playShare[st.role];
   const monthly = () => st.type==='prod' ? st.base : st.wage;
   const luv = () => monthly()*st.luvas;
@@ -269,7 +269,7 @@ function negotiate(d, p, opts){
     x.money = (offer/demand() - 1)*2.4*pf.money;
     x.luvas = 2.4*pf.money*Math.pow(pf.luvas, 1.6)*.45*(opts.pre ? 1.4 : 1)*(o.luvas*mon)/(demand()*months);   // luvas valem conforme o gosto dele por dinheiro na mão
     const gk = clamp(o.bGoalV/Math.max(.0001, curWage*.12), 0, 3), tk = clamp(o.bTitleV/Math.max(.0001, curWage*2), 0, 3);
-    x.bonus = o.type==='fixo' ? ((o.bGoal ? (attacker ? .06 : .02)*Math.sqrt(gk) : 0) + (o.bTitle ? .03*Math.sqrt(tk) : 0))*pf.bonus
+    x.bonus = o.type==='fixo' ? ((o.bGoal ? .05*Math.sqrt(gk) : 0) + (o.bTitle ? .03*Math.sqrt(tk) : 0))*pf.bonus
       : ((p.age<=24 ? .05 : p.age>=30 ? -.1 : 0) + (playShare[o.role] - .6)*.25 - (o.base < offer*.4 ? .1 : 0))*pf.bonus;
     const dr = rk(o.role) - rk(exp); x.play = (dr >= 0 ? Math.min(dr,1)*.08 : dr*.3)*pf.play;
     x.sec = opts.loan ? 0 : -Math.abs(o.y - pf.desY)*.07*pf.sec;
@@ -290,14 +290,14 @@ function negotiate(d, p, opts){
       ${st.type==='fixo' ? `<div class="nrow"><span>Salário/mês</span>${moneyInput('wage', st.wage, true)}</div>`
         : `<div class="nrow"><span>Base/mês</span>${moneyInput('base', st.base, true)}</div>
            <div class="nrow"><span>Por jogo</span>${moneyInput('game', st.game, true)}</div>
-           <div class="nrow"><span>Por gol</span>${moneyInput('goal', st.goal, true)}</div>`}
+           <div class="nrow"><span>${BL.n}</span>${moneyInput('goal', st.goal, true)}</div>`}
       ${opts.loan ? '' : `<div class="nrow"><span>Duração</span><div class="stepper sm"><button data-y="-1">−</button><div class="val">${yrsName(st.y)}</div><button data-y="1">+</button></div></div>`}
       <div class="fgrid2">
         ${opts.loan ? '' : `<div><small class="flab">Luvas ${st.luvas ? `(${moneyM(luv())})` : ''}</small><div class="chips" id="luv" data-title="Luvas na assinatura">${luvasOpts.map(([k,v])=>`<button class="chip ${st.luvas===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div></div>`}
         <div><small class="flab">Função no elenco</small><div class="chips" id="rol" data-title="Função no elenco">${CROLES.map(r=>`<button class="chip ${st.role===r.id?'sel':''}" data-v="${r.id}">${r.name}</button>`).join('')}</div></div>
       </div>
-      ${st.type==='fixo' ? `<div class="fgrid2">${tog('bGoal','Bônus por gol', st.bGoal ? 'valor abaixo' : 'desligado')}${tog('bTitle','Bônus por título', st.bTitle ? 'valor abaixo' : 'desligado')}</div>
-        ${st.bGoal ? `<div class="nrow"><span>Por gol</span>${moneyInput('bGoalV', st.bGoalV, true)}</div>` : ''}
+      ${st.type==='fixo' ? `<div class="fgrid2">${tog('bGoal','Bônus '+BL.s, st.bGoal ? 'valor abaixo' : 'desligado')}${tog('bTitle','Bônus por título', st.bTitle ? 'valor abaixo' : 'desligado')}</div>
+        ${st.bGoal ? `<div class="nrow"><span>${BL.n}</span>${moneyInput('bGoalV', st.bGoalV, true)}</div>` : ''}
         ${st.bTitle ? `<div class="nrow"><span>Por título</span>${moneyInput('bTitleV', st.bTitleV, true)}</div>` : ''}` : ''}
       ${opts.loan ? '' : `${tog('rel','Cláusula de saída', st.rel ? 'valor abaixo' : 'sem cláusula')}
         ${st.rel ? `<div class="nrow"><span>Multa de saída</span>${moneyInput('relV', st.relV, true)}</div>` : ''}
@@ -328,7 +328,7 @@ function negotiate(d, p, opts){
     if(pf.tit && !['tit','cont'].includes(st.prom)) gaps.push(['amb', .07*pf.amb]);
     if(pf.rel && st.rel && x.rel < 0) gaps.push(['relv', -x.rel]);
     if(!opts.loan && pf.luvas >= 1.1 && st.luvas < 12) gaps.push(['luvas', .05*pf.luvas]);
-    if(attacker && st.type==='fixo' && !st.bGoal && pf.bonus >= 1.1) gaps.push(['bonus', .04*pf.bonus]);
+    if(st.type==='fixo' && !st.bGoal && pf.bonus >= 1.1) gaps.push(['bonus', .04*pf.bonus]);
     if(x.money < 0) gaps.push(['money', -x.money]);
     gaps.sort((a,b)=>b[1]-a[1]);
     const g = gaps[0] ? gaps[0][0] : 'money';
@@ -339,7 +339,7 @@ function negotiate(d, p, opts){
     if(g==='rel') return {say:`"Ele quer uma cláusula de saída caso um clube maior apareça."`};
     if(g==='amb') return {say:`"${nm} quer ouvir que o clube vai montar um time para brigar por títulos."`};
     if(g==='luvas'){ const L = [3,6,12].find(v=>v > st.luvas && score({...st, luvas:v}) >= 0); return {say: L ? `"Com luvas de ${L} salários ele assina hoje."` : `"Ele quer mais dinheiro na assinatura."`}; }
-    if(g==='bonus') return {say:`"Ele quer ganhar por gol marcado."`};
+    if(g==='bonus') return {say:`"Ele quer ${BL.ask}."`};
     // salário: quanto de fixo faria ele assinar com o resto como está (linear no salário)
     if(st.type==='fixo'){ const s1 = score(), s2 = score({...st, wage: st.wage*1.1 + .001}), slope = (s2 - s1)/(st.wage*.1 + .001);
       if(slope > 0 && Math.random() < .7){ const need = ceilShown(st.wage + (-s1)/slope + .0002); return {say:`"${nm} assina por ${moneyM(need)} por mês."`}; } }
@@ -376,8 +376,8 @@ function negotiate(d, p, opts){
       signFlow(bg, [[0, p.name], [1, d.profile.name]], 'Registrado').then(()=>{
         close(); w.money -= luv(); if(p.neg) delete p.neg[opts.renew ? 'renew' : 'ply'];
         p.ctr = st.type==='prod'
-          ? {type:'prod', y: opts.loan ? 1 : st.y, endMid: !opts.loan && st.y < 1 && (w.date||0) < dayIdx(7,1), wage:r3(st.base), role:st.role, bApp:r3(st.game), bGoal:r3(st.goal), bTitle:0}
-          : {type:'fixo', y: opts.loan ? 1 : st.y, endMid: !opts.loan && st.y < 1 && (w.date||0) < dayIdx(7,1), wage:r3(st.wage), role:st.role, bApp:0, bGoal: st.bGoal ? r3(st.bGoalV) : 0, bTitle: st.bTitle ? r3(st.bTitleV) : 0};
+          ? {type:'prod', y: opts.loan ? 1 : st.y, endMid: !opts.loan && st.y < 1 && (w.date||0) < dayIdx(7,1), wage:r3(st.base), role:st.role, bApp:r3(st.game), bGoal:r3(st.goal), bKind:BK, bTitle:0}
+          : {type:'fixo', y: opts.loan ? 1 : st.y, endMid: !opts.loan && st.y < 1 && (w.date||0) < dayIdx(7,1), wage:r3(st.wage), role:st.role, bApp:0, bGoal: st.bGoal ? r3(st.bGoalV) : 0, bKind:BK, bTitle: st.bTitle ? r3(st.bTitleV) : 0};
         if(st.rel) p.ctr.release = r3(st.relV);
         if(st.prom){ p.ctr.prom = st.prom; p.ctr.promTit = w.season + (opts.pre ? 1 : 0); }
         p.mor = clamp((p.mor??70) + (st.role===exp ? 6 : rk(st.role)>rk(exp) ? 10 : -6), 0, 100);

@@ -302,7 +302,7 @@ function oppSubMinute(d, M){
     if(V && !V.dead){ V.subCeremony(os, L.map(o=>({idx:o.idx, name:o.inn})), T=>{ L.forEach(o=>{ if(o.at) V.setAttrs(os, o.idx, o.at); });
       showHighlight(d, M, 'subs', {team: M.opp.short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }); }
     L.forEach(o=>addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted')); };
-  if(V && !(V.restart && !V.fadeDir && !(V.fade > 0) && !V.celebrate && !V.varCk)){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
+  if(V && (!(V.restart && !V.fadeDir && !(V.fade > 0) && !V.celebrate && !V.varCk) || V.subLate())){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; if(V.restart && V.subLate()) V.deferSubs(); } else show();
 }
 /* trocas feitas no intervalo/comando aparecem uma a uma quando o jogo volta */
 function flushSubBanners(d, M, now){
@@ -318,7 +318,7 @@ function flushSubBanners(d, M, now){
   };
   // como na vida real: a troca só acontece quando a bola sai de jogo (no intervalo, na volta)
   // bola já parada (inclusive durante a troca do adversário): a troca entra na hora, junto
-  if(V && !now && !(V.restart && !V.fadeDir && !(V.fade > 0) && !V.celebrate && !V.varCk)){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
+  if(V && ((!now && !(V.restart && !V.fadeDir && !(V.fade > 0) && !V.celebrate && !V.varCk)) || V.subLate())){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; if(V.restart && V.subLate()) V.deferSubs(); } else show();
 }
 function drawFeed(){ const el=$('#feed'); if(!el||!MATCH) return;
   if(el.classList.contains('ticker')){

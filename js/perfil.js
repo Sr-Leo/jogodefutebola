@@ -100,7 +100,7 @@ function playerSheet(d, p, tab){
     body = `
       <div class="fi-row f3">${ff(p.ctr && p.ctr.type==='prod' ? 'Produtividade' : 'Contrato', p.loanIn ? 'Empréstimo' : p.ctr ? `até ${ctrEnd(d, p.ctr)}` : '—')}${ff('Função', p.ctr ? roleName(p.ctr.role) : '—')}${ff('Salário', `${moneyM(wageOf(p))}/mês`)}</div>
       <div class="fi-row f3">${ff('Perna', info.foot)}${ff('Altura', info.height)}${ff('No clube desde', p.joinS || ensureBackstory(d,p).hist.filter(r=>r.c===me.name).reduce((m,r)=>Math.min(m,r.s), w.season))}</div>
-      ${p.ctr && p.ctr.type==='prod' && !p.loanIn ? `<p class="fi-note">${icon('trending-up')} Base ${moneyM(p.ctr.wage)} + ${moneyM(p.ctr.bApp)} por jogo + ${moneyM(p.ctr.bGoal)} por gol</p>` : ''}
+      ${p.ctr && p.ctr.type==='prod' && !p.loanIn ? `<p class="fi-note">${icon('trending-up')} Base ${moneyM(p.ctr.wage)} + ${moneyM(p.ctr.bApp)} por jogo + ${moneyM(p.ctr.bGoal)} ${bonusOf(p, p.ctr).s}</p>` : ''}
       ${p.ctr && p.ctr.promTit ? `<p class="fi-note">${icon('handshake')} Promessa: ${PROM_TXT[p.ctr.prom || 'tit']} (${p.ctr.promTit})</p>` : ''}
       ${p.ctr && p.ctr.release ? `<p class="fi-note">${icon('door-open')} Cláusula de saída: ${moneyM(p.ctr.release)}</p>` : p.ctr && p.ctr.promTit ? `<p class="fi-note">${icon('trophy')} Prometemos brigar por títulos</p>` : ''}
       <div class="fi-sec">Temporada ${w.season} • todas as competições</div>

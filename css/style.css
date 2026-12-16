@@ -2755,3 +2755,10 @@ img.artimg{display:inline-block;vertical-align:middle}
 .st.sale{background:#2f9e5a;color:#fff}.st.loan{background:#3b7bd6;color:#fff}
 .cs-today{position:relative;overflow:visible}
 .cs-today .flipold{position:absolute;inset:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;background:linear-gradient(180deg,#f4ecd8,#e7dcc0);border-radius:10px;transform-origin:50% 0;pointer-events:none;backface-visibility:hidden}
+.dcscene{position:fixed;inset:0;z-index:900;background:rgba(3,10,6,.94);display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.dc-h{font:800 20px 'Barlow Condensed',sans-serif;color:#ffd65a;letter-spacing:.06em;padding:8px 0 4px;text-align:center}
+.dc-h small{display:block;font:600 11px Barlow,sans-serif;color:#9bb3a2;letter-spacing:.12em;text-transform:uppercase}
+.dcscene canvas{display:block;touch-action:none}
+.dc-t{font:600 12px Barlow,sans-serif;color:#eef2ea;text-align:center;padding:8px 12px 4px;line-height:1.45}
+.dc-bar{width:min(92vw,480px);height:4px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}
+.dc-bar i{display:block;height:100%;width:100%;background:#ffd65a}

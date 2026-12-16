@@ -137,7 +137,7 @@ function buySheet(d, p){
       if(banned(d)){ toast('Transferban: o clube não pode contratar com caixa negativo'); return; }
       if(w.squad.length - swaps.length >= 32){ toast('Elenco cheio (máx. 32)'); return; }
       const upfront = mode==='loan' ? loanFee : pay==='vista' ? cash : pay==='mensal' ? total()/6 : total()/4;
-      if(upfront > w.money + .0005){ toast('Caixa insuficiente'); return; }
+      if(!fitsCash(d, upfront)) return;
       if(!fitsTransfer(d, mode==='loan' ? loanFee : total())) return;
       const r = mode==='loan' ? answerLoan() : answerBuy();
       if(!r.ok){ reply = r.say; tone = r.tone || ''; save(); draw(bg); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
@@ -346,7 +346,7 @@ function negotiate(d, p, opts){
     draw(bg);
     bg.querySelector('[data-close]').onclick = ()=>{ close(); save(); opts.onCancel && opts.onCancel(); opts.onFail && opts.onFail(); };
     bg.querySelector('[data-send]').onclick = ()=>{
-      if(luv() > w.money + .0001){ toast('Caixa insuficiente para as luvas'); return; }
+      if(!fitsCash(d, luv())) return;
       { const share = opts.loan ? (opts.share ?? 100)/100 : 1, now = w.squad.includes(p) ? wageOf(p) : 0;
         if(!fitsWage(d, monthly()*share - now - (opts.freed||0))) return; }
       const r = answer();

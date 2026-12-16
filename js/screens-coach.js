@@ -245,7 +245,7 @@ SCREENS.market = () => {
   const d = draft, w = d.w; d._tt = d._tt || 'mercado';
   const F = d._mfx = Object.assign({pos:'all', age:'all', ovr:'0', price:'all', ctr:'all', sort:'ovr', attr:'all', amin:'0'}, d._mfx||{});
   const aName = k => (PATTR.find(a=>a[0]===k) || GATTR.find(a=>a[0]===k) || [k,k])[1];
-  const tabs = `<div class="seg s4" id="ttab" style="margin-bottom:12px">${[['mercado','search','Mercado'],['clubes','shield','Clubes'],['mov','arrow-left-right','Negócios'],['tec','user-x','Técnicos']].map(([k,ic,n])=>`<button data-t="${k}" class="${d._tt===k?'sel':''}">${icon(ic)} <span>${n}</span></button>`).join('')}</div>`;
+  const tabs = `<div class="seg s5" id="ttab" style="margin-bottom:12px">${[['mercado','search','Mercado'],['obs','star','Observados'],['clubes','shield','Clubes'],['mov','arrow-left-right','Negócios'],['tec','user-x','Técnicos']].map(([k,ic,n])=>`<button data-t="${k}" class="${d._tt===k?'sel':''}">${icon(ic)} <span>${n}</span></button>`).join('')}</div>`;
   let body = '';
   if(d._tt==='mercado'){
     const ageOk = p => F.age==='all' || (F.age==='u21' ? p.age<=21 : F.age==='22' ? p.age>=22&&p.age<=27 : F.age==='28' ? p.age>=28&&p.age<=31 : p.age>=32);
@@ -262,9 +262,11 @@ SCREENS.market = () => {
         <div class="mfg">${ch('mf_pos','Posição',[['all','Todas'],...POSITIONS.map(([k])=>[k,k])],F.pos)}${ch('mf_age','Idade',MF_AGE,F.age)}${ch('mf_ovr','Geral',MF_OVR,F.ovr)}${ch('mf_price','Preço',MF_PRICE,F.price)}${ch('mf_ctr','Contrato',MF_CTR,F.ctr)}${ch('mf_attr','Atributo',[['all','Qualquer'],...PATTR.map(([k,n])=>[k,n]),...GATTR.map(([k,n])=>[k,n+' (GOL)'])],F.attr)}${ch('mf_amin','Atributo mínimo',[['0','Qualquer'],['60','60+'],['70','70+'],['80','80+'],['85','85+']],F.amin)}${ch('mf_sort','Ordenar',[...MF_SORT,['attr','Maior no atributo']],F.sort)}</div></div>
       <div class="mfc">${list.length} ${list.length===1?'jogador encontrado':'jogadores encontrados'}</div>
       ${list.length?list.map(p=>`<button class="prow" data-id="${p.id}">${posBadge(p.pos)}
-        <div class="pi"><b>${esc(p.name)}${p.cy===1?`<span class="st endc">${preOk(d,p)?'PRÉ-CONTRATO':'FIM DE CONTRATO'}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos • ${esc(p.from)}</small><small class="price">Valor ${moneyM(pValue(p))}${F.attr!=='all'?` • ${aName(F.attr)} <b>${av(p)}</b>`:''}</small></div>
+        <div class="pi"><b>${esc(p.name)}${preOk(d,p)?`<span class="st endc">FIM DE CONTRATO</span>`:''}${isWatched(d,p)?`<span class="st watch">${icon('star')}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos • ${esc(p.from)}</small><small class="price">Valor ${moneyM(pValue(p))}${F.attr!=='all'?` • ${aName(F.attr)} <b>${av(p)}</b>`:''}</small></div>
         <div class="ovr">${p.ovr}</div></button>`).join(''):'<p class="empty">Ninguém com esses filtros. Tente afrouxar a busca.</p>'}
       ${(w.precon||[]).length?`<div class="sec-title">Pré-contratos assinados</div>${w.precon.map(p=>`<div class="prow">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><small>Chega do ${esc(p.joinFrom)} em ${w.season+1}</small></div><div class="ovr">${p.ovr}</div></div>`).join('')}`:''}`;
+  } else if(d._tt==='obs'){
+    body = watchListHTML(d);
   } else if(d._tt==='clubes'){
     const lks = Object.keys(w.leagues||{}); d._cl = lks.includes(d._cl) ? d._cl : w.lk;
     const ct = d._mct && teamOf(d, d._mct);
@@ -273,7 +275,7 @@ SCREENS.market = () => {
       body = `<button class="mini" id="clback">${icon('arrow-left')} Clubes</button>
         <div class="card" style="display:flex;gap:12px;align-items:center;margin:10px 0">${crest(ct,44)}<div style="flex:1"><b>${esc(ct.name)}</b><small class="muted" style="display:block">${esc((leagueOfTeam(d,ct.id)||{}).name||'')} • ${ps.length} jogadores</small></div><span class="rate small">${Math.round(teamStr(d,ct))}</span></div>
         <p class="hint" style="margin:0 0 10px">Toque num jogador para ver números e atributos. Nem todo clube quer vender, e nem todo jogador quer vir.</p>
-        ${ps.map(p=>`<button class="prow" data-cid="${p.id}">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}${p.cy===1?`<span class="st endc">${preOk(d,p)?'PRÉ-CONTRATO':'FIM DE CONTRATO'}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos${(p.pos2||[]).length?' • também '+p.pos2.join(', '):''}</small><small class="price">Valor ${moneyM(pValue(p))}</small></div><div class="ovr">${p.ovr}</div></button>`).join('')}`;
+        ${ps.map(p=>`<button class="prow" data-cid="${p.id}">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}${preOk(d,p)?`<span class="st endc">FIM DE CONTRATO</span>`:''}${isWatched(d,p)?`<span class="st watch">${icon('star')}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos${(p.pos2||[]).length?' • também '+p.pos2.join(', '):''}</small><small class="price">Valor ${moneyM(pValue(p))}</small></div><div class="ovr">${p.ovr}</div></button>`).join('')}`;
     } else {
       const L = w.leagues[d._cl];
       body = `${banned(d)?`<p class="banwarn">${icon('ban')} Transferban: o clube está com caixa negativo e não pode contratar.</p>`:''}
@@ -304,6 +306,7 @@ SCREENS.market = () => {
       [['mf_pos','pos'],['mf_age','age'],['mf_ovr','ovr'],['mf_price','price'],['mf_ctr','ctr'],['mf_attr','attr'],['mf_amin','amin'],['mf_sort','sort']].forEach(([id,k])=>{ if($('#'+id)) bindChips('#'+id, v=>{ F[k]=v; refresh(); }); });
       const c = $('#mfclr'); if(c) c.onclick=()=>{ d._mfx = null; refresh(); };
       $$('.prow[data-id]').forEach(b=>b.onclick=()=>scoutSheet(d, w.market.find(p=>String(p.id)===b.dataset.id)));
+      $$('.prow[data-wk]').forEach(b=>b.onclick=()=>{ const p = watchLive(d, b.dataset.wk); if(p) scoutSheet(d, p); });
       if($('#cll')) bindChips('#cll', v=>{ d._cl = v; refresh(); });
       $$('.prow[data-tid]').forEach(b=>b.onclick=()=>{ d._mct = b.dataset.tid; refresh(); });
       const cb = $('#clback'); if(cb) cb.onclick = ()=>{ d._mct = null; refresh(); };
@@ -327,7 +330,7 @@ SCREENS.youth = () => {
       :'<p class="empty">Nenhuma promessa na base. Mande os olheiros!</p>'}`,
     mount(){
       $('#scout').onclick=()=>{
-        if(w.money<cost){ toast('Caixa insuficiente'); return; }
+        if(!fitsCash(d, cost)) return;
         w.money-=cost; w.scoutMonth = monthKey(d);
         const cc = myTeam(d).cc||'br'; w.youth.push(genYouth(cc), genYouth(cc)); save(); refresh(); toast('2 novas promessas encontradas');
       };
@@ -367,7 +370,7 @@ SCREENS.staff = () => {
             return `<button class="row" data-c="${c.id}" style="height:auto;padding:12px 14px"><span style="flex:1;text-align:left"><b>${esc(c.name)}</b><br><span class="stars">${stars(c.lvl)}</span> <small class="sfair ${r<.92?'ok':r>1.1?'bad':''}">${r<.92?'abaixo do mercado':r>1.1?'acima do mercado':'preço de mercado'}</small></span><span style="text-align:right"><b>${moneyM(c.sal)}/mês</b><br><small class="muted">luvas ${moneyM(c.sal*STAFF_LUVAS)}</small></span></button>`; }).join('')}`,
           (bg,close)=>bg.querySelectorAll('[data-c]').forEach(r=>r.onclick=()=>{
             const c = cands.find(x=>x.id===r.dataset.c), luvas = Math.round(c.sal*STAFF_LUVAS*1000)/1000;
-            if(w.money < luvas){ toast(`Caixa insuficiente para as luvas (${moneyM(luvas)})`); return; }
+            if(!fitsCash(d, luvas)) return;
             if(!fitsTransfer(d, luvas)) return;
             if(!fitsWage(d, c.sal)) return;
             w.money -= luvas; spendTransfer(d, luvas); w.staff[role] = {...c, mor:72, wk:0, hiredS:w.season, calmS:w.season};

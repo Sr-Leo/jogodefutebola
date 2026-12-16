@@ -33,7 +33,7 @@ SCREENS.match = () => {
     html:`<div class="m3d m2d ${fieldVert()?'vert':''}" id="m3d">
         <div class="hud"><div class="telao">
             <div class="tl-frame">
-              <div class="tl-top">${esc(M.compName)} • ${esc(M.label)}</div>
+              <div class="tl-top">${esc(M.compName)} • ${esc(M.label)}${typeof weatherOf==='function' ? (o=>` • ${icon(o.ic)} ${o.temp}°`)(weatherOf(d, M)) : ''}</div>
               <div class="tl-t"><span class="tl-c">${crest(H, 26)}</span><b>${esc(H.short)}</b></div>
               <div class="tl-m"><div class="tl-sc" id="sc">${M.sc[0]} - ${M.sc[1]}</div><div class="tl-mn" id="mn">${M.min}'</div></div>
               <div class="tl-t"><span class="tl-c">${crest(A, 26)}</span><b>${esc(A.short)}</b></div>
@@ -52,12 +52,12 @@ SCREENS.match = () => {
       const me = myTeam(d), mySide = M.home?0:1;
       const myNames = M.slots.map(id=>{ const p=pById(d,id); return p?p.name:''; });
       const ost = teamStars(d, M.opp); let oi2 = 0;
-      const oppNames = FORMATIONS[M.oppFormation].map(r=>['ATA','SA','PD','PE','MEI'].includes(r[0]) ? ost[oi2++ % 4] : genName(M.opp.cc||'br').name);
+      const oppNames = (d.level!=='base' && typeof realLineupNames==='function' && realLineupNames(M.opp.id, FORMATIONS[M.oppFormation].map(r=>r[0]))) || FORMATIONS[M.oppFormation].map(r=>['ATA','SA','PD','PE','MEI'].includes(r[0]) ? ost[oi2++ % 4] : genName(M.opp.cc||'br').name);
       M.oppNames = oppNames;
       const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, instr:M.slots.map((id,i)=>instrOf(d, id, FORMATIONS[M.formation][i][0])), attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
       altTicker(M);
       try {
-        VIEW = new View2D($('#m3d'), { vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, title:`${M.compName} • ${M.label}`, crowd: crowdOf(d, M),
+        VIEW = new View2D($('#m3d'), { vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, weather: typeof weatherOf==='function' ? weatherOf(d, M) : null, title:`${M.compName} • ${M.label}`, crowd: crowdOf(d, M),
           idOf: p => p.side===mySide ? M.slots[p.idx] : null,
           onCarrier: p => {},
           onGoal: (side, name) => { const el=$('#gban'); if(!el) return; const mine = side===mySide;
@@ -69,6 +69,7 @@ SCREENS.match = () => {
           onVar: (stage, o) => showVar(d, M, stage, o, mySide) });
       } catch(e){ console.error(e); M.noGL = true; return; }
       M.view = VIEW; VIEW.timeScale = SPEEDS[M.speed].ts; VIEW.paused = M.paused;
+      if(typeof start3D==='function') start3D(d, M, VIEW);
       if(M.min===0 && !M.introDone){ M.introDone = true; VIEW.startIntro(); }
       drawFeed(); drawControls();
       if(M.over) return;
@@ -114,7 +115,7 @@ function preMatchHTML(d, fx){
     const aux = d.w.staff.aux;
     return `<div class="card pre">
       <div class="kpis"><div><small>Seu time</small><b>${r}</b></div><div><small>Adversário</small><b>${o}</b></div><div><small>Mando</small><b>${fx.home?'Casa':'Fora'}</b></div></div>
-      ${(H=>H && H.stadium ? `<p class="pre-stad">${icon('map-pin')} ${esc(H.stadium)}</p>` : '')(fx.home ? myTeam(d) : fx.opp)}
+      ${(H=>H && H.stadium ? `<p class="pre-stad">${icon('map-pin')} ${esc(H.stadium)}${typeof weatherOf==='function' ? ' ' + wxChip(weatherOf(d, MATCH)) : ''}</p>` : '')(fx.home ? myTeam(d) : fx.opp)}
       <p class="muted" style="margin:10px 0">${d.w.lineup.formation} • ${(COACH_STYLES.find(s=>s.id===d.w.lineup.style)||COACH_STYLES[0]).name}${aux?` • ${icon('brain')} ${esc(aux.name)} vai ler o jogo`:' • Sem auxiliar técnico (sem dicas)'}</p>
       <button class="mini" id="adj">${icon('layout-grid')} Ajustar escalação</button></div>`;
   }
@@ -276,7 +277,7 @@ function oppSubMinute(d, M){
     if(V && !V.dead){ V.subCeremony(os, L.map(o=>({idx:o.idx, name:o.inn})), T=>{ L.forEach(o=>{ if(o.at) V.setAttrs(os, o.idx, o.at); });
       showHighlight(d, M, 'subs', {team: M.opp.short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }); }
     L.forEach(o=>addEv(M,'arrow-left-right',`${esc(M.opp.short)}: sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'muted')); };
-  if(V){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
+  if(V && !(V.restart && !V.fadeDir && !(V.fade > 0) && !V.celebrate && !V.varCk)){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
 }
 /* trocas feitas no intervalo/comando aparecem uma a uma quando o jogo volta */
 function flushSubBanners(d, M, now){
@@ -291,7 +292,8 @@ function flushSubBanners(d, M, now){
     L.forEach(o=>addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'));
   };
   // como na vida real: a troca só acontece quando a bola sai de jogo (no intervalo, na volta)
-  if(V && !now){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
+  // bola já parada (inclusive durante a troca do adversário): a troca entra na hora, junto
+  if(V && !now && !(V.restart && !V.fadeDir && !(V.fade > 0) && !V.celebrate && !V.varCk)){ const prev = V.onBallOut; V.onBallOut = ()=>{ if(prev) prev(); show(); }; } else show();
 }
 function drawFeed(){ const el=$('#feed'); if(!el||!MATCH) return;
   if(el.classList.contains('ticker')){

@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.38.0';
+const APP_VERSION = '0.39.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -131,7 +131,7 @@ const moneyM = v => { const c = curOf(); v *= c.rate; const s = v<0?'-':''; v=Ma
 /* dinheiro pessoal em € mil */
 const moneyK = v => { const c = curOf(); v *= c.rate; return v>=1000 ? `${c.sym} ${(v/1000).toFixed(2).replace('.',',')} mi` : `${c.sym} ${Math.round(v)} mil`; };
 
-function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; $('#app').appendChild(t); setTimeout(()=>t.remove(),2700); }
+function toast(msg, ms){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; $('#app').appendChild(t); setTimeout(()=>t.remove(),ms||2700); }
 
 /* Folha inferior (bottom sheet) genérica */
 function sheet(html, onMount, cls=''){

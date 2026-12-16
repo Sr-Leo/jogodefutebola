@@ -67,10 +67,16 @@ function scoutSheet(d, p){
     <div class="sec-title">POSIÇÕES</div>
     <div class="posrow">${posBadge(p.pos)}<small>principal</small>${(p.pos2||[]).map(r=>posBadge(r)).join('')}</div>
     <div class="sec-title">ATRIBUTOS</div>${attrsHTML(p)}
-    <button class="btn-next" style="width:100%;margin-top:14px" data-offer>${icon('pen-line')} Fazer proposta</button>
+    ${preOk(d, p) ? `<div class="endcbox">${icon('file-signature')}<div><b>Fim de contrato</b><small>Faltam menos de 6 meses de contrato com o ${esc(p.from||'clube')}. Dá para acertar um pré-contrato direto com ele.</small></div></div>
+      <button class="btn-next" style="width:100%;margin-top:12px" data-pre>${icon('file-signature')} Fazer pré-contrato <small style="display:block;font-weight:500;opacity:.8">chega sem custo em ${w.season+1}</small></button>
+      <button class="btn-ghost" style="width:100%;margin-top:8px" data-offer ${w.window ? '' : 'disabled'}>${icon('coins')} Comprar agora do ${esc(p.from||'clube')}${w.window ? '' : ' • janela fechada'}</button>`
+    : `<button class="btn-next" style="width:100%;margin-top:14px" data-offer>${icon('pen-line')} Fazer proposta</button>`}
+    <button class="btn-ghost" style="width:100%;margin-top:10px" data-watch>${icon('star')} ${isWatched(d, p) ? 'Remover dos observados' : 'Observar jogador'}</button>
     <button class="btn-ghost" style="width:100%;margin-top:10px" data-close>Fechar</button>`,
   (bg, close)=>{
     bg.querySelector('[data-close]').onclick = close;
-    bg.querySelector('[data-offer]').onclick = ()=>{ close(); setTimeout(()=>marketPick(d, p), 280); };
+    bg.querySelector('[data-offer]').onclick = ()=>{ close(); setTimeout(()=>buySheet(d, p), 280); };
+    const pr = bg.querySelector('[data-pre]'); if(pr) pr.onclick = ()=>{ close(); setTimeout(()=>preSign(d, p), 280); };
+    bg.querySelector('[data-watch]').onclick = ()=>{ toggleWatch(d, p); close(); try { refresh(); } catch(e){} };
   });
 }

@@ -106,3 +106,13 @@ function realSquad(teamId, n){
   lookFor = function(p){ const L = _lf(p); if(p.num) L.number = p.num; const afro = ['NG','AO','CI','SN','GH','CM','ML','CD','CG','GN','GW','CV','GA','BF','ZA','ZM','ZW','MZ','KE','GM','SL','LR','TG','BJ','JM','HT','SR','CW','UG','ET','SD','GQ','BI','RW','TZ'].includes(String(p.nat||'').toUpperCase());
     if(afro){ const h = hashId(p.id); L.skin = SKINS[3 + (h % 3)] || L.skin; } return L; };
 }
+/* escalação do adversário com os nomes reais, posição por posição */
+function realLineupNames(teamId, roles){
+  const R = realRows(teamId); if(!R) return null;
+  const NEAR = {GOL:['GOL'], ZAG:['ZAG','VOL'], LD:['LD','MD','ZAG'], LE:['LE','ME','ZAG'], VOL:['VOL','MC','ZAG'], MC:['MC','VOL','MEI'], MEI:['MEI','MC','SA'],
+    MD:['MD','PD','LD','MC'], ME:['ME','PE','LE','MC'], PD:['PD','MD','PE','SA','ATA'], PE:['PE','ME','PD','SA','ATA'], SA:['SA','ATA','MEI'], ATA:['ATA','SA','PD','PE']};
+  const used = new Set();
+  return roles.map(r=>{ const ps = NEAR[r] || [r];
+    for(const q of ps){ const row = R.find(x=>!used.has(x[0]) && (x[1]===q || String(x[2]).split('/').includes(q))); if(row){ used.add(row[0]); return row[0]; } }
+    const row = R.find(x=>!used.has(x[0]) && x[1]!=='GOL'); if(row){ used.add(row[0]); return row[0]; } return genName('br').name; });
+}

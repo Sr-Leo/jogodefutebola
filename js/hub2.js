@@ -4,24 +4,25 @@
    ========================================================= */
 
 /* ---------- calendário em carrossel ---------- */
+/* carrossel dia a dia: todos os dias aparecem, os dias com compromisso ganham cartão maior */
 function calStripItems(d){
-  const w = d.w, out = [];
-  for(let i = w.ci; i < (w.cal||[]).length && out.length < 8; i++){
-    const e = w.cal[i];
-    if(e.type==='end'){ out.push(e); break; }
-    if(isStop(d, e) && calShown(d, e)) out.push(e);
-  }
+  const w = d.w, cal = w.cal || [], ev = new Map();
+  for(let i = w.ci; i < cal.length; i++){ const e = cal[i]; if((e.type==='end' || (isStop(d, e) && calShown(d, e))) && !ev.has(e.day)) ev.set(e.day, e); if(ev.size > 3 && e.day > (w.date||0) + 30) break; }
+  const next = [...ev.keys()].filter(x=>x >= (w.date||0)).sort((a,b)=>a-b)[0] ?? (w.date||0);
+  const out = [], last = Math.max(next + 6, (w.date||0) + 10);
+  for(let day = (w.date||0); day <= last && out.length < 34; day++) out.push({day, e: ev.get(day) || null});
   return out;
 }
-function calCard(d, e, k){
-  const w = d.w, f = fmtDate(d, e.day), I = evInfo(d, e), days = e.day - (w.date||0);
-  const when = k===0 ? (days<=0 ? 'Hoje' : days===1 ? 'Amanhã' : `Em ${days} dias`) : `${f.wd} ${f.dd} ${f.mm}`;
-  const body = I.H ? `<div class="cs-m">${crest(I.H, k===0?30:22)}<b>${I.res ? resTxt(I.res) : 'x'}</b>${crest(I.A, k===0?30:22)}</div>
+function calCard(d, it, k){
+  const w = d.w, e = it.e, day = it.day, f = fmtDate(d, day);
+  if(!e) return `<div class="cs-day ${k===0?'today':''}" data-day="${day}"><small>${f.wd}</small><b>${f.dd}</b><small>${f.mm}</small></div>`;
+  const I = evInfo(d, e), days = day - (w.date||0);
+  const when = days<=0 ? 'Hoje' : days===1 ? 'Amanhã' : `${f.wd} ${f.dd} ${f.mm}`;
+  const body = I.H ? `<div class="cs-m">${crest(I.H, 22)}<b>${I.res ? resTxt(I.res) : 'x'}</b>${crest(I.A, 22)}</div>
       <div class="cs-n"><span>${esc(I.H.short)}</span><span>${esc(I.A.short)}</span></div>`
     : `<div class="cs-ic">${icon(I.icon)}</div><div class="cs-t">${esc(I.text||'')}</div>`;
-  return `<div class="cs-card ${evCls(d,e)} ${k===0?'now':''}" data-ev="${e.id||''}">
-    <div class="cs-w">${k===0 ? `<i>Próximo</i>` : ''}${esc(when)}</div>
-    <div class="cs-c">${esc(I.comp)}</div><div class="cs-ti">${esc(I.title)}</div>${body}</div>`;
+  return `<div class="cs-card ${evCls(d,e)} ${k===0?'now':''}" data-day="${day}" data-ev="${e.id||''}">
+    <div class="cs-w">${esc(when)}</div><div class="cs-c">${esc(I.comp)}</div><div class="cs-ti">${esc(I.title)}</div>${body}</div>`;
 }
 function calToday(d, day){
   const t = dateOf(d.w.season, day);
@@ -42,21 +43,21 @@ function calCarousel(d){
 function flipDate(d, from, to){
   return new Promise(res=>{
     const tr = document.getElementById('cstrack'), dp = document.getElementById('dpage');
-    if(!tr || !tr.animate || (typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return res();
-    const c0 = tr.children[0], c1 = tr.children[1];
-    const dx = c0 && c1 ? c1.offsetLeft - c0.offsetLeft : (c0 ? c0.offsetWidth + 8 : 140);
-    const dur = 620;
-    const a = tr.animate([{transform:'translateX(0)'}, {transform:`translateX(${-dx}px)`}], {duration:dur, easing:'cubic-bezier(.55,.05,.25,1)', fill:'forwards'});
-    if(c0) c0.animate([{opacity:1, transform:'scale(1)'}, {opacity:.15, transform:'scale(.9)'}], {duration:dur, fill:'forwards'});
-    if(c1) c1.animate([{transform:'scale(1)'}, {transform:'scale(1.04)'}, {transform:'scale(1)'}], {duration:dur, delay:dur*.5});
-    // o dia corre junto
-    if(dp && to > from){ const n = Math.min(to-from, 10); let i = 0;
-      const tick = ()=>{ i++; dp.innerHTML = calToday(d, Math.round(from + (to-from)*i/n)); if(i < n) setTimeout(tick, dur/n); };
-      setTimeout(tick, dur/n); }
-    a.onfinish = ()=>setTimeout(res, 80);
+    if(!tr || !tr.animate || to <= from || (typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return res();
+    const c0 = tr.querySelector(`[data-day="${from}"]`) || tr.children[0], c1 = tr.querySelector(`[data-day="${to}"]`);
+    const dx = c1 && c0 ? c1.offsetLeft - c0.offsetLeft : (to-from)*62;
+    const n = to - from, dur = clamp(n*170, 550, 2600);
+    // passa por todos os dias, um por um, e desacelera ao chegar
+    const a = tr.animate([{transform:'translateX(0)'}, {transform:`translateX(${-dx}px)`}], {duration:dur, easing:'cubic-bezier(.35,.0,.25,1)', fill:'forwards'});
+    if(c1) c1.animate([{transform:'scale(1)'}, {transform:'scale(1.05)'}, {transform:'scale(1)'}], {duration:420, delay:dur*.85});
+    let i = 0; const t0 = performance.now();
+    const tick = ()=>{ const k = Math.min(1, (performance.now() - t0)/dur), e = 1 - Math.pow(1 - k, 2.2), day = Math.round(from + n*e);
+      if(dp && day !== i){ i = day; dp.innerHTML = calToday(d, day); dp.animate && dp.animate([{transform:'translateY(-4px)', opacity:.4}, {transform:'none', opacity:1}], {duration:120}); }
+      tr.querySelectorAll('.cs-day.pass').forEach(()=>{}); if(k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    a.onfinish = ()=>setTimeout(res, 120);
   });
 }
-
 /* ---------- jornal esportivo ---------- */
 function wnews(d){ return d.w.wnews = d.w.wnews || []; }
 function headline(d, h){

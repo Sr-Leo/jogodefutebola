@@ -53,6 +53,16 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Partida em 3D, clima e mercado (v0.39.0)
+- Partida em 3D (botão 3D na partida): mesma simulação, com bonecos animados pelo pacote Universal Animation Library (Quaternius, CC0): parado, andando, trotando e correndo conforme a velocidade, sem patinar; chute e passe com recuo, contato e acompanhamento da perna; carrinho, mergulho do goleiro, queda na falta e comemoração. Três câmeras: TV, atrás do gol e aérea.
+- Clima dinâmico por país e época do ano: sol, nublado, chuva, temporal com relâmpagos, neblina e neve (bola laranja), no campo 2D e no 3D, na pré-partida e no telão.
+- Correções: troca pedida durante a troca do adversário entra junto (o jogo não trava mais); cara a cara sempre termina em finalização; falta marcada no momento do contato e no lugar certo (dentro da área é pênalti); bandeirões e mosaico não ficam atrás do telão.
+- Adversários com os nomes reais dos jogadores na partida.
+- Calendário em carrossel passa por todos os dias até o próximo compromisso.
+- Fim de contrato: a ficha mostra o aviso e oferece pré-contrato (chega de graça na próxima temporada) ou compra imediata com a janela aberta.
+- Observados: salve jogadores e acompanhe contrato, mercado e vendas, com avisos nas mensagens.
+- Finanças livres: compras e salários acima do orçamento só geram alerta (confirmando de novo, o negócio sai e as consequências vêm depois).
+
 ### Mundo real: clubes, estádios, jogadores e divisões (v0.38.0)
 - 574 clubes reais em 29 divisões: Brasil (Séries A, B, C e D), Inglaterra (Premier, Championship, League One e League Two), Espanha, Itália, Alemanha, França, Portugal, Argentina e Uruguai com 3 divisões cada; acesso e rebaixamento entre todas elas.
 - Nomes, cores e estádios reais; competições com os nomes reais (Premier League, LaLiga, FA Cup, Copa del Rey, DFB-Pokal, UEFA Champions League…).

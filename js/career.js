@@ -64,10 +64,23 @@ function budgetFor(d){
 function bud(d){ const w = d.w; if(!w.bud || w.bud.s !== w.season){ w.bud = budgetFor(d); if(w.prizeCarry){ w.bud.tr = Math.round((w.bud.tr + w.prizeCarry*.4)*1000)/1000; w.prizeCarry = 0; } } return w.bud; }
 const wageRoom = d => bud(d).sal - payroll(d);
 /* cabe na folha? (extra = aumento mensal que a contratação/renovação traz) */
+/* finanças livres: o jogo só alerta; confirmar de novo segue em frente (e as consequências vêm depois) */
+let _riskOk = null;
+function riskConfirm(key, msg){
+  const now = Date.now();
+  if(_riskOk && _riskOk.key === key && now - _riskOk.t < 8000){ _riskOk = null; return true; }
+  _riskOk = {key, t: now};
+  toast(`${msg} Toque de novo para confirmar mesmo assim.`, 4200);
+  return false;
+}
 function fitsWage(d, extra){ if(extra <= .0005) return true; const r = wageRoom(d);
-  if(extra > r + .0005){ toast(`Estoura o teto salarial: sobra ${moneyM(Math.max(0,r))}/mês e isso pede ${moneyM(extra)}/mês. Ajuste o orçamento em Finanças.`); return false; } return true; }
+  if(extra <= r + .0005) return true;
+  return riskConfirm('w|' + Math.round(extra*1e6), `Atenção: a folha passa do teto em ${moneyM(extra - Math.max(0, r))}/mês. Isso pesa nas finanças e a diretoria pode reagir.`); }
 function fitsTransfer(d, amount){ const b = bud(d);
-  if(amount > b.tr + .0005){ toast(`Verba de transferência insuficiente: ${moneyM(Math.max(0,b.tr))} disponíveis. Ajuste o orçamento em Finanças.`); return false; } return true; }
+  if(amount <= b.tr + .0005) return true;
+  return riskConfirm('t|' + Math.round(amount*1e6), `Atenção: ${moneyM(amount)} passa da verba de transferências (${moneyM(Math.max(0, b.tr))}). O caixa pode ficar negativo, com risco de transferban e de perder o cargo.`); }
+function fitsCash(d, amount){ if(amount <= d.w.money + .0005) return true;
+  return riskConfirm('c|' + Math.round(amount*1e6), `Atenção: o caixa (${moneyM(d.w.money)}) não cobre ${moneyM(amount)}. O clube ficará no vermelho.`); }
 const spendTransfer = (d, v) => { const b = bud(d); b.tr = Math.round(Math.max(0, b.tr - v)*1000)/1000; };
 const addTransfer = (d, v) => { const b = bud(d); b.tr = Math.round((b.tr + v)*1000)/1000; };
 function startersAvg(d){ const ids = d.w.lineup.slots.filter(Boolean); return ids.length ? ids.reduce((s,id)=>s+(pById(d,id)||{ovr:60}).ovr,0)/ids.length : myTeam(d).str; }
@@ -111,6 +124,7 @@ function preSign(d, p){
 /* tocar num jogador do mercado: com menos de 6 meses de contrato, escolhe entre pré-contrato (só com ele) ou compra agora */
 function marketPick(d, p){
   if(!preOk(d, p)) return buySheet(d, p);
+  if(typeof scoutSheet==='function' && !p._fromFicha) return scoutSheet(d, p);   // fim de contrato: abre a ficha com as duas opções
   sheet(`<h3>${icon('file-signature')} ${esc(p.name.toUpperCase())}</h3>
     <p class="muted" style="margin:-4px 0 12px">O contrato com o ${esc(p.from)} termina em menos de 6 meses. Você pode acertar direto com ele, sem negociar com o clube.</p>
     <button class="opt" data-k="pre"><b>${icon('file-signature')} Pré-contrato</b><small>Negocia só com o jogador • chega sem custo de transferência em ${d.w.season+1}</small></button>
@@ -207,7 +221,7 @@ function answerMsg(d, m, i){
       else done('Convite recusado.');
       break;
     case 'loanopt':
-      if(i===0){ if(w.money < p.loanIn.buy){ toast('Caixa insuficiente'); return; } if(!fitsTransfer(d, p.loanIn.buy)) return; spendTransfer(d, p.loanIn.buy); w.money -= p.loanIn.buy; news(d,'pen-line',`${p.name} é comprado em definitivo por ${moneyM(p.loanIn.buy)}.`); delete p.loanIn; p.ctr.y = 3; done('Compra efetivada.'); }
+      if(i===0){ if(!fitsCash(d, p.loanIn.buy)) return; if(!fitsTransfer(d, p.loanIn.buy)) return; spendTransfer(d, p.loanIn.buy); w.money -= p.loanIn.buy; news(d,'pen-line',`${p.name} é comprado em definitivo por ${moneyM(p.loanIn.buy)}.`); delete p.loanIn; p.ctr.y = 3; done('Compra efetivada.'); }
       else { p.loanIn.back = true; done('Ele volta ao clube de origem no fim da temporada.'); }
       break;
     case 'renew':

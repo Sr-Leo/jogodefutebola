@@ -1279,8 +1279,50 @@ class View2D {
       t.fillStyle = 'rgba(0,0,0,.25)'; t.fillRect(0,0,bw,bh);
       const img = new Image(), sz = bh*.9, me = {c1:home.c1, c2:home.c2, short: C.short||'', name: C.name||''};
       img.onload = ()=>{ t.drawImage(img, bw/2 - sz*.43, bh*.05, sz*.87, sz); };
-      try { img.src = (typeof ART!=='undefined' && C.id && ART.crest[C.id]) ? ART.crest[C.id] : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(crest(me, 100).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); } catch(e){} }
+      try { img.src = (typeof ART!=='undefined' && C.id && ART.crest[C.id]) ? ART.crest[C.id] : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(crest(me, 100).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); } catch(e){}
+      if(T.text && bw > bh*2.4){ t.fillStyle = ink(home.c1); t.textAlign = 'center'; t.textBaseline = 'middle'; fit(T.text, (bw - sz)/2 - 8, Math.round(bh*.36)); t.fillText(T.text, bw*.2, bh/2); t.fillText(T.text, bw*.8, bh/2); } }
+    else if(T.t==='name'){
+      t.fillStyle = home.c2; t.fillRect(0, 0, bw, bh); t.fillStyle = home.c1; t.fillRect(0, bh*.1, bw, bh*.8);
+      t.fillStyle = ink(home.c1); t.textAlign = 'center'; t.textBaseline = 'middle'; fit(T.text||'', bw*.92, Math.round(bh*.62)); t.fillText(T.text||'', bw/2, bh/2 + 1); }
+    else if(T.t==='stars'){
+      t.fillStyle = home.c1; t.fillRect(0, 0, bw, bh); t.fillStyle = home.c2; t.fillRect(0, bh*.46, bw, bh*.08);
+      const n = T.n || 3, r = Math.min(bh*.17, bw/(n*3)); t.fillStyle = '#f5c542';
+      for(let q=0;q<n;q++) this.star(t, bw/2 + (q - (n-1)/2)*r*2.6, bh*.25, r);
+      t.fillStyle = ink(home.c1); t.textAlign = 'center'; t.textBaseline = 'middle'; fit(T.text||'', bw*.9, Math.round(bh*.34)); t.fillText(T.text||'', bw/2, bh*.76); }
+    else if(T.t==='trophy'){
+      t.fillStyle = home.c1; t.fillRect(0, 0, bw, bh); t.fillStyle = 'rgba(0,0,0,.18)'; t.fillRect(0, 0, bw, bh);
+      const cx = bh*.6, s0 = bh*.8; this.cup(t, cx, bh*.1, s0); if(bw > bh*3) this.cup(t, bw - cx, bh*.1, s0);
+      t.fillStyle = ink(home.c1); t.textAlign = 'center'; t.textBaseline = 'middle'; fit(T.text||'', bw - bh*2.6, Math.round(bh*.46)); t.fillText(T.text||'', bw/2, bh/2 + 1); }
+    else if(T.t==='mascot'){
+      t.fillStyle = home.c1; t.fillRect(0, 0, bw, bh); t.fillStyle = home.c2; t.fillRect(0, 0, bw, bh*.08); t.fillRect(0, bh*.92, bw, bh*.08);
+      this.mascot(t, T.k||0, bh*.62, bh/2, bh*.86, isLight(home.c1) ? '#151515' : '#fff', home.c1);
+      if(bw > bh*2){ t.fillStyle = ink(home.c1); t.textAlign = 'left'; t.textBaseline = 'middle'; fit(T.text||'', bw - bh*1.4, Math.round(bh*.44)); t.fillText(T.text||'', bh*1.25, bh/2 + 1); } }
     return cv;
+  }
+  star(t, x, y, r){ t.beginPath(); for(let i=0;i<10;i++){ const a = -Math.PI/2 + i*Math.PI/5, rr = i%2 ? r*.45 : r; t.lineTo(x + Math.cos(a)*rr, y + Math.sin(a)*rr); } t.closePath(); t.fill(); }
+  cup(t, cx, y, h){   // taça genérica: copa, alças, haste e base
+    const w = h*.62, gd = t.createLinearGradient(cx - w/2, 0, cx + w/2, 0); gd.addColorStop(0, '#b8860b'); gd.addColorStop(.45, '#ffe07a'); gd.addColorStop(1, '#a87a0a');
+    t.fillStyle = gd; t.strokeStyle = gd; t.lineWidth = h*.06;
+    t.beginPath(); t.moveTo(cx - w/2, y); t.lineTo(cx + w/2, y); t.quadraticCurveTo(cx + w*.45, y + h*.5, cx, y + h*.55); t.quadraticCurveTo(cx - w*.45, y + h*.5, cx - w/2, y); t.fill();
+    t.beginPath(); t.arc(cx - w*.5, y + h*.18, h*.13, Math.PI*.5, Math.PI*1.5); t.stroke(); t.beginPath(); t.arc(cx + w*.5, y + h*.18, h*.13, -Math.PI*.5, Math.PI*.5); t.stroke();
+    t.fillRect(cx - h*.05, y + h*.55, h*.1, h*.2); t.fillRect(cx - w*.32, y + h*.75, w*.64, h*.08); t.fillRect(cx - w*.4, y + h*.83, w*.8, h*.1);
+  }
+  mascot(t, k, cx, cy, s, col, bg){   // mascotes genéricos desenhados aqui: águia, leão e lobo
+    t.save(); t.translate(cx, cy); t.fillStyle = col; t.strokeStyle = col; const u = s/10;
+    if(k===0){ // águia de asas abertas
+      t.beginPath(); t.moveTo(0, -u*1.5); for(const sd of [-1, 1]){ t.lineTo(sd*u*1.4, -u*1.8); for(let f=0; f<4; f++){ t.lineTo(sd*u*(2.4 + f*.9), -u*(3.6 - f*.4)); t.lineTo(sd*u*(2.2 + f*.9), -u*(2.2 - f*.6)); } t.lineTo(sd*u*1.2, u*.6); t.lineTo(0, -u*1.5); } t.fill();
+      t.beginPath(); t.ellipse(0, u*.6, u*1.1, u*2.4, 0, 0, Math.PI*2); t.fill(); t.beginPath(); t.arc(0, -u*2.4, u*1, 0, Math.PI*2); t.fill();
+      t.fillStyle = '#f5c542'; t.beginPath(); t.moveTo(u*.6, -u*2.6); t.lineTo(u*1.7, -u*2.2); t.lineTo(u*.6, -u*1.9); t.fill();
+      t.beginPath(); t.moveTo(-u*1.1, u*2.8); t.lineTo(0, u*4.2); t.lineTo(u*1.1, u*2.8); t.fillStyle = col; t.fill(); }
+    else if(k===1){ // leão: juba em pontas e rosto
+      t.beginPath(); for(let i=0;i<18;i++){ const a = i*Math.PI/9, rr = i%2 ? u*3.4 : u*4.4; t.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); } t.closePath(); t.fill();
+      t.fillStyle = bg; t.beginPath(); t.arc(0, u*.3, u*2.4, 0, Math.PI*2); t.fill();
+      t.fillStyle = col; t.beginPath(); t.arc(-u*.9, -u*.3, u*.35, 0, Math.PI*2); t.arc(u*.9, -u*.3, u*.35, 0, Math.PI*2); t.fill();
+      t.beginPath(); t.moveTo(-u*.6, u*.7); t.lineTo(u*.6, u*.7); t.lineTo(0, u*1.4); t.fill(); t.lineWidth = u*.25; t.beginPath(); t.moveTo(0, u*1.4); t.lineTo(0, u*1.9); t.moveTo(-u*.8, u*2.1); t.quadraticCurveTo(0, u*1.6, u*.8, u*2.1); t.stroke(); }
+    else { // lobo de perfil
+      t.beginPath(); t.moveTo(-u*3, u*4); t.lineTo(-u*2.6, -u*1); t.lineTo(-u*1.8, -u*4.2); t.lineTo(-u*.8, -u*1.8); t.lineTo(u*.2, -u*3.8); t.lineTo(u*.7, -u*1.4); t.lineTo(u*3.8, -u*.2); t.lineTo(u*3.9, u*.7); t.lineTo(u*1.2, u*1.4); t.lineTo(u*1.6, u*4); t.closePath(); t.fill();
+      t.fillStyle = bg; t.beginPath(); t.ellipse(-u*.1, -u*.6, u*.45, u*.25, -.3, 0, Math.PI*2); t.fill(); }
+    t.restore();
   }
   /* pano tremulando: fatias com onda dupla, rajadas de vento, dobras (encolhe/estica) e luz conforme a inclinação */
   drawCloth(g, tex, bx, by, bw, bh, now, seed, unf){
@@ -1348,8 +1390,10 @@ class View2D {
       const slots = [];
       Zs.filter(Z=>Z.horiz).forEach(Z=>{ const zh = Z.by - Z.ay, zw = Z.bx - Z.ax; if(zh < 16) return;
         const bh = Math.min(zh - 6, 48), y = Z.far==='-' ? Z.by - bh - 4 : Z.ay + 3;
-        slots.push({x: Z.ax + zw*.18, y, w: zw*.64, h: bh, main: true});
-        slots.push({x: Z.ax + 4, y, w: zw*.3, h: bh*.85}, {x: Z.bx - 4 - zw*.3, y, w: zw*.3, h: bh*.85}); });   // laterais do setor (sobra quando o centro fica atrás do telão)
+        // o setor é dividido em 2 ou 3 panos lado a lado (larguras diferentes); se o do meio ficar atrás do telão, sobram os das pontas
+        const n = zw > 330 ? 3 : 2, sh = n===3 ? [.4, .3, .3] : [.56, .44], gap = 6; let x0 = Z.ax + 3;
+        sh.forEach((f, q)=>{ const ww = (zw - 6 - gap*(n-1))*f; slots.push({x: x0, y, w: ww, h: bh, main: q===0}); x0 += ww + gap; });
+        slots.push({x: Z.ax + zw*.18, y, w: zw*.64, h: bh, alt: true}); });   // reserva: só entra se os outros ficarem escondidos
       for(let i = slots.length-1; i >= 0; i--){ const sl = slots[i]; if(hidden(sl.x, sl.y, sl.x+sl.w, sl.y+sl.h) > .25) slots.splice(i, 1); }
       Zs.filter(Z=>!Z.horiz).forEach(Z=>{ const zw = Z.bx - Z.ax, zh = Z.by - Z.ay; if(zw < 22) return;
         slots.push({x: Z.ax + 2, y: Z.ay + zh*.3, w: zw - 4, h: Math.min(zh*.4, 60), vert: true}); });
@@ -1357,21 +1401,21 @@ class View2D {
       if(mosZ) for(let i = slots.length-1; i >= 0; i--){ const sl = slots[i]; if(sl.y >= mosZ.ay - 2 && sl.y + sl.h <= mosZ.by + 2 && sl.x >= mosZ.ax - 2 && sl.x + sl.w <= mosZ.bx + 2) slots.splice(i, 1); }   // mosaico de pé: sem bandeirão por cima
       { const kept = []; slots.forEach(sl=>{ if(!kept.some(k=>sl.x < k.x+k.w && k.x < sl.x+sl.w && sl.y < k.y+k.h && k.y < sl.y+sl.h)) kept.push(sl); }); slots.length = 0; slots.push(...kept); }
       this._tx = this._tx || {};
-      TF.forEach((T, i)=>{
-        const sl = slots[i % Math.max(1, slots.length)]; if(!sl) return;
-        if(i >= slots.length && !(this.intro || homeParty)) return;
-        // ciclo: o principal fica; os outros alternam (25 s à mostra, 12 s guardados)
-        const cyc = 37, ph = (since + i*13) % cyc, show = i===0 || this.intro || homeParty || ph < 25;
-        const st = this._tx[i] = this._tx[i] || {u: 0};
+      // cada lugar da arquibancada mostra um pano; os panos se revezam e cada um tem o seu tamanho
+      slots.forEach((sl, j)=>{
+        const rot = Math.floor((since + j*11)/34), want = TF.length===1 ? 0 : j===0 && !(rot % 3) ? 0 : (j + rot) % TF.length;
+        const st = this._tx[j] = this._tx[j] || {u: 0, cur: want};
+        const show = st.cur===want && (j===0 || this.intro || homeParty || ((since + j*13) % 37) < 27);
         st.u = clamp(st.u + (show ? 1 : -1)*.02, 0, 1);
-        if(st.u <= 0) return;
-        let {x, y, w, h} = sl;
-        if(sl.main && w > 150){ const ww = Math.min(w, 300); x = x + (w - ww)/2; w = ww; }
-        if(T.t==='crest' && sl.main){ const ww = Math.min(w*.7, h*2.2); x = sl.x + (sl.w - ww)/2 + Math.sin(since*.12)*(sl.w - ww)/2; w = ww; }   // bandeirão gigante passeando pela arquibancada
+        if(st.u <= 0){ st.cur = want; return; }
+        const T = TF[st.cur]; if(!T) return;
+        let {x, y, w, h} = sl; const k = T.sz || 1;
+        const ww = w*(sl.vert ? 1 : (T.t==='crest' || T.t==='mascot' ? Math.min(1, h*2.6*k/w) : k)), hh = h*(sl.vert ? k : .72 + .28*k);
+        x += (w - ww)/2 + (T.t==='crest' && sl.main ? Math.sin(since*.12)*(w - ww)/2 : 0); y += sl.vert ? (h - hh)/2 : (sl.y > this.H/2 ? 0 : h - hh); w = ww; h = hh;
         const key = T.t + '|' + Math.round(w) + '|' + Math.round(h) + '|' + (T.text||'') + (sl.vert ? 'v' : '');
         if(!st.tex || st.key !== key){ st.key = key; st.tex = sl.vert ? this.tifoTex(T, h, w) : this.tifoTex(T, w, h); }
-        if(sl.vert){ g.save(); g.translate(x + w/2, y + h/2); g.rotate(-Math.PI/2); this.drawCloth(g, st.tex, -h/2, -w/2, h, w, now, i*1.9, st.u); g.restore(); }
-        else this.drawCloth(g, st.tex, x, y, w, h, now, i*1.9, st.u);
+        if(sl.vert){ g.save(); g.translate(x + w/2, y + h/2); g.rotate(-Math.PI/2); this.drawCloth(g, st.tex, -h/2, -w/2, h, w, now, j*1.9, st.u); g.restore(); }
+        else this.drawCloth(g, st.tex, x, y, w, h, now, j*1.9, st.u);
       });
     }
     if(C.big){
@@ -1459,9 +1503,11 @@ class View2D {
   draw(dt){
     const g = this.g, b = this.b, R = this.replay, C = this.celebrate;
     if(this.ripple){ this.ripple.t += dt; if(this.ripple.t > 2) this.ripple = null; }
-    const wantZoom = R ? 2.1 : C ? 1.45 : 1;
-    const fx = R ? b.x : C ? C.p.x : 0, fz = R ? b.z : C ? C.p.z : 0;
-    const k = 1-Math.exp(-(R?6:2.5)*dt);
+    // lance de decisão: câmera fecha no jogador com a bola, olhando para o gol (quem está no quadro é quem pode receber)
+    const U = this.ui && !this.ui.pen && this.ui.c ? this.ui : null, ud = U ? (U.c.side===0 ? 1 : -1) : 0;
+    const wantZoom = R ? 2.1 : U ? 2.35 : C ? 1.45 : 1;
+    const fx = R ? b.x : U ? U.c.x + ud*9 : C ? C.p.x : 0, fz = R ? b.z : U ? U.c.z*.7 : C ? C.p.z : 0;
+    const k = 1-Math.exp(-(R?6:U?5:2.5)*dt);
     this.zoom = lerp(this.zoom, wantZoom, k);
     this.cx = lerp(this.cx, wantZoom>1 ? clamp(fx, -PL+PL/wantZoom, PL-PL/wantZoom) : 0, k);
     this.cz = lerp(this.cz, wantZoom>1 ? clamp(fz, -PW+PW/wantZoom, PW-PW/wantZoom) : 0, k);

@@ -2752,3 +2752,6 @@ img.artimg{display:inline-block;vertical-align:middle}
 .pk-h{font:800 18px 'Barlow Condensed',sans-serif;color:#ffd65a;letter-spacing:.06em;margin-bottom:6px}
 .pk-box canvas{display:block;border-radius:10px;touch-action:none;cursor:crosshair}
 .pk-t{font:600 13px Barlow,sans-serif;color:#eef2ea;margin-top:8px;min-height:16px}
+.st.sale{background:#2f9e5a;color:#fff}.st.loan{background:#3b7bd6;color:#fff}
+.cs-today{position:relative;overflow:visible}
+.cs-today .flipold{position:absolute;inset:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;background:linear-gradient(180deg,#f4ecd8,#e7dcc0);border-radius:10px;transform-origin:50% 0;pointer-events:none;backface-visibility:hidden}

@@ -125,16 +125,16 @@ function decideAuto(V){ const U = V.ui; V.ui = null; if(U && U.S){ U.S.uiDone = 
 function drawDecide(V){
   const U = V.ui, g = V.g, t = performance.now(), dp = V.dpr || 1;
   g.save(); g.setTransform(dp, 0, 0, dp, 0, 0);
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 0, V.W, V.H);
+  g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, V.W, V.H);
   const pulse = .5 + .5*Math.sin(t/160), dir = U.c.side===0 ? 1 : -1;
   // gol
   const P = [[PL - 6.5, -9.5], [PL + 2, -9.5], [PL + 2, 9.5], [PL - 6.5, 9.5]].map(([x, z])=>V.S(x*dir, z*dir));
   g.beginPath(); P.forEach(([x, y], i)=> i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
   g.fillStyle = `rgba(255,214,90,${.16 + pulse*.14})`; g.fill(); g.strokeStyle = '#ffd65a'; g.lineWidth = 2; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
   // companheiros
-  U.mates.forEach(p=>{ const [x, y] = V.S(p.x, p.z), r = 13 + pulse*3;
+  U.mates.forEach(p=>{ const [x, y] = V.S(p.x, p.z), r = (13 + pulse*3)*Math.min(1.6, V.zoom||1); if(x < -20 || y < -20 || x > V.W + 20 || y > V.H + 20) return;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); g.strokeStyle = p===U.sel ? '#ffd65a' : 'rgba(120,220,255,.9)'; g.lineWidth = p===U.sel ? 3 : 2; g.stroke(); });
-  const [cx, cy] = V.S(U.c.x, U.c.z); g.beginPath(); g.arc(cx, cy, 15, 0, Math.PI*2); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke();
+  const [cx, cy] = V.S(U.c.x, U.c.z); g.beginPath(); g.arc(cx, cy, 15*Math.min(1.6, V.zoom||1), 0, Math.PI*2); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke();
   // faixa de instrução + tempo
   const w = Math.min(V.W - 20, 380), x0 = (V.W - w)/2, y0 = V.H - 128;
   g.fillStyle = 'rgba(8,20,13,.92)'; g.beginPath(); g.roundRect ? g.roundRect(x0, y0, w, 62, 10) : g.rect(x0, y0, w, 62); g.fill();

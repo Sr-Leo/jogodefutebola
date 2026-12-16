@@ -53,6 +53,13 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Mercado mundial, câmera nos lances e bandeirões (v0.41.0)
+- **Mercado mundial**: a busca olha todos os jogadores de todos os clubes do jogo. Nada aparece antes de escolher um filtro, e o resultado traz todos que se encaixam (40 por vez, com "Mostrar mais").
+- **Novos filtros**: "À venda" (lista de transferências do clube) e "Para empréstimo". Jogadores fora dessas listas continuam negociáveis; quem está à venda sai mais barato e quem está na lista de empréstimo é liberado.
+- **Lances de decisão**: a câmera fecha no jogador com a bola, olhando para o gol, e mostra quem está no campo de visão para receber.
+- **Bandeirões**: vários ao mesmo tempo, com tamanhos diferentes, que se revezam ao longo do jogo. Tipos: nome do clube (inteiro ou a primeira palavra, nunca a sigla), escudo, mascote (águia, leão ou lobo), taça com número de títulos, estrelas, frases e ídolo.
+- **Calendário**: a folha do calendário de mesa cai a cada dia, e o carrossel anda um dia de cada vez, também com o modo de animações reduzidas do celular ligado.
+
 ### Lances decisivos, clima no jogo e mercado vivo (v0.40.0)
 - **Você decide os lances de gol**: em chances claras, cara a cara e faltas a favor, o jogo congela. Toque no gol para chutar naquele canto, toque num companheiro para passar rasteiro, ou dê dois toques para lançar por cima no espaço vazio (ele corre até a bola). Sem toque em 9 s, o time decide sozinho. Dá para desligar em Configurações ou na tela antes do jogo.
 - **Pênaltis com os jogadores desenhados**: cena própria com cobrador e goleiro. Cobrando, toque onde quer chutar; defendendo, toque onde o goleiro vai pular.

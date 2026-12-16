@@ -153,14 +153,14 @@ function buySheet(d, p){
       if(!r.ok){
         // insistência que não faz sentido para eles: o clube desiste da conversa por um tempo
         N.tries = (N.tries||0) + 1; if(r.tone==='bad') N.bad = (N.bad||0) + 1;
-        if(N.bad >= 3 || N.tries >= 6){ N.closed = (w.date||0) + 30; N.tries = 0; N.bad = 0;
+        if(N.bad >= 3 || N.tries >= 6){ N.closed = (w.date||0) + 30; N.tries = 0; N.bad = 0; (w.negc = w.negc || {})[p.name] = N.closed;
           reply = pick([`"Já falamos que não. Encerramos as negociações por ${esc(p.name)}."`, `"Não vamos mais perder tempo com isso. Assunto encerrado."`, `"A diretoria decidiu não negociar mais esse jogador com vocês."`]); tone = 'bad';
           bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); }
         else { reply = r.say; tone = r.tone || ''; }
         save(); draw(bg); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
       // o clube aceitou, mas o jogador também precisa querer vir
       const nope = playerRefusesMove(d, p, me, owner);
-      if(nope){ reply = nope; tone = 'bad'; N.closed = (w.date||0) + 45; save(); draw(bg); bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
+      if(nope){ reply = nope; tone = 'bad'; N.closed = (w.date||0) + 45; (w.negc = w.negc || {})[p.name] = N.closed; save(); draw(bg); bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
       if(bg._signing) return; bg._signing = true; bg.querySelectorAll('.fi-btns button,[data-mode]').forEach(b=>b.disabled = true);
       reply = ''; draw(bg);
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, p.from)]], 'Aprovado').then(()=>{ close();

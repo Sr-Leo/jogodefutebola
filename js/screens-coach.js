@@ -240,10 +240,11 @@ const MF_AGE = [['all','Todas as idades'],['u21','Até 21'],['22','22 a 27'],['2
 const MF_OVR = [['0','Qualquer geral'],['65','65 ou mais'],['70','70 ou mais'],['75','75 ou mais'],['80','80 ou mais'],['85','85 ou mais']];
 const MF_PRICE = [['all','Qualquer valor'],['cash','Até a minha verba'],['half','Até metade da verba']];
 const MF_CTR = [['all','Todos os contratos'],['end','Fim de contrato']];
+const MF_LIST = [['all','Todos'],['sale','À venda'],['loan','Para empréstimo']];
 const MF_SORT = [['ovr','Maior geral'],['cheap','Mais barato'],['young','Mais jovem']];
 SCREENS.market = () => {
   const d = draft, w = d.w; d._tt = d._tt || 'mercado';
-  const F = d._mfx = Object.assign({pos:'all', age:'all', ovr:'0', price:'all', ctr:'all', sort:'ovr', attr:'all', amin:'0'}, d._mfx||{});
+  const F = d._mfx = Object.assign({pos:'all', age:'all', ovr:'0', price:'all', ctr:'all', sort:'ovr', attr:'all', amin:'0', lst:'all'}, d._mfx||{});
   const aName = k => (PATTR.find(a=>a[0]===k) || GATTR.find(a=>a[0]===k) || [k,k])[1];
   const tabs = `<div class="seg s5" id="ttab" style="margin-bottom:12px">${[['mercado','search','Mercado'],['obs','star','Observados'],['clubes','shield','Clubes'],['mov','arrow-left-right','Negócios'],['tec','user-x','Técnicos']].map(([k,ic,n])=>`<button data-t="${k}" class="${d._tt===k?'sel':''}">${icon(ic)} <span>${n}</span></button>`).join('')}</div>`;
   let body = '';
@@ -252,18 +253,19 @@ SCREENS.market = () => {
     const priceOk = p => F.price==='all' || pValue(p) <= (F.price==='cash' ? bud(d).tr : bud(d).tr/2);
     const av = p => F.attr==='all' ? 0 : (ensureAttrs(p).at[F.attr] ?? -1);
     const attrOk = p => F.attr==='all' ? true : av(p) >= Math.max(1, +F.amin);
-    const list = w.market.filter(p=>(F.pos==='all'||p.pos===F.pos) && ageOk(p) && p.ovr>=+F.ovr && priceOk(p) && (F.ctr==='all' || p.cy===1) && attrOk(p))
+    const active0 = Object.entries(F).filter(([k,v])=>k!=='sort' && v!==({pos:'all',age:'all',ovr:'0',price:'all',ctr:'all',attr:'all',amin:'0',lst:'all'})[k]).length;
+    const list = (active0 ? worldPool(d) : []).filter(p=>(F.lst==='all' || (F.lst==='sale' ? p.forSale : p.loanList)) && (F.pos==='all'||p.pos===F.pos) && ageOk(p) && p.ovr>=+F.ovr && priceOk(p) && (F.ctr==='all' || p.cy===1) && attrOk(p))
       .sort((a,b)=> F.sort==='cheap' ? pValue(a)-pValue(b) : F.sort==='young' ? a.age-b.age : F.sort==='attr' && F.attr!=='all' ? av(b)-av(a) : b.ovr-a.ovr);
     const ch = (id, title, arr, v) => `<div class="mfl"><small>${title}</small><div class="chips" id="${id}" data-title="${title}">${arr.map(([k,n])=>`<button class="chip ${v===k?'sel':''}" data-v="${k}">${n}</button>`).join('')}</div></div>`;
-    const active = Object.entries(F).filter(([k,v])=>k!=='sort' && v!==({pos:'all',age:'all',ovr:'0',price:'all',ctr:'all',attr:'all',amin:'0'})[k]).length;
+    const active = active0, shown = list.slice(0, d._mfn || 40);
     body = `${banned(d)?`<p class="banwarn">${icon('ban')} Transferban: o clube está com caixa negativo e não pode contratar.</p>`:''}
       <p class="hint" style="margin:0 0 10px">${w.window?'Janela aberta':'Janela fechada (abre em jan e jul)'} • verba de transferência <b>${moneyM(bud(d).tr)}</b> • folha livre <b>${moneyM(Math.max(0,wageRoom(d)))}/mês</b></p>
       <div class="card mfilters"><div class="mfh">${icon('sliders-horizontal')} <b>Filtros</b>${active?`<span class="pill">${active} ativo${active>1?'s':''}</span><button class="mini" id="mfclr">Limpar</button>`:''}</div>
-        <div class="mfg">${ch('mf_pos','Posição',[['all','Todas'],...POSITIONS.map(([k])=>[k,k])],F.pos)}${ch('mf_age','Idade',MF_AGE,F.age)}${ch('mf_ovr','Geral',MF_OVR,F.ovr)}${ch('mf_price','Preço',MF_PRICE,F.price)}${ch('mf_ctr','Contrato',MF_CTR,F.ctr)}${ch('mf_attr','Atributo',[['all','Qualquer'],...PATTR.map(([k,n])=>[k,n]),...GATTR.map(([k,n])=>[k,n+' (GOL)'])],F.attr)}${ch('mf_amin','Atributo mínimo',[['0','Qualquer'],['60','60+'],['70','70+'],['80','80+'],['85','85+']],F.amin)}${ch('mf_sort','Ordenar',[...MF_SORT,['attr','Maior no atributo']],F.sort)}</div></div>
-      ${active || d._mfgo ? `<div class="mfc">${list.length} ${list.length===1?'jogador encontrado':'jogadores encontrados'}</div>` : ''}
-      ${!active && !d._mfgo ? `<p class="empty">${icon('search')} Escolha os filtros (posição, idade, geral, preço...) para buscar jogadores. <button class="mini" id="mfall" style="margin-top:8px">Ver todos</button></p>` : list.length?list.map(p=>`<button class="prow" data-id="${p.id}">${posBadge(p.pos)}
-        <div class="pi"><b>${esc(p.name)}${preOk(d,p)?`<span class="st endc">FIM DE CONTRATO</span>`:''}${isWatched(d,p)?`<span class="st watch">${icon('star')}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos • ${esc(p.from)}</small><small class="price">Valor ${moneyM(pValue(p))}${F.attr!=='all'?` • ${aName(F.attr)} <b>${av(p)}</b>`:''}</small></div>
-        <div class="ovr">${p.ovr}</div></button>`).join(''):'<p class="empty">Ninguém com esses filtros. Tente afrouxar a busca.</p>'}
+        <div class="mfg">${ch('mf_lst','Lista do clube',MF_LIST,F.lst)}${ch('mf_pos','Posição',[['all','Todas'],...POSITIONS.map(([k])=>[k,k])],F.pos)}${ch('mf_age','Idade',MF_AGE,F.age)}${ch('mf_ovr','Geral',MF_OVR,F.ovr)}${ch('mf_price','Preço',MF_PRICE,F.price)}${ch('mf_ctr','Contrato',MF_CTR,F.ctr)}${ch('mf_attr','Atributo',[['all','Qualquer'],...PATTR.map(([k,n])=>[k,n]),...GATTR.map(([k,n])=>[k,n+' (GOL)'])],F.attr)}${ch('mf_amin','Atributo mínimo',[['0','Qualquer'],['60','60+'],['70','70+'],['80','80+'],['85','85+']],F.amin)}${ch('mf_sort','Ordenar',[...MF_SORT,['attr','Maior no atributo']],F.sort)}</div></div>
+      ${active ? `<div class="mfc">${list.length} ${list.length===1?'jogador encontrado':'jogadores encontrados'} no mundo</div>` : ''}
+      ${!active ? `<p class="empty">${icon('search')} Escolha um ou mais filtros (lista do clube, posição, idade, geral, preço...) para buscar jogadores em todos os clubes.</p>` : list.length?shown.map(p=>`<button class="prow" data-id="${p.id}">${posBadge(p.pos)}
+        <div class="pi"><b>${esc(p.name)}${preOk(d,p)?`<span class="st endc">FIM DE CONTRATO</span>`:''}${p.forSale?`<span class="st sale">À VENDA</span>`:''}${p.loanList?`<span class="st loan">EMPRÉSTIMO</span>`:''}${isWatched(d,p)?`<span class="st watch">${icon('star')}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos • ${esc(p.from)}</small><small class="price">Valor ${moneyM(pValue(p))}${F.attr!=='all'?` • ${aName(F.attr)} <b>${av(p)}</b>`:''}</small></div>
+        <div class="ovr">${p.ovr}</div></button>`).join('') + (list.length > shown.length ? `<button class="btn-ghost" id="mfmore" style="width:100%;margin-top:8px">Mostrar mais (${list.length - shown.length} restantes)</button>` : ''):'<p class="empty">Ninguém com esses filtros. Tente afrouxar a busca.</p>'}
       ${(w.precon||[]).length?`<div class="sec-title">Pré-contratos assinados</div>${w.precon.map(p=>`<div class="prow">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><small>Chega do ${esc(p.joinFrom)} em ${w.season+1}</small></div><div class="ovr">${p.ovr}</div></div>`).join('')}`:''}`;
   } else if(d._tt==='obs'){
     body = watchListHTML(d);
@@ -303,10 +305,10 @@ SCREENS.market = () => {
     html: tabs + body,
     mount(){
       $$('#ttab [data-t]').forEach(b=>b.onclick=()=>{ d._tt = b.dataset.t; refresh(); });
-      [['mf_pos','pos'],['mf_age','age'],['mf_ovr','ovr'],['mf_price','price'],['mf_ctr','ctr'],['mf_attr','attr'],['mf_amin','amin'],['mf_sort','sort']].forEach(([id,k])=>{ if($('#'+id)) bindChips('#'+id, v=>{ F[k]=v; refresh(); }); });
+      [['mf_lst','lst'],['mf_pos','pos'],['mf_age','age'],['mf_ovr','ovr'],['mf_price','price'],['mf_ctr','ctr'],['mf_attr','attr'],['mf_amin','amin'],['mf_sort','sort']].forEach(([id,k])=>{ if($('#'+id)) bindChips('#'+id, v=>{ F[k]=v; d._mfn = 40; refresh(); }); });
       const c = $('#mfclr'); if(c) c.onclick=()=>{ d._mfx = null; d._mfgo = false; refresh(); };
-      const mall = $('#mfall'); if(mall) mall.onclick = ()=>{ d._mfgo = true; refresh(); };
-      $$('.prow[data-id]').forEach(b=>b.onclick=()=>scoutSheet(d, w.market.find(p=>String(p.id)===b.dataset.id)));
+      const mm = $('#mfmore'); if(mm) mm.onclick = ()=>{ d._mfn = (d._mfn||40) + 60; refresh(); };
+      $$('.prow[data-id]').forEach(b=>b.onclick=()=>{ const p = wpFind(d, b.dataset.id); if(p) scoutSheet(d, p); });
       $$('.prow[data-wk]').forEach(b=>b.onclick=()=>{ const p = watchLive(d, b.dataset.wk); if(p) scoutSheet(d, p); });
       if($('#cll')) bindChips('#cll', v=>{ d._cl = v; refresh(); });
       $$('.prow[data-tid]').forEach(b=>b.onclick=()=>{ d._mct = b.dataset.tid; refresh(); });

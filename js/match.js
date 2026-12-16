@@ -199,18 +199,42 @@ const TIFO_PHRASES = {
   fr:['ALLEZ {S}','ENSEMBLE','FIERS D\'ÊTRE {S}'],
   pt:['FORÇA {S}','ATÉ AO FIM','SEMPRE CONTIGO']
 };
+/* nome do clube no pano: inteiro, ou só a primeira palavra (nunca a sigla) */
+function tifoName(T, h){
+  const full = String(T.name || T.short || '').toUpperCase().trim();
+  const words = full.split(/\s+/).filter(Boolean), skip = ['FC','CF','AC','SC','EC','CA','CR','SE','AFC','CD','SD','SL','SV','VFB','VFL','RC','US','AS','SS','CLUB','CLUBE','SPORT','ESPORTE','REAL','1.','FK','BSC','TSG','RB','OGC','CSD','CSYD'];
+  const first = words.find(w=>!skip.includes(w.replace(/\./g,'') ) && w.length > 2) || words[0] || full;
+  return full.length <= 16 && (h % 2 === 0) ? full : first;
+}
 function tifosOf(d, T, big, final){
   const cc = String(T.cc || T.nat || 'br').toLowerCase(), lang = ['ar','uy','es','co','cl','mx','py','pe','ec','bo','ve'].includes(cc) ? 'es' : cc==='it' ? 'it' : ['gb','us','en','sc'].includes(cc) ? 'en' : cc==='de' ? 'de' : cc==='fr' ? 'fr' : cc==='pt' ? 'pt' : 'br';
-  const P = TIFO_PHRASES[lang], h = hashId('tifo|' + (T.id||T.name) + d.w.season), S = (T.short||'').toUpperCase();
-  const phrase = P[h % P.length].replace('{S}', S);
+  const P = TIFO_PHRASES[lang], h = hashId('tifo|' + (T.id||T.name) + d.w.season), N = tifoName(T, h), NF = String(T.name||N).toUpperCase();
+  const ph = k => P[(h + k*7) % P.length].replace('{S}', N);
   // ídolo: o artilheiro/craque do clube (seu elenco quando o mandante é você)
   let idol = '';
   if(T.id===d.clubId){ const q = (d.w.squad||[]).slice().sort((a,b)=>(b.goals||0)*3 + b.ovr - ((a.goals||0)*3 + a.ovr))[0]; if(q) idol = q.name; }
   else { try { const R = rosterOf(d, T) || []; const q = R.find(p=>p.pos==='ATA') || R[0]; if(q) idol = q.n || q.name || ''; } catch(e){} }
-  const L = [{t:'stripes', text:'VAMOS ' + S}];
-  if(big){ L.push({t:'crest'}, {t:'phrase', text: phrase}); if(idol) L.push({t:'idol', text: idol.toUpperCase()}); if(final) L.push({t:'phrase', text: lang==='br' ? 'RUMO AO TÍTULO' : lang==='es' ? 'VAMOS POR LA COPA' : 'FINAL'}); }
-  else if(h % 4 === 0) L.splice(0, 1, {t:'phrase', text: phrase});
-  return L;
+  const tit = T.id===d.clubId ? (d.w.trophies||[]).length : (h >>> 5) % 6;
+  const go = lang==='br' ? 'VAMOS' : lang==='es' ? 'VAMOS' : lang==='it' ? 'FORZA' : lang==='en' ? 'COME ON' : lang==='de' ? 'AUF GEHT\'S' : lang==='fr' ? 'ALLEZ' : 'FORÇA';
+  const champ = lang==='br' || lang==='pt' ? 'CAMPEÃO' : lang==='es' ? 'CAMPEÓN' : lang==='it' ? 'CAMPIONI' : lang==='de' ? 'MEISTER' : lang==='fr' ? 'CHAMPIONS' : 'CHAMPIONS';
+  const sz = k => [1, .8, .62, .9, .7][(h >>> k) % 5];
+  // cada pano tem tipo, texto e tamanho próprios
+  const pool = [
+    {t:'stripes', text:`${go} ${N}`, sz:1},
+    {t:'name', text: NF.length <= 22 ? NF : N, sz: sz(3)},
+    {t:'crest', text: N, sz: sz(5)},
+    {t:'phrase', text: ph(1), sz: sz(7)},
+    {t:'mascot', k: (h >>> 9) % 3, text: N, sz: sz(9)},
+    {t:'trophy', n: tit, text: tit ? `${tit}× ${champ}` : champ, sz: sz(11)},
+    {t:'stars', n: Math.max(1, Math.min(5, tit || 1 + (h>>>13)%4)), text: N, sz: sz(13)},
+    {t:'phrase', text: ph(2), sz: sz(15)}
+  ];
+  if(idol) pool.push({t:'idol', text: idol.toUpperCase(), sz: sz(17)});
+  if(final) pool.push({t:'trophy', n: tit, text: lang==='br' ? 'RUMO AO TÍTULO' : lang==='es' ? 'VAMOS POR LA COPA' : 'FINAL', sz:1});
+  // jogo comum: 2 a 4 panos; jogo grande: todos, se revezando
+  const L = [pool[h % 2 ? 0 : 3]];
+  const rest = pool.filter(x=>x!==L[0]).sort((a,b)=>hashId(a.t+(a.text||'')+h) - hashId(b.t+(b.text||'')+h));
+  return L.concat(rest.slice(0, big ? rest.length : 1 + h % 3));
 }
 function _unusedCrowd(){
   return 0;

@@ -13,7 +13,9 @@ function load3D(){
   THREE_READY = new Promise((res, rej)=>{
     const go = ()=>{
       const L = new THREE.GLTFLoader(); L.setMeshoptDecoder(THREE.MeshoptDecoder);
-      L.load('assets/player.glb', g=>{ PLAYER_GLTF = g; res(g); }, undefined, e=>{ THREE_READY = null; rej(e); });
+      const urls = ['assets/player.glb', 'https://sr-leo.github.io/jogodefutebola/assets/player.glb'];   // a segunda serve a versão hospedada fora do GitHub Pages
+      const tryLoad = i => L.load(urls[i], g=>{ PLAYER_GLTF = g; res(g); }, undefined, e=>{ if(i + 1 < urls.length) tryLoad(i + 1); else { THREE_READY = null; rej(e); } });
+      tryLoad(0);
     };
     if(window.THREE && window.THREE.GLTFLoader) return go();
     const s = document.createElement('script'); s.src = 'js/vendor/three-bundle.js'; s.onload = go; s.onerror = e=>{ THREE_READY = null; rej(e); };

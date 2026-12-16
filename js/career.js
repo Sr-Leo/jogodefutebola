@@ -15,7 +15,7 @@ const DIFFS = {
   dificil: {name:'Difícil',  desc:'Caixa apertado, rivais fortes e cobrança alta.',            money:.75, rival:2,  board:.75, market:-.08, rate:.14, slack:0},
   lendario:{name:'Lendário', desc:'Sem margem para erro: só para quem gosta de sofrer.',       money:.5,  rival:4,  board:.55, market:-.15, rate:.18, slack:0}
 };
-const DEFAULT_CFG = {cur:'BRL', diff:'normal', ban:true, nt:true, est:true};
+const DEFAULT_CFG = {cur:'BRL', diff:'normal', ban:true, nt:true, est:true, interact:true};
 const cfgOf = d => (d && d.cfg) || {cur:'EUR', diff:'normal', ban:false, nt:false, est:false};
 const diffOf = d => DIFFS[cfgOf(d).diff] || DIFFS.normal;
 
@@ -34,12 +34,13 @@ SCREENS.setup = () => {
         ${tog('ban', C.ban, 'Transferban por dívidas', 'Com o caixa negativo, o clube fica proibido de contratar.', 'ban')}
         ${tog('nt', C.nt, 'Treinar seleções também', 'Receber convites de seleções e comandar nas datas Fifa.', 'globe')}
         ${tog('est', C.est, 'Jogar estaduais (Brasil)', 'Clubes brasileiros disputam o estadual no início do ano.', 'map-pin')}
+        ${tog('interact', C.interact!==false, 'Decidir os lances de gol', 'Em chances, faltas e pênaltis, você escolhe o chute ou o passe.', 'hand')}
       </div>`,
     footer:`<button class="btn-next" id="next">Próximo ›</button>`,
     mount(){
       bindChips('#cCur', v=>C.cur=v);
       $$('#cDiff .opt').forEach(b=>b.onclick=()=>{ C.diff=b.dataset.v; $$('#cDiff .opt').forEach(x=>x.classList.toggle('sel',x===b)); });
-      $$('.tog').forEach(b=>b.onclick=()=>{ C[b.dataset.t] = !C[b.dataset.t]; b.classList.toggle('on', C[b.dataset.t]); });
+      $$('.tog').forEach(b=>b.onclick=()=>{ if(b.dataset.t==='interact' && C.interact==null) C.interact = true; C[b.dataset.t] = !C[b.dataset.t]; b.classList.toggle('on', C[b.dataset.t]); });
       $('#next').onclick = ()=> go('clubs');
     }
   };
@@ -353,6 +354,7 @@ function transferOffers(d){
     if(!p.ctr || !p.ctr.release || p.loanIn || Math.random() > .025) return;
     const c = buyerClub(d, p), fee = p.ctr.release;
     if((c.rep||2) <= (myTeam(d).rep||2)) return;
+    if(playerRefusesMove(d, p, c, myTeam(d))){ news(d,'user-x',`O ${c.name} pagou a cláusula de ${p.name}, mas ele recusou a mudança e fica no clube.`); return; }
     w.money += fee; addTransfer(d, fee); removeFromSquad(d, p);
     logTransfer(d, {name:p.name, pos:p.pos, ovr:p.ovr, from:myTeam(d).name, to:c.name, fee, kind:'venda'});
     news(d,'arrow-left-right',`O ${c.name} paga a cláusula de saída de ${p.name} (${moneyM(fee)}) e leva o jogador.`);
@@ -510,14 +512,17 @@ SCREENS.fired = () => {
   const d = draft, w = d.w, cur = myTeam(d);
   if(!w.firedOffers){ const pool = shuffle(CLUBS.filter(c=>c.id!==d.clubId && c.rep <= Math.max(1, cur.rep-1) + 1)); w.firedOffers = pool.slice(0,3).map(c=>c.id); save(); }
   return { title:'Demitido', noBack:true, cls:'gridlist',
-    html:`<div class="verdict l">DEMITIDO</div>
-      <div class="card" style="text-align:center"><p>A diretoria do <b>${esc(cur.name)}</b> decidiu encerrar o seu trabalho.</p><p class="muted">Sua carreira continua: estes clubes querem você para começar uma nova temporada.</p></div>
+    html:`<div class="verdict l">${w.resigned ? 'SEM CLUBE' : 'DEMITIDO'}</div>
+      <div class="card" style="text-align:center"><p>${w.resigned ? `Você pediu demissão do <b>${esc(cur.name)}</b>.` : `A diretoria do <b>${esc(cur.name)}</b> decidiu encerrar o seu trabalho.`}</p><p class="muted">Sua carreira continua: estes clubes querem você${w.endDone ? ' para a próxima temporada' : ', e a temporada segue de onde parou'}.</p></div>
       <div class="sec-title">PROPOSTAS</div>
       ${w.firedOffers.map(id=>{ const c = club(id); return `<button class="club" data-id="${id}">${crest(c,56)}<div class="info"><div class="nm">${c.flag} ${c.name}</div><div class="lg">${c.league}</div><div class="meta"><span class="stars">${stars(c.rep)}</span></div></div></button>`; }).join('')}`,
-    mount(){ $$('.club').forEach(b=>b.onclick=()=>confirmSheet('ASSINAR?',`Você assume o <b>${esc(club(b.dataset.id).name)}</b> e começa uma nova temporada.`,'Assinar',()=>{ switchClub(d, b.dataset.id, true); save(); resetTo(['home','modeMenu','hub']); toast(`Bem-vindo ao ${club(b.dataset.id).name}!`); }, false)); } };
+    mount(){ $$('.club').forEach(b=>b.onclick=()=>confirmSheet('ASSINAR?',`Você assume o <b>${esc(club(b.dataset.id).name)}</b>${w.endDone ? ' na próxima temporada' : ' e a temporada continua de onde está'}.`,'Assinar',()=>{ switchClub(d, b.dataset.id, true); save(); resetTo(['home','modeMenu','hub']); toast(`Bem-vindo ao ${club(b.dataset.id).name}!`); }, false)); } };
 };
 /* troca de clube: monta elenco, liga e calendário novos, mantendo a história do técnico */
 function switchClub(d, id, now){
+  // no meio da temporada: o mundo segue do mesmo dia, com a mesma tabela; só troca o clube que você comanda
+  { const w = d.w, k = w && w.leagues && !w.endDone && d.mode==='treinador' && d.level==='principal' && Object.keys(w.leagues).find(k=>w.leagues[k].teams.some(t=>t.id===id));
+    if(k) return switchClubMid(d, id, k); }
   const nc = d.w.nextCtr;
   const w = d.w, ended = !!w.endDone, keep = {history:w.history, trophies:w.trophies, clubTro:w.clubTro, coach:w.coach, news:w.news, nt:w.nt, season:w.season, inbox:w.inbox, tc:w.tc, stars:w.stars};
   const old = myTeam(d).name;
@@ -536,6 +541,38 @@ function switchClub(d, id, now){
   setupSeason(d);
 }
 
+function switchClubMid(d, id, k){
+  const w = d.w, nc = w.nextCtr, old = myTeam(d).name, c = club(id) || teamOf(d, id);
+  d.clubId = id; w.lk = k; resetTeamIndex();
+  const t = myTeam(d), L = w.league;
+  let r = 0; while(L.results && L.results[r]) r++;
+  w.round = r;
+  w.squad = makeSquad(t.str, c.cc, d.level, id);
+  w.youth = Array.from({length:5},()=>genYouth(c.cc));
+  w.lineup = {formation: w.lineup ? w.lineup.formation : '4-3-3', style: d.profile.style, slots:[]}; w.lineup.slots = autoLineup(d, w.lineup.formation);
+  w.presets = [null,null,null]; w.autoPre = {on:true, i:null};
+  w.meters = {elenco:60, torcida:55, diretoria:60};
+  const wages = w.squad.reduce((s,p)=>s+pWage(p),0);
+  w.tv = Math.round(wages*0.95*1000)/1000; w.money = Math.round(((c.budget||20)/6)*diffOf(d).money*10)/10; w.bud = null;
+  w.loanedOut = []; w.precon = []; w.pay = []; w.tsq = {};
+  initContracts(d); refreshMarket(d); refreshClubSponsorOffers(d);
+  w.press = {pending:false, ctx:'general'};
+  if(c.cc!=='br') w.est = null;
+  // calendário a partir de hoje: o que já passou fica como passado
+  const today = w.date || 0; buildCalendar(d); w.cal.forEach(e=>{ if(e.day < today) e.done = true; }); w.ci = w.cal.findIndex(e=>!e.done);
+  w.coach.since = w.season; w.fired = false; w.firedOffers = null; w.nextClub = null; w.resigned = false;
+  w.cctr = nc ? {...nc, club:id, start:w.season} : null; delete w.nextCtr;
+  w.inbox = (w.inbox||[]).filter(m=>m.kind==='info' || m.done);
+  news(d,'briefcase',`${d.profile.name} deixa o ${old} e assume o ${t.name}.`);
+  logCoach(d, {club:t.name, team:id, out:'—', inn:d.profile.name, why:'Novo técnico (você)', me:true});
+  if(typeof makeObjectives==='function') makeObjectives(d);
+}
+/* pedir demissão: você sai do clube e escolhe outra proposta (a temporada continua) */
+function resignJob(d){
+  confirmSheet('PEDIR DEMISSÃO?', `Você deixa o <b>${esc(myTeam(d).name)}</b> agora. Outros clubes vão mandar propostas e a temporada continua de onde está.`, 'Pedir demissão', ()=>{
+    const w = d.w; w.fired = true; w.resigned = true; w.firedOffers = null;
+    news(d,'user-x',`${d.profile.name} pede demissão do ${myTeam(d).name}.`); save(); resetTo(['home','modeMenu','hub']); });
+}
 /* ---------- seleções ---------- */
 const NT_STR = {BR:86,AR:86,FR:86,ES:85,DE:84,GB:84,PT:83,IT:82,NL:81,UY:79,CO:78,MX:76,US:75,JP:75,NG:73,AO:66};
 function takeNationalTeam(d, code){

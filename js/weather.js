@@ -20,14 +20,14 @@ const WX = {
 const WX_CLIMA = {
   // hemisfério sul (verão = dez-mar)
   br:{verao:[[.38,.2,.24,.18,0,0],29], outono:[[.5,.25,.18,.04,.03,0],24], inverno:[[.55,.22,.12,0,.11,0],18], primavera:[[.42,.25,.22,.11,0,0],24]},
-  ar:{verao:[[.5,.22,.18,.1,0,0],27], outono:[[.4,.3,.2,.03,.07,0],17], inverno:[[.35,.35,.15,0,.13,.02],10], primavera:[[.45,.27,.2,.08,0,0],19]},
+  ar:{verao:[[.5,.22,.18,.1,0,0],27], outono:[[.4,.3,.2,.03,.07,0],17], inverno:[[.36,.36,.15,0,.13,0],10], primavera:[[.45,.27,.2,.08,0,0],19]},
   uy:{verao:[[.5,.22,.18,.1,0,0],26], outono:[[.38,.3,.22,.03,.07,0],17], inverno:[[.3,.35,.2,0,.15,0],10], primavera:[[.44,.28,.2,.08,0,0],18]},
   // hemisfério norte (inverno = dez-fev)
   gb:{inverno:[[.12,.33,.35,.03,.09,.08],4], primavera:[[.3,.35,.3,.02,.03,0],11], verao:[[.48,.3,.2,.02,0,0],19], outono:[[.2,.35,.35,.04,.06,0],11]},
   de:{inverno:[[.12,.35,.2,.01,.1,.22],1], primavera:[[.35,.33,.27,.05,0,0],12], verao:[[.5,.27,.15,.08,0,0],21], outono:[[.25,.35,.28,.02,.1,0],11]},
   fr:{inverno:[[.18,.37,.28,.02,.08,.07],6], primavera:[[.38,.32,.25,.05,0,0],14], verao:[[.6,.2,.12,.08,0,0],23], outono:[[.28,.33,.3,.03,.06,0],13]},
-  it:{inverno:[[.3,.33,.22,.02,.08,.05],8], primavera:[[.45,.3,.2,.05,0,0],16], verao:[[.7,.15,.07,.08,0,0],27], outono:[[.35,.3,.27,.04,.04,0],16]},
-  es:{inverno:[[.45,.3,.18,.02,.03,.02],10], primavera:[[.55,.25,.17,.03,0,0],17], verao:[[.8,.12,.04,.04,0,0],29], outono:[[.5,.25,.2,.05,0,0],18]},
+  it:{inverno:[[.3,.33,.24,.02,.09,.02],8], primavera:[[.45,.3,.2,.05,0,0],16], verao:[[.7,.15,.07,.08,0,0],27], outono:[[.35,.3,.27,.04,.04,0],16]},
+  es:{inverno:[[.46,.3,.18,.02,.04,0],10], primavera:[[.55,.25,.17,.03,0,0],17], verao:[[.8,.12,.04,.04,0,0],29], outono:[[.5,.25,.2,.05,0,0],18]},
   pt:{inverno:[[.35,.3,.3,.03,.02,0],12], primavera:[[.5,.27,.2,.03,0,0],17], verao:[[.8,.12,.05,.03,0,0],26], outono:[[.45,.27,.24,.04,0,0],18]}
 };
 function seasonOf(cc, month){
@@ -51,7 +51,12 @@ function weatherOf(d, M){
   if(M) M.wx = o;
   return o;
 }
-const wxChip = o => o ? `<span class="wxchip wx-${o.k}">${icon(o.ic)} ${o.n} • ${o.temp}°C</span>` : '';
+/* efeito no jogo: ritmo (velocidade da bola e dos jogadores) e cansaço */
+function wxTire(o){ if(!o) return 1; let k = 1; if(o.temp >= 32) k *= 1.35; else if(o.temp >= 28) k *= 1.18; if(o.k==='chuva') k *= 1.08; if(o.k==='temporal') k *= 1.15; if(o.k==='neve') k *= 1.12; if(o.temp <= 2) k *= 1.04; return k; }
+function wxPace(o){ if(!o) return {ball:1, run:1};
+  return {ball: o.k==='temporal' ? .84 : o.k==='chuva' ? .9 : o.k==='neve' ? .86 : 1, run: o.k==='neve' ? .93 : o.k==='temporal' ? .95 : o.k==='chuva' ? .97 : o.temp >= 32 ? .96 : 1}; }
+const wxEffTxt = o => { const p = wxPace(o), t = wxTire(o), a = []; if(p.ball < 1) a.push('bola mais pesada'); if(p.run < 1) a.push('jogo mais lento'); if(t > 1.1) a.push(o.temp >= 28 ? 'calor cansa mais' : 'campo pesado cansa mais'); return a.join(' • '); };
+const wxChip = o => o ? `<span class="wxchip wx-${o.k}">${icon(o.ic)} ${o.n} • ${o.temp}°C</span>${wxEffTxt(o) ? `<small class="wxeff">${wxEffTxt(o)}</small>` : ''}` : '';
 
 /* ---------- efeito no campo 2D ---------- */
 View2D.prototype.drawWeather = function(g, dt){
@@ -99,6 +104,7 @@ View2D.prototype.wxPitch = function(g){
     g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(-PL-3.5, -PW-5.5, 2*(PL+3.5), 3.5); g.fillRect(-PL-3.5, PW+2, 2*(PL+3.5), 3.5); }
   if(o.k==='chuva' || o.k==='temporal'){ g.fillStyle = 'rgba(40,70,110,.12)'; g.fillRect(-PL-3.5, -PW-5.5, 2*(PL+3.5), 2*PW+11); }
 };
+{ const _st = View2D.prototype.step; View2D.prototype.step = function(dt){ if(this.wxBall == null){ const p = wxPace(this.o.weather); this.wxBall = p.ball; this.wxRun = p.run; } return _st.call(this, dt); }; }
 { const _d = View2D.prototype.draw; View2D.prototype.draw = function(dt){ _d.call(this, dt); if(!this.dead && this.o.weather) this.drawWeather(this.g || this.cv.getContext('2d'), dt); }; }
 { const _dp = View2D.prototype.drawPitch; View2D.prototype.drawPitch = function(g){ _dp.call(this, g);
     if(this.o.weather && (this.o.weather.k==='neve' || this.o.weather.k==='chuva' || this.o.weather.k==='temporal')){ const [a,b,c,d] = this.mat(), dp = this.dpr;

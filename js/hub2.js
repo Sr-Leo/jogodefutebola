@@ -43,19 +43,20 @@ function calCarousel(d){
 function flipDate(d, from, to){
   return new Promise(res=>{
     const tr = document.getElementById('cstrack'), dp = document.getElementById('dpage');
-    if(!tr || !tr.animate || to <= from || (typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return res();
-    const c0 = tr.querySelector(`[data-day="${from}"]`) || tr.children[0], c1 = tr.querySelector(`[data-day="${to}"]`);
-    const dx = c1 && c0 ? c1.offsetLeft - c0.offsetLeft : (to-from)*62;
-    const n = to - from, dur = clamp(n*170, 550, 2600);
-    // passa por todos os dias, um por um, e desacelera ao chegar
-    const a = tr.animate([{transform:'translateX(0)'}, {transform:`translateX(${-dx}px)`}], {duration:dur, easing:'cubic-bezier(.35,.0,.25,1)', fill:'forwards'});
-    if(c1) c1.animate([{transform:'scale(1)'}, {transform:'scale(1.05)'}, {transform:'scale(1)'}], {duration:420, delay:dur*.85});
-    let i = 0; const t0 = performance.now();
-    const tick = ()=>{ const k = Math.min(1, (performance.now() - t0)/dur), e = 1 - Math.pow(1 - k, 2.2), day = Math.round(from + n*e);
-      if(dp && day !== i){ i = day; dp.innerHTML = calToday(d, day); dp.animate && dp.animate([{transform:'translateY(-4px)', opacity:.4}, {transform:'none', opacity:1}], {duration:120}); }
-      tr.querySelectorAll('.cs-day.pass').forEach(()=>{}); if(k < 1) requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-    a.onfinish = ()=>setTimeout(res, 120);
+    if(!tr || to <= from || (typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return res();
+    // anda um dia de cada vez: o cartão do dia corre para a esquerda, o dia de hoje acende e a data vira
+    const n = to - from, step = clamp(3200/n, 110, 300), base = (tr.querySelector(`[data-day="${from}"]`) || tr.children[0]).offsetLeft;
+    tr.style.transition = `transform ${Math.round(step*.8)}ms cubic-bezier(.3,.0,.2,1)`;
+    let k = 0;
+    const tick = ()=>{
+      k++; const day = from + k, card = tr.querySelector(`[data-day="${day}"]`);
+      if(card) tr.style.transform = `translateX(${-(card.offsetLeft - base)}px)`;
+      tr.querySelectorAll('.cs-day.today,.cs-card.now').forEach(c=>c.classList.remove('today','now'));
+      if(card) card.classList.add(card.classList.contains('cs-card') ? 'now' : 'today');
+      if(dp){ dp.innerHTML = calToday(d, day); dp.animate && dp.animate([{transform:'rotateX(70deg)', opacity:.3}, {transform:'none', opacity:1}], {duration:Math.min(220, step*.8)}); }
+      if(k < n) setTimeout(tick, step); else setTimeout(()=>{ tr.style.transition = ''; res(); }, step + 120);
+    };
+    setTimeout(tick, 60);
   });
 }
 /* ---------- jornal esportivo ---------- */

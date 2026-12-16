@@ -16,6 +16,15 @@ const ceilShown = v => { const s = shownStep(v); return Math.ceil(v/s - 1e-9)*s;
 const floorShown = v => { const s = shownStep(v); return Math.floor(v/s + 1e-9)*s; };
 
 /* estado da conversa com o clube dono do jogador (fica salvo: sair e voltar não zera) */
+/* o jogador topa a mudança? pesa tamanho do clube, liga, se é titular e o momento dele */
+function playerRefusesMove(d, p, to, from){
+  if(!p || !to) return null;
+  const rTo = to.rep || 2, rFrom = (from && from.rep) || 2, big = p.ovr >= (to.str || 70) + 4;
+  let ch = .04 + Math.max(0, rFrom - rTo)*.16 + (big ? .12 : 0) + (p.age <= 22 && rTo < rFrom ? .08 : 0) - (p.cy===1 ? .05 : 0) - ((p.mor ?? 70) < 45 ? .1 : 0);
+  if(Math.random() >= clamp(ch, 0, .6)) return null;
+  const nm = esc(p.name.split(' ').slice(-1)[0]);
+  return pick([`"Os clubes se acertaram, mas ${nm} não quer se transferir para o ${esc(to.name)}."`, `"${nm} recusou a proposta: prefere ficar no ${esc((from && from.name) || p.from || 'clube')}."`, `"O empresário avisou: ${nm} não tem interesse no projeto do ${esc(to.name)}."`]);
+}
 function clubNeg(d, p){
   const w = d.w; p.neg = p.neg || {};
   let N = p.neg.club;
@@ -116,6 +125,7 @@ function buySheet(d, p){
     if(loanFee + .0005 < need) return {say: need > 0 && loanFee < .001 ? '"Sem taxa não emprestamos."' : '"A taxa ainda está baixa."'};
     return {ok:true};
   };
+  if(N.closed && N.closed > (w.date||0)){ toast(`O ${p.from} encerrou as conversas por ${p.name}. Tente de novo em ${N.closed - (w.date||0)} dias.`, 3600); return; }
   sheet(`<div class="ficha">
       ${fichaHead('Pedido de transferência', 'Negociação entre clubes')}
       <div class="fi-clubs">${clubBox(owner, 'Clube cedente', p.from)}${icon('arrow-right')}${clubBox(me, 'Clube de destino')}</div>
@@ -140,7 +150,17 @@ function buySheet(d, p){
       if(!fitsCash(d, upfront)) return;
       if(!fitsTransfer(d, mode==='loan' ? loanFee : total())) return;
       const r = mode==='loan' ? answerLoan() : answerBuy();
-      if(!r.ok){ reply = r.say; tone = r.tone || ''; save(); draw(bg); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
+      if(!r.ok){
+        // insistência que não faz sentido para eles: o clube desiste da conversa por um tempo
+        N.tries = (N.tries||0) + 1; if(r.tone==='bad') N.bad = (N.bad||0) + 1;
+        if(N.bad >= 3 || N.tries >= 6){ N.closed = (w.date||0) + 30; N.tries = 0; N.bad = 0;
+          reply = pick([`"Já falamos que não. Encerramos as negociações por ${esc(p.name)}."`, `"Não vamos mais perder tempo com isso. Assunto encerrado."`, `"A diretoria decidiu não negociar mais esse jogador com vocês."`]); tone = 'bad';
+          bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); }
+        else { reply = r.say; tone = r.tone || ''; }
+        save(); draw(bg); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
+      // o clube aceitou, mas o jogador também precisa querer vir
+      const nope = playerRefusesMove(d, p, me, owner);
+      if(nope){ reply = nope; tone = 'bad'; N.closed = (w.date||0) + 45; save(); draw(bg); bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
       if(bg._signing) return; bg._signing = true; bg.querySelectorAll('.fi-btns button,[data-mode]').forEach(b=>b.disabled = true);
       reply = ''; draw(bg);
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, p.from)]], 'Aprovado').then(()=>{ close();

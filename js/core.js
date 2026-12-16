@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.39.0';
+const APP_VERSION = '0.40.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -365,6 +365,7 @@ window.addEventListener('popstate', ()=>{
 function render(){
   const name = stack[stack.length-1];
   if(render._last && name !== render._last) document.querySelectorAll('.sheet-bg').forEach(x=>x.remove());   // trocou de tela: nada fica sobrando por cima
+  if(name==='market' && render._last && render._last !== 'market' && typeof draft!=='undefined' && draft){ draft._mfx = null; draft._mfgo = false; }   // mercado abre vazio: a busca começa pelos filtros
   render._last = name;
   if(name!=='match' && typeof VIEW!=='undefined' && VIEW){ VIEW.destroy(); VIEW = null; if(MATCH) MATCH.view = null; }
   const s = SCREENS[name]();

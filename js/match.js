@@ -57,7 +57,7 @@ SCREENS.match = () => {
       const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, instr:M.slots.map((id,i)=>instrOf(d, id, FORMATIONS[M.formation][i][0])), attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
       altTicker(M);
       try {
-        VIEW = new View2D($('#m3d'), { vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, weather: typeof weatherOf==='function' ? weatherOf(d, M) : null, title:`${M.compName} • ${M.label}`, crowd: crowdOf(d, M),
+        VIEW = new View2D($('#m3d'), { mySide, interact: isCoach && cfgOf(d).interact!==false, vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, weather: typeof weatherOf==='function' ? weatherOf(d, M) : null, title:`${M.compName} • ${M.label}`, crowd: crowdOf(d, M),
           idOf: p => p.side===mySide ? M.slots[p.idx] : null,
           onCarrier: p => {},
           onGoal: (side, name) => { const el=$('#gban'); if(!el) return; const mine = side===mySide;
@@ -69,7 +69,6 @@ SCREENS.match = () => {
           onVar: (stage, o) => showVar(d, M, stage, o, mySide) });
       } catch(e){ console.error(e); M.noGL = true; return; }
       M.view = VIEW; VIEW.timeScale = SPEEDS[M.speed].ts; VIEW.paused = M.paused;
-      if(typeof start3D==='function') start3D(d, M, VIEW);
       if(M.min===0 && !M.introDone){ M.introDone = true; VIEW.startIntro(); }
       drawFeed(); drawControls();
       if(M.over) return;
@@ -100,6 +99,7 @@ SCREENS.match = () => {
         // "Simular partida": vai direto ao resultado
         if(d._autoSim){ d._autoSim = false; M.started = true; M.skip = true; loop(); return; }
         $('#kick').onclick=()=>{ M.started=true; go('match',true); };
+        const ti = $('#tgInt'); if(ti) ti.onclick = ()=>{ d.cfg = d.cfg || {}; d.cfg.interact = d.cfg.interact===false; save(); ti.classList.toggle('sel', d.cfg.interact); ti.innerHTML = `${icon('hand')} Decidir lances de gol: ${d.cfg.interact ? 'ligado' : 'desligado'}`; };
         const adj = $('#adj'); if(adj) adj.onclick=()=>go('lineup');
         return;
       }
@@ -116,6 +116,7 @@ function preMatchHTML(d, fx){
     return `<div class="card pre">
       <div class="kpis"><div><small>Seu time</small><b>${r}</b></div><div><small>Adversário</small><b>${o}</b></div><div><small>Mando</small><b>${fx.home?'Casa':'Fora'}</b></div></div>
       ${(H=>H && H.stadium ? `<p class="pre-stad">${icon('map-pin')} ${esc(H.stadium)}${typeof weatherOf==='function' ? ' ' + wxChip(weatherOf(d, MATCH)) : ''}</p>` : '')(fx.home ? myTeam(d) : fx.opp)}
+      ${d.mode==='treinador' ? `<button class="chip ${cfgOf(d).interact!==false ? 'sel' : ''}" id="tgInt">${icon('hand')} Decidir lances de gol: ${cfgOf(d).interact!==false ? 'ligado' : 'desligado'}</button>` : ''}
       <p class="muted" style="margin:10px 0">${d.w.lineup.formation} • ${(COACH_STYLES.find(s=>s.id===d.w.lineup.style)||COACH_STYLES[0]).name}${aux?` • ${icon('brain')} ${esc(aux.name)} vai ler o jogo`:' • Sem auxiliar técnico (sem dicas)'}</p>
       <button class="mini" id="adj">${icon('layout-grid')} Ajustar escalação</button></div>`;
   }
@@ -363,8 +364,9 @@ function step(d, M){
   if(isCoach){
     const prep = staffLvl(d,'prep');
     const FF = FORMATIONS[M.formation] || [];
-    M.slots.forEach((id,i)=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32*styleTire(M.style)*playerTire(pById(d,id)) + (M.E[id]<60 ? .06 : 0) + (instrFx(d, id, FF[i] && FF[i][0]).en||0))*(1-prep*0.07)); });
-    M.oppE = Math.max(30, (M.oppE ?? 100) - 0.25*styleTire(M.oppStyle));
+    const wxT = typeof wxTire==='function' ? wxTire(weatherOf(d, M)) : 1;   // calor forte cansa mais; chuva e neve deixam o campo pesado
+    M.slots.forEach((id,i)=>{ if(id) M.E[id] = Math.max(12, M.E[id] - (0.32*styleTire(M.style)*playerTire(pById(d,id)) + (M.E[id]<60 ? .06 : 0) + (instrFx(d, id, FF[i] && FF[i][0]).en||0))*(1-prep*0.07)*wxT); });
+    M.oppE = Math.max(30, (M.oppE ?? 100) - 0.25*styleTire(M.oppStyle)*wxT);
     // em campo, o cansaço deixa o botão mais lento
     if(M.view && !M.view.dead && M.min % 3 === 0){ const ms = M.home?0:1; M.slots.forEach((id,i)=>{ if(id) M.view.setEnergy(ms, i, M.E[id]); }); M.view.setEnergy(1-ms, -1, M.oppE); }
   }
@@ -385,6 +387,7 @@ function step(d, M){
       let s = scorerPick(d, M.slots);
       if(goal===null){ const ogk = (M.oppAt||[])[(FORMATIONS[M.oppFormation]||[]).findIndex(x=>x[0]==='GOL')]; goal = Math.random() < p.cA * finF(s.at, M.myLvl) * gkF(ogk, M.opp.str); }
       const apply = (kind, idx)=>{ if(idx!=null && M.slots[idx] && pById(d, M.slots[idx])) s = pById(d, M.slots[idx]);
+        if(kind && kind!=='annul') goal = kind==='goal';   // o lance decidido em campo (inclusive pelo jogador) é o que vale
         if(kind==='annul'){ addEv(M,'monitor',`VAR anula o gol de ${esc(s.name)}: impedimento.`,'bad'); setScore(); drawStats(); return; }
         shotStat(d, M, s, goal, kind); if(goal){ M.sc[mi]++; M.goalsBy[s.id]=(M.goalsBy[s.id]||0)+1; M.goalLog.push({m:M.min, t:d.clubId, n:s.name}); addEv(M,'ball',`GOL! ${esc(s.name)} marca para o ${esc(myTeam(d).short)}${origin==='penalty'?' de pênalti':origin==='freekick'?' de falta':''}!`,'goal'); }
         else if(V3 || Math.random()<.35){ const n = esc(s.name);
@@ -407,6 +410,7 @@ function step(d, M){
       goal = Math.random() < p.cB * finF((M.oppAt||[])[si], M.opp.str) * gkF(myGk && ensureAttrs(myGk).at, M.myLvl) * (1 - staffLvl(d,'gkc')*.025); }
     let who = M.oppNames && si>=0 ? M.oppNames[si] : pick(teamStars(d, M.opp));
     const apply = (kind, idx)=>{ if(idx!=null && M.oppNames && M.oppNames[idx]) who = M.oppNames[idx];
+      if(kind && kind!=='annul') goal = kind==='goal';
       if(kind==='annul'){ addEv(M,'monitor',`VAR anula o gol do ${esc(M.opp.short)}${who?` (${esc(who)})`:''}: impedimento.`,'tipev'); setScore(); drawStats(); return; }
       if(isCoach) gkStat(d, M, goal, kind); if(goal){ M.sc[oi]++; M.goalLog.push({m:M.min, t:M.opp.id, n:who}); addEv(M,'ball',`Gol do ${esc(M.opp.name)}${who?` (${esc(who)}${origin==='penalty'?', de pênalti':origin==='freekick'?', de falta':''})`:''}.`,'bad'); }
       else if(V3 || Math.random()<.3) addEv(M,'hand', ({save:`Nosso goleiro faz grande defesa em ${origin==='penalty'?'pênalti':'chute'} de ${esc(who)}.`, post:`Na trave! ${esc(M.opp.short)} quase marca.`, wide:`${esc(who)} chuta para fora.`, over:`${esc(who)} isola a bola.`})[kind] || `${esc(M.opp.short)} assusta, mas a defesa segura.`,'muted');

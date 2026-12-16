@@ -53,8 +53,19 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
-### Partida em 3D, clima e mercado (v0.39.0)
-- Partida em 3D (botão 3D na partida): mesma simulação, com bonecos animados pelo pacote Universal Animation Library (Quaternius, CC0): parado, andando, trotando e correndo conforme a velocidade, sem patinar; chute e passe com recuo, contato e acompanhamento da perna; carrinho, mergulho do goleiro, queda na falta e comemoração. Três câmeras: TV, atrás do gol e aérea.
+### Lances decisivos, clima no jogo e mercado vivo (v0.40.0)
+- **Você decide os lances de gol**: em chances claras, cara a cara e faltas a favor, o jogo congela. Toque no gol para chutar naquele canto, toque num companheiro para passar rasteiro, ou dê dois toques para lançar por cima no espaço vazio (ele corre até a bola). Sem toque em 9 s, o time decide sozinho. Dá para desligar em Configurações ou na tela antes do jogo.
+- **Pênaltis com os jogadores desenhados**: cena própria com cobrador e goleiro. Cobrando, toque onde quer chutar; defendendo, toque onde o goleiro vai pular.
+- **Sem 3D**: a partida fica só no 2D.
+- **Hino**: os times entram em fila e se perfilam lado a lado na linha do meio.
+- **Clima no ritmo**: calor forte cansa mais rápido; chuva e temporal deixam a bola pesada; neve deixa o jogo mais lento. Neve só onde neva de verdade (nunca no Brasil, em Portugal, na Espanha ou na Argentina).
+- **Calendário**: o carrossel anda um dia de cada vez.
+- **Mercado**: começa vazio; os jogadores aparecem quando você escolhe os filtros (ou toca em "Ver todos").
+- **Trocar de clube no meio do ano**: a temporada continua do mesmo dia, com a mesma tabela. Você também pode pedir demissão.
+- **Transferências reais**: quem você compra sai do clube antigo. Os clubes da IA também compram e vendem entre si.
+- **Negociações**: clubes encerram a conversa se você insistir em propostas sem sentido. Jogadores podem recusar a mudança, inclusive os que você vende.
+
+### Clima, correções e mercado (v0.39.0)
 - Clima dinâmico por país e época do ano: sol, nublado, chuva, temporal com relâmpagos, neblina e neve (bola laranja), no campo 2D e no 3D, na pré-partida e no telão.
 - Correções: troca pedida durante a troca do adversário entra junto (o jogo não trava mais); cara a cara sempre termina em finalização; falta marcada no momento do contato e no lugar certo (dentro da área é pênalti); bandeirões e mosaico não ficam atrás do telão.
 - Adversários com os nomes reais dos jogadores na partida.

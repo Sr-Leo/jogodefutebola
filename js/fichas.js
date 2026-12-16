@@ -40,7 +40,10 @@ function sellSheet(d, p, buyerName, amount, o={}){
   (bg, close)=>{
     draw(bg);
     const lock = ()=>bg.querySelectorAll('.fi-btns button').forEach(b=>b.disabled = true);
-    const finish = fee => { lock();
+    const finish = fee => {
+      const bc = clubByName(d, buyerName) || {name:buyerName, rep:2}, nope = playerRefusesMove(d, p, bc, myTeam(d));
+      if(nope){ lock(); toast(nope.replace(/"/g,''), 4200); if(o.msg){ o.msg.done = `${p.name} recusou a transferência.`; } p.mor = clamp((p.mor ?? 70) - 3, 0, 100); news(d,'user-x',`Negócio desfeito: ${p.name} recusou se transferir para o ${buyerName}.`); save(); setTimeout(()=>{ close(); refresh(); }, 1400); return; }
+      lock();
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, buyerName)]], 'Vendido').then(()=>{ close();
         const cut = p.sellOn ? r3(fee*p.sellOn.pct) : 0, net = r3(fee - cut);
         w.money += net; addTransfer(d, net); removeFromSquad(d, p); delete p.sellOn;

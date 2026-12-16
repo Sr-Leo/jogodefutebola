@@ -260,8 +260,8 @@ SCREENS.market = () => {
       <p class="hint" style="margin:0 0 10px">${w.window?'Janela aberta':'Janela fechada (abre em jan e jul)'} • verba de transferência <b>${moneyM(bud(d).tr)}</b> • folha livre <b>${moneyM(Math.max(0,wageRoom(d)))}/mês</b></p>
       <div class="card mfilters"><div class="mfh">${icon('sliders-horizontal')} <b>Filtros</b>${active?`<span class="pill">${active} ativo${active>1?'s':''}</span><button class="mini" id="mfclr">Limpar</button>`:''}</div>
         <div class="mfg">${ch('mf_pos','Posição',[['all','Todas'],...POSITIONS.map(([k])=>[k,k])],F.pos)}${ch('mf_age','Idade',MF_AGE,F.age)}${ch('mf_ovr','Geral',MF_OVR,F.ovr)}${ch('mf_price','Preço',MF_PRICE,F.price)}${ch('mf_ctr','Contrato',MF_CTR,F.ctr)}${ch('mf_attr','Atributo',[['all','Qualquer'],...PATTR.map(([k,n])=>[k,n]),...GATTR.map(([k,n])=>[k,n+' (GOL)'])],F.attr)}${ch('mf_amin','Atributo mínimo',[['0','Qualquer'],['60','60+'],['70','70+'],['80','80+'],['85','85+']],F.amin)}${ch('mf_sort','Ordenar',[...MF_SORT,['attr','Maior no atributo']],F.sort)}</div></div>
-      <div class="mfc">${list.length} ${list.length===1?'jogador encontrado':'jogadores encontrados'}</div>
-      ${list.length?list.map(p=>`<button class="prow" data-id="${p.id}">${posBadge(p.pos)}
+      ${active || d._mfgo ? `<div class="mfc">${list.length} ${list.length===1?'jogador encontrado':'jogadores encontrados'}</div>` : ''}
+      ${!active && !d._mfgo ? `<p class="empty">${icon('search')} Escolha os filtros (posição, idade, geral, preço...) para buscar jogadores. <button class="mini" id="mfall" style="margin-top:8px">Ver todos</button></p>` : list.length?list.map(p=>`<button class="prow" data-id="${p.id}">${posBadge(p.pos)}
         <div class="pi"><b>${esc(p.name)}${preOk(d,p)?`<span class="st endc">FIM DE CONTRATO</span>`:''}${isWatched(d,p)?`<span class="st watch">${icon('star')}</span>`:''}</b><small>${nation(p.nat)[2]} ${p.age} anos • ${esc(p.from)}</small><small class="price">Valor ${moneyM(pValue(p))}${F.attr!=='all'?` • ${aName(F.attr)} <b>${av(p)}</b>`:''}</small></div>
         <div class="ovr">${p.ovr}</div></button>`).join(''):'<p class="empty">Ninguém com esses filtros. Tente afrouxar a busca.</p>'}
       ${(w.precon||[]).length?`<div class="sec-title">Pré-contratos assinados</div>${w.precon.map(p=>`<div class="prow">${posBadge(p.pos)}<div class="pi"><b>${esc(p.name)}</b><small>Chega do ${esc(p.joinFrom)} em ${w.season+1}</small></div><div class="ovr">${p.ovr}</div></div>`).join('')}`:''}`;
@@ -304,7 +304,8 @@ SCREENS.market = () => {
     mount(){
       $$('#ttab [data-t]').forEach(b=>b.onclick=()=>{ d._tt = b.dataset.t; refresh(); });
       [['mf_pos','pos'],['mf_age','age'],['mf_ovr','ovr'],['mf_price','price'],['mf_ctr','ctr'],['mf_attr','attr'],['mf_amin','amin'],['mf_sort','sort']].forEach(([id,k])=>{ if($('#'+id)) bindChips('#'+id, v=>{ F[k]=v; refresh(); }); });
-      const c = $('#mfclr'); if(c) c.onclick=()=>{ d._mfx = null; refresh(); };
+      const c = $('#mfclr'); if(c) c.onclick=()=>{ d._mfx = null; d._mfgo = false; refresh(); };
+      const mall = $('#mfall'); if(mall) mall.onclick = ()=>{ d._mfgo = true; refresh(); };
       $$('.prow[data-id]').forEach(b=>b.onclick=()=>scoutSheet(d, w.market.find(p=>String(p.id)===b.dataset.id)));
       $$('.prow[data-wk]').forEach(b=>b.onclick=()=>{ const p = watchLive(d, b.dataset.wk); if(p) scoutSheet(d, p); });
       if($('#cll')) bindChips('#cll', v=>{ d._cl = v; refresh(); });

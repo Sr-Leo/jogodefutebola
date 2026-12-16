@@ -49,7 +49,7 @@ class View2D {
     this.buildTeams(); this.buildRef();
     this.b = {x:0, z:0, y:0, mode:'held', owner:null};
     this.kickoff(0);
-    this.cv.addEventListener('click', ()=>{ if(this.replay) this.replay.t = 1e9; else if(this.intro && !this.intro.skip){ this.intro.skip = true; this.cutTo(()=>{ this.intro = null; this.kickoff(0); }); } });
+    this.cv.addEventListener('click', ()=>{ if(this.replay) this.replay.t = 1e9; else if(this.intro && !this.intro.skip){ this.intro.skip = true; this.cutTo(()=>{ this.intro = null; [...this.players, this.ref].forEach(p=>{ p.hidden = false; p.inLine = false; }); this.kickoff(0); }); } });
     this.ro = new ResizeObserver(()=>this.resize()); this.ro.observe(container); this.resize();
     this.last = performance.now();
     this.loop = this.loop.bind(this); this.raf = requestAnimationFrame(this.loop);
@@ -261,28 +261,34 @@ class View2D {
     const tz = PW + 5;                                      // boca do túnel, no meio do lado de baixo
     [0,1].forEach(side=>this.teams[side].forEach((p,i)=>{
       p.x = p.tx = side===0 ? -1.3 : 1.3; p.z = p.tz = tz; p.vx = p.vz = 0; p.anim = 'run';
-      p.delay = .25 + i*.17; p.hidden = true;
-      p.lx = (side===0 ? -1 : 1)*(3.4 + i*3.3); p.lz = PW - 7;        // lugar na fila, de frente para a câmera
+      // as duas filas entram lado a lado e se perfilam sobre a linha do meio, do túnel para o centro do campo
+      p.delay = .35 + i*.16; p.hidden = true;
+      p.lx = side===0 ? -2.4 : 2.4; p.lz = PW - 7 - i*2.5;
     }));
-    this.ref.x = this.ref.tx = 0; this.ref.z = this.ref.tz = tz; this.ref.lx = 0; this.ref.lz = PW - 7; this.ref.delay = 0; this.ref.hidden = true;
+    this.ref.x = this.ref.tx = 0; this.ref.z = this.ref.tz = tz; this.ref.lx = 0; this.ref.lz = PW - 4; this.ref.delay = 0; this.ref.hidden = true;
     this.intro = {t:0};
   }
   stepIntro(dt){
     const I = this.intro; I.t += dt;
     const all = [...this.players, this.ref];
     all.forEach(p=>{
-      if(I.t < 7.2){                                         // entrada e perfilamento
+      if(I.t < 8.4){                                         // entrada em fila e perfilamento para o hino
         if(I.t < p.delay) return;
-        p.hidden = false; p.tx = p.lx; p.tz = p.lz; p.urg = .62;
+        p.hidden = false;
+        // primeiro sai do túnel em linha reta, depois segue a fila pela linha do meio
+        if(p.z > p.lz + .4){ p.tx = p.lx; p.tz = Math.max(p.lz, p.z - 6); } else { p.tx = p.lx; p.tz = p.lz; }
+        p.urg = .78;
+        const dd = Math.hypot(p.x - p.lx, p.z - p.lz);
+        if(dd < .35){ p.x = p.lx; p.z = p.lz; p.vx = p.vz = 0; p.inLine = true; return; }
       } else {                                               // cumprimento feito: cada um para sua posição
         if(p.isRef){ p.tx = -6; p.tz = -10; } else { p.tx = p.kx; p.tz = p.kz; }
         p.urg = .95;
       }
       this.move(p, dt);
     });
-    this.separate();
-    const ready = I.t > 9 && this.players.every(p=>Math.hypot(p.x-p.kx, p.z-p.kz) < 2.5);
-    if((ready || I.t > 14) && !I.skip){ I.skip = true; this.intro = null; this.kickoff(0); }
+    if(I.t >= 8.4) this.separate();                          // na fila ninguém empurra ninguém
+    const ready = I.t > 10.2 && this.players.every(p=>Math.hypot(p.x-p.kx, p.z-p.kz) < 2.5);
+    if((ready || I.t > 15.5) && !I.skip){ I.skip = true; this.intro = null; this.players.forEach(p=>{ p.hidden = false; p.inLine = false; }); this.kickoff(0); }
   }
   // fade preto curto para reposicionar sem ninguém "pular" na tela
   cutTo(fn){ this.fadeDir = 1; this.afterFade = fn; }
@@ -469,7 +475,7 @@ class View2D {
     if(p.stun > 0){ p.stun -= dt; p.vx *= .8; p.vz *= .8; }
     else {
       const dx = p.tx - p.x, dz = p.tz - p.z, dd = Math.hypot(dx, dz);
-      const sp = dd < .25 ? 0 : Math.min(p.maxSp*(p.ef||1)*(p.urg||.5)*(p===this.owner() ? .82 : 1), dd*1.7);
+      const sp = dd < .25 ? 0 : Math.min(p.maxSp*(p.ef||1)*(p.urg||.5)*(p===this.owner() ? .82 : 1)*(this.wxRun||1), dd*1.7);
       const wx = dd ? dx/dd*sp : 0, wz = dd ? dz/dd*sp : 0;
       const acc = 7.5*dt, ex = wx-p.vx, ez = wz-p.vz, el = Math.hypot(ex, ez);
       if(el > acc){ p.vx += ex/el*acc; p.vz += ez/el*acc; } else { p.vx = wx; p.vz = wz; }
@@ -550,7 +556,7 @@ class View2D {
     const prot = this.seq && this.seq.side===side && this.seq.stage===1;
     const offs = !cut && !opts.cross && !prot && to && to.side===side && this.offsidePos(to, c);
     const L = Math.hypot(tx-c.x, tz-c.z), spd = P.lofted ? 19 : 15 + L*.22;
-    Object.assign(b, {mode:'pass', from:{x:b.x, z:b.z}, tx, tz, to, t:0, dur: Math.max(.35, L/spd), h: P.lofted ? Math.min(7, 2 + L*.13) : 0, cut, cross: !!opts.cross, owner:null});
+    Object.assign(b, {mode:'pass', from:{x:b.x, z:b.z}, tx, tz, to, t:0, dur: Math.max(.35, L/(spd*(this.wxBall||1))), h: P.lofted ? Math.min(7, 2 + L*.13) : 0, cut, cross: !!opts.cross, owner:null});
     to.tx = tx; to.tz = tz; to.urg = 1; to.waitBall = true;
     if(offs){ b.offside = true; if(this.o.onOffside) this.o.onOffside(side); }
     this.setAnim(c, P.lofted ? 'kick' : 'touch'); c.dec = 99;
@@ -1545,7 +1551,7 @@ class View2D {
     g.strokeStyle = '#d4af37'; g.lineWidth = 1.5; g.strokeRect(...tr);
     const a = Math.min(1, I.t*1.5) * (I.t > 8.2 ? Math.max(0, 1-(I.t-8.2)*1.6) : 1); if(a <= 0) return;
     g.globalAlpha = a;
-    const cx = this.W/2, cy = this.oy - (2*(this.vert ? PL : PW)*this.s)*.2;
+    const cx = this.W/2, cy = this.oy - (2*(this.vert ? PL : PW)*this.s)*.33;   // acima da fila, sem cobrir os jogadores perfilados
     const w = Math.min(this.W*(this.vert ? .92 : .7), 420), h = 80;
     g.fillStyle = 'rgba(8,24,15,.92)'; g.beginPath(); g.roundRect ? g.roundRect(cx-w/2, cy-h/2, w, h, 8) : g.rect(cx-w/2, cy-h/2, w, h); g.fill();
     g.strokeStyle = 'rgba(212,175,55,.55)'; g.lineWidth = 1; g.stroke();
@@ -1553,7 +1559,7 @@ class View2D {
     nail(cx-w/2+10, cy-h/2+10); nail(cx+w/2-10, cy-h/2+10);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#e9cd6b'; g.font = `700 13px 'Barlow Condensed', sans-serif`;
-    g.fillText(I.t < 7.2 ? 'ENTRADA DOS TIMES' : 'BOLA ROLANDO EM INSTANTES', cx, cy-22);
+    g.fillText(I.t < 8.4 ? (I.t > 5.2 ? 'EXECUÇÃO DOS HINOS' : 'ENTRADA DOS TIMES') : 'BOLA ROLANDO EM INSTANTES', cx, cy-22);
     g.font = `700 26px 'Barlow Condensed', sans-serif`;
     const hn = (H.name||'').toUpperCase(), an = (A.name||'').toUpperCase();
     g.fillStyle = '#eef2ea'; g.textAlign = 'right'; g.fillText(hn, cx-16, cy+2); g.textAlign = 'left'; g.fillText(an, cx+16, cy+2);

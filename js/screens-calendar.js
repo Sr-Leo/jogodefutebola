@@ -133,8 +133,9 @@ SCREENS.coach = () => {
   } else {
     body = clubRoomHTML(d, d.clubId);
   }
-  return { title:'Treinador', cls:'coachscr', html: tabs + body,
-    mount(){ $$('#ct button').forEach(b=>b.onclick=()=>{ d._ct=b.dataset.v; refresh(); }); bindChips('#ty', v=>{ d._ty = +v; refresh(); }); } };
+  const quit = d.mode==='treinador' && !d.w.fired ? `<button class="btn-ghost danger" id="resign" style="width:100%;margin-top:16px">${icon('user-x')} Pedir demissão do ${esc(myTeam(d).name)}</button>` : '';
+  return { title:'Treinador', cls:'coachscr', html: tabs + body + quit,
+    mount(){ $$('#ct button').forEach(b=>b.onclick=()=>{ d._ct=b.dataset.v; refresh(); }); bindChips('#ty', v=>{ d._ty = +v; refresh(); }); const r = $('#resign'); if(r) r.onclick = ()=>resignJob(d); } };
 };
 function clubRoomHTML(d, id){
   const t = teamOf(d,id) || club(id), h = clubHistory(d, id), mine = ((d.w.clubTro||{})[id]||[]);

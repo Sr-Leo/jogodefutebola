@@ -53,6 +53,13 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Peso da bola, jogadas de ataque e hino (v0.43.0)
+- **Chute com peso**: chute reto sai forte (menos preciso); com curva sai mais fraco, porém mais bem colocado.
+- **Goleiro justo**: ele lê a direção da bola a cada instante e anda até onde ela parece ir. Chute forte no canto costuma entrar; no meio, ele pega. A curva para o lado contrário de onde ele está engana.
+- **Jogadas de ataque**: além das finalizações, aparecem lances de construção no campo de ataque para passe, lançamento ou bola enfiada. Depois do passe, o companheiro pode ganhar a chance de finalizar.
+- **Tela de decisão maior**: o campo e o gol aparecem ainda mais perto, com as cores de camisa usadas no jogo.
+- **Hino**: os times saem do túnel em duas colunas e formam uma linha só, paralela à lateral, de frente para a arquibancada principal, com o árbitro no meio. Ficam parados durante o hino e depois vão para as posições.
+
 ### Tela de decisão, chute com curva e trocas na parada (v0.42.0)
 - **Tela de decisão própria**: nas chances de gol, a jogada abre numa tela ampliada com o gol grande no alto e os jogadores como botões. O retângulo amarelo saiu.
   - Arraste o dedo até o gol para chutar: a curva do dedo vira a curva da bola.

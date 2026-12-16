@@ -262,34 +262,36 @@ class View2D {
     const tz = PW + 5;                                      // boca do túnel, no meio do lado de baixo
     [0,1].forEach(side=>this.teams[side].forEach((p,i)=>{
       p.x = p.tx = side===0 ? -1.3 : 1.3; p.z = p.tz = tz; p.vx = p.vz = 0; p.anim = 'run';
-      // as duas filas entram lado a lado e se perfilam sobre a linha do meio, do túnel para o centro do campo
-      p.delay = .35 + i*.16; p.hidden = true;
-      p.lx = side===0 ? -2.4 : 2.4; p.lz = PW - 7 - i*2.5;
+      // como no hino: as duas filas saem do túnel lado a lado e formam uma linha só, paralela à lateral,
+      // de frente para a arquibancada principal — árbitro no meio, mandante de um lado, visitante do outro
+      p.delay = .35 + i*.2; p.hidden = true; p.col = side===0 ? -1.3 : 1.3;
+      p.lx = (side===0 ? -1 : 1)*(3.2 + i*2.3); p.lz = PW - 10;
     }));
-    this.ref.x = this.ref.tx = 0; this.ref.z = this.ref.tz = tz; this.ref.lx = 0; this.ref.lz = PW - 4; this.ref.delay = 0; this.ref.hidden = true;
+    this.ref.x = this.ref.tx = 0; this.ref.z = this.ref.tz = tz; this.ref.col = 0; this.ref.lx = 0; this.ref.lz = PW - 10; this.ref.delay = 0; this.ref.hidden = true;
     this.intro = {t:0};
   }
   stepIntro(dt){
     const I = this.intro; I.t += dt;
     const all = [...this.players, this.ref];
     all.forEach(p=>{
-      if(I.t < 8.4){                                         // entrada em fila e perfilamento para o hino
+      if(!I.endT || I.t < I.endT){                           // entrada em fila e perfilamento para o hino
         if(I.t < p.delay) return;
         p.hidden = false;
-        // primeiro sai do túnel em linha reta, depois segue a fila pela linha do meio
-        if(p.z > p.lz + .4){ p.tx = p.lx; p.tz = Math.max(p.lz, p.z - 6); } else { p.tx = p.lx; p.tz = p.lz; }
-        p.urg = .78;
-        const dd = Math.hypot(p.x - p.lx, p.z - p.lz);
-        if(dd < .35){ p.x = p.lx; p.z = p.lz; p.vx = p.vz = 0; p.inLine = true; return; }
+        // sai do túnel em coluna até a altura da linha e depois anda de lado até o seu lugar
+        if(!p.inLine && p.z > p.lz + .35){ p.tx = p.col; p.tz = p.lz; } else { p.tx = p.lx; p.tz = p.lz; }
+        p.urg = .8;
+        if(p.inLine || Math.hypot(p.x - p.lx, p.z - p.lz) < .3){ p.x = p.lx; p.z = p.lz; p.vx = p.vz = 0; p.inLine = true; p.face = 0; return; }   // parado, de frente para a arquibancada
       } else {                                               // cumprimento feito: cada um para sua posição
         if(p.isRef){ p.tx = -6; p.tz = -10; } else { p.tx = p.kx; p.tz = p.kz; }
         p.urg = .95;
       }
       this.move(p, dt);
     });
-    if(I.t >= 8.4) this.separate();                          // na fila ninguém empurra ninguém
-    const ready = I.t > 10.2 && this.players.every(p=>Math.hypot(p.x-p.kx, p.z-p.kz) < 2.5);
-    if((ready || I.t > 15.5) && !I.skip){ I.skip = true; this.intro = null; this.players.forEach(p=>{ p.hidden = false; p.inLine = false; }); this.kickoff(0); }
+    // todos na linha: hino por ~3 s; depois cada um vai para sua posição
+    if(!I.endT && (all.every(p=>p.inLine) || I.t > 13)){ I.lineAt = I.t; I.endT = I.t + 3; }
+    if(I.endT && I.t >= I.endT) this.separate();
+    const ready = I.endT && I.t > I.endT + 1.6 && this.players.every(p=>Math.hypot(p.x-p.kx, p.z-p.kz) < 2.5);
+    if((ready || I.t > 21) && !I.skip){ I.skip = true; this.intro = null; this.players.forEach(p=>{ p.hidden = false; p.inLine = false; }); this.kickoff(0); }
   }
   // fade preto curto para reposicionar sem ninguém "pular" na tela
   cutTo(fn){ this.fadeDir = 1; this.afterFade = fn; }
@@ -1603,7 +1605,7 @@ class View2D {
     const tr = Math.abs(tdx) > .5 ? [tdx>0 ? tx : tx - r*1.6, ty - r*2.4, r*1.6, r*4.8] : [tx - r*2.4, tdy>0 ? ty : ty - r*1.6, r*4.8, r*1.6];
     g.fillStyle = 'rgba(5,16,10,.92)'; g.fillRect(...tr);
     g.strokeStyle = '#d4af37'; g.lineWidth = 1.5; g.strokeRect(...tr);
-    const a = Math.min(1, I.t*1.5) * (I.t > 8.2 ? Math.max(0, 1-(I.t-8.2)*1.6) : 1); if(a <= 0) return;
+    const a = Math.min(1, I.t*1.5) * (I.endT && I.t > I.endT - .2 ? Math.max(0, 1-(I.t-I.endT+.2)*1.6) : 1); if(a <= 0) return;
     g.globalAlpha = a;
     const cx = this.W/2, cy = this.oy - (2*(this.vert ? PL : PW)*this.s)*.33;   // acima da fila, sem cobrir os jogadores perfilados
     const w = Math.min(this.W*(this.vert ? .92 : .7), 420), h = 80;
@@ -1613,7 +1615,7 @@ class View2D {
     nail(cx-w/2+10, cy-h/2+10); nail(cx+w/2-10, cy-h/2+10);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#e9cd6b'; g.font = `700 13px 'Barlow Condensed', sans-serif`;
-    g.fillText(I.t < 8.4 ? (I.t > 5.2 ? 'EXECUÇÃO DOS HINOS' : 'ENTRADA DOS TIMES') : 'BOLA ROLANDO EM INSTANTES', cx, cy-22);
+    g.fillText(!I.endT || I.t < I.endT ? (I.lineAt ? 'EXECUÇÃO DOS HINOS' : 'ENTRADA DOS TIMES') : 'BOLA ROLANDO EM INSTANTES', cx, cy-22);
     g.font = `700 26px 'Barlow Condensed', sans-serif`;
     const hn = (H.name||'').toUpperCase(), an = (A.name||'').toUpperCase();
     g.fillStyle = '#eef2ea'; g.textAlign = 'right'; g.fillText(hn, cx-16, cy+2); g.textAlign = 'left'; g.fillText(an, cx+16, cy+2);

@@ -53,6 +53,11 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Partida simulada com pênaltis nas suas mãos (v0.45.0)
+- **Lances no campo desligados**: a partida volta a ser só simulação.
+- **Pênaltis com você**: a cobrança e a defesa de pênaltis continuam. Cobrando, você toca onde quer chutar; defendendo, toca para onde o goleiro pula. Isso pode ser desligado nas Configurações ou na tela antes do jogo.
+- Continuam valendo a correção das substituições e os atributos dos jogadores em campo.
+
 ### Lances no próprio campo, no estilo dos jogos de lances decisivos (v0.44.0)
 - **Lances no campo**: o jogo congela em preto e branco, a câmera fecha no lance e um aviso no alto diz o que fazer. Embaixo ficam o cartão do jogador (VEL, PAS, CHU, DES e estrelas) e o botão para pular o lance.
 - **Passe curto**: toque num companheiro. **Passe longo**: dois toques (lançamento ou cruzamento). **Passe avançado**: arraste a bola em profundidade para o espaço; a linha tracejada mostra o caminho.

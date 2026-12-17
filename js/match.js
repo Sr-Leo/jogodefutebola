@@ -99,7 +99,7 @@ SCREENS.match = () => {
         // "Simular partida": vai direto ao resultado
         if(d._autoSim){ d._autoSim = false; M.started = true; M.skip = true; loop(); return; }
         $('#kick').onclick=()=>{ M.started=true; go('match',true); };
-        const ti = $('#tgInt'); if(ti) ti.onclick = ()=>{ d.cfg = d.cfg || {}; d.cfg.interact = d.cfg.interact===false; save(); ti.classList.toggle('sel', d.cfg.interact); ti.innerHTML = `${icon('hand')} Decidir lances de gol: ${d.cfg.interact ? 'ligado' : 'desligado'}`; };
+        const ti = $('#tgInt'); if(ti) ti.onclick = ()=>{ d.cfg = d.cfg || {}; d.cfg.interact = d.cfg.interact===false; save(); ti.classList.toggle('sel', d.cfg.interact); ti.innerHTML = `${icon('hand')} Pênaltis com você: ${d.cfg.interact ? 'ligado' : 'desligado'}`; };
         const adj = $('#adj'); if(adj) adj.onclick=()=>go('lineup');
         return;
       }
@@ -116,7 +116,7 @@ function preMatchHTML(d, fx){
     return `<div class="card pre">
       <div class="kpis"><div><small>Seu time</small><b>${r}</b></div><div><small>Adversário</small><b>${o}</b></div><div><small>Mando</small><b>${fx.home?'Casa':'Fora'}</b></div></div>
       ${(H=>H && H.stadium ? `<p class="pre-stad">${icon('map-pin')} ${esc(H.stadium)}${typeof weatherOf==='function' ? ' ' + wxChip(weatherOf(d, MATCH)) : ''}</p>` : '')(fx.home ? myTeam(d) : fx.opp)}
-      ${d.mode==='treinador' ? `<button class="chip ${cfgOf(d).interact!==false ? 'sel' : ''}" id="tgInt">${icon('hand')} Decidir lances de gol: ${cfgOf(d).interact!==false ? 'ligado' : 'desligado'}</button>` : ''}
+      ${d.mode==='treinador' ? `<button class="chip ${cfgOf(d).interact!==false ? 'sel' : ''}" id="tgInt">${icon('hand')} Pênaltis com você: ${cfgOf(d).interact!==false ? 'ligado' : 'desligado'}</button>` : ''}
       <p class="muted" style="margin:10px 0">${d.w.lineup.formation} • ${(COACH_STYLES.find(s=>s.id===d.w.lineup.style)||COACH_STYLES[0]).name}${aux?` • ${icon('brain')} ${esc(aux.name)} vai ler o jogo`:' • Sem auxiliar técnico (sem dicas)'}</p>
       <button class="mini" id="adj">${icon('layout-grid')} Ajustar escalação</button></div>`;
   }

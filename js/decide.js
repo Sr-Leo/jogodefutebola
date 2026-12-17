@@ -9,7 +9,8 @@
      o goleiro vai pular.
    - Desligado nas configurações (cfg.interact = false), o jogo segue como antes.
    ========================================================================= */
-const GW = 3.66, GH = 2.44;                       // meia largura e altura do gol (m)
+const GW = 3.66, GH = 2.44;
+const MO_FIELD = false;   // lances no campo desligados: só pênaltis (cobrar e defender) ficam com o jogador                       // meia largura e altura do gol (m)
 const gaussN = () => { let u = 0, v = 0; while(!u) u = Math.random(); while(!v) v = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
 
 /* resultado do chute a partir da mira (tz, ty) — a chance que o lance já tinha pesa, a mira decide o resto */
@@ -40,9 +41,9 @@ function aimOutcome(S, c, tz, ty, pen){
     if(S && S.aim){ return _shoot.call(this, c, S, o); }
     const my = this.o.mySide, on = this.o.interact && my!=null && !this.dead && !this.replay && S && S.type==='shot' && !S.free && S.ev && S.ev.apply && !S.uiDone && !(window.MATCH && MATCH.skip);   // lance solto (sem evento na súmula) não vira decisão
     if(!on) return _shoot.call(this, c, S, o);
-    if(this.b.y > 1.2){ if(c.side===my && !c.isGK){ S.uiDone = true; this.ui = {zoomField:true, c, S, o, t0: performance.now()}; fieldMoment(this, 'header', c, S, o); return; } return _shoot.call(this, c, S, o); }
+    if(this.b.y > 1.2){ if(MO_FIELD && c.side===my && !c.isGK){ S.uiDone = true; this.ui = {zoomField:true, c, S, o, t0: performance.now()}; fieldMoment(this, 'header', c, S, o); return; } return _shoot.call(this, c, S, o); }
     if(S.origin==='penalty'){ S.uiDone = true; this.ui = {pen:true, t0:performance.now()}; penaltyScene(this, c, S, o, c.side===my); return; }
-    if(c.side!==my || (S.uiN||0) >= 3) return _shoot.call(this, c, S, o);
+    if(!MO_FIELD || c.side!==my || (S.uiN||0) >= 3) return _shoot.call(this, c, S, o);   // fora o pênalti, o jogo segue simulado
     const mates = this.teams[my].filter(p=>p!==c && !p.off && !p.isGK);
     this.ui = {zoomField:true, c, S, o, t0: performance.now()};
     fieldMoment(this, S.origin==='freekick' ? 'free' : 'shot', c, S, o);
@@ -71,7 +72,7 @@ function aimOutcome(S, c, tz, ty, pen){
     const U = this.ui;
     if(U) return;
     // jogada de ataque: com a bola no campo de ataque e companheiros à frente, você escolhe passe, lançamento ou enfiada
-    const S = this.seq, my = this.o.mySide, c = this.owner();
+    const S = MO_FIELD ? this.seq : null, my = this.o.mySide, c = this.owner();
     if(S && c && this.o.interact && my!=null && S.type==='shot' && !S.free && S.ev && S.ev.apply && S.origin==='open' && !S.uiPre && !S.uiDone && S.side===my && c.side===my && !c.isGK && !this.restart && !this.replay && !(window.MATCH && MATCH.skip)){
       const ax = c.x*(my===0 ? 1 : -1);
       if(ax > PL - 45 && ax < PL - 14){

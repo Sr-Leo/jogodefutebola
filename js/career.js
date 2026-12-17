@@ -34,7 +34,7 @@ SCREENS.setup = () => {
         ${tog('ban', C.ban, 'Transferban por dívidas', 'Com o caixa negativo, o clube fica proibido de contratar.', 'ban')}
         ${tog('nt', C.nt, 'Treinar seleções também', 'Receber convites de seleções e comandar nas datas Fifa.', 'globe')}
         ${tog('est', C.est, 'Jogar estaduais (Brasil)', 'Clubes brasileiros disputam o estadual no início do ano.', 'map-pin')}
-        ${tog('interact', C.interact!==false, 'Decidir os lances de gol', 'Em chances, faltas e pênaltis, você escolhe o chute ou o passe.', 'hand')}
+        ${tog('interact', C.interact!==false, 'Bater e defender pênaltis', 'Nos pênaltis, você escolhe onde chutar e para onde o goleiro pula.', 'hand')}
       </div>`,
     footer:`<button class="btn-next" id="next">Próximo ›</button>`,
     mount(){

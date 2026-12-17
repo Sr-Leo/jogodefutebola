@@ -50,7 +50,7 @@ function scoreDamp(p, a, b){
   return p;
 }
 function chanceProbs(rA, rB, sA='posse', sB='posse'){
-  const diff = 2.6*Math.tanh((rA - rB)/26);      // diferença de força conta, mas com teto (nada de 14 x 0)
+  const diff = 2.6*Math.tanh((rA - rB)/32);      // diferença de força conta, mas com teto (nada de 14 x 0)
   let pA = 0.075*Math.exp(diff*0.3)*STYLE_MULT[sA].att*STYLE_MULT[sB].def;
   let pB = 0.075*Math.exp(-diff*0.3)*STYLE_MULT[sB].att*STYLE_MULT[sA].def;
   if(STYLE_BEATS[sA]===sB){ pA*=1.15; pB*=.9; }

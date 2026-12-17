@@ -879,7 +879,7 @@ function fichaHead(title, sub){
 }
 const sigRow = (a, b) => `<div class="fi-sigs"><div class="sig" data-sig="0"><div class="sig-in"></div><small>${a}</small></div><div class="sig" data-sig="1"><div class="sig-in"></div><small>${b}</small></div><div class="fi-stamp"></div></div>`;
 function clubByName(d, name){ return (d.w.league.teams||[]).find(t=>t.name===name) || CLUBS.find(c=>c.name===name) || (d.w.est && d.w.est.teams.find(t=>t.name===name)) || null; }
-function presidentOf(d, club){ let h = 0; for(const ch of club) h = (h*31 + ch.charCodeAt(0)) >>> 0; return `${STAFF_FIRST[h % STAFF_FIRST.length]} ${LAST_BR[(h>>5) % LAST_BR.length]}`; }
+function presidentOf(d, club){ let h = 0; for(const ch of club) h = (h*31 + ch.charCodeAt(0)) >>> 0; return `${STAFF_FIRST[h % STAFF_FIRST.length]} ${LAST_BR[(h>>>5) % LAST_BR.length]}`; }
 /* dados estáveis do jogador (mesmo id = mesma aparência, perna e altura) */
 function hashId(s){ let h = 2166136261; for(const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; }
 function playerInfo(p){ const h = hashId(p.id); const foot = h % 100 < 70 ? 'Direita' : h % 100 < 93 ? 'Esquerda' : 'Ambas';
@@ -888,6 +888,11 @@ function playerInfo(p){ const h = hashId(p.id); const foot = h % 100 < 70 ? 'Dir
 function lookFor(p){ const h = hashId(p.id), afro = ['ng','ao','br','us','fr','gb'].includes((p.nat||'').toLowerCase());
   const skin = afro ? SKINS[2 + (h % 4)] : SKINS[h % 3];
   return {skin, hair: HAIRS[(h>>>3) % HAIRS.length][0], hairColor: HAIR_COLORS[(h>>>6) % 5], beard: BEARDS[(h>>>9) % BEARDS.length][0], outfit:'terno', glasses:'nao', number: 2 + (h>>>12) % 28}; }
+/* miniatura do jogador (rosto e camisa do clube) para as telas de escalação */
+const _miniCache = new Map();
+function miniAv(p, club){ if(!p) return ''; const c = club || {}, k = p.id + '|' + (c.c1||'') + (c.c2||'');
+  if(!_miniCache.has(k)){ const L = lookFor(p); L.number = ''; _miniCache.set(k, avatar(L, 'jogador', {c1: c.c1 || '#1d4ed8', c2: c.c2 || '#fff'})); }
+  return _miniCache.get(k); }
 /* assinatura "à mão": cada nome ganha um estilo de traço próprio (laçada, angulosa, inicial grande ou rubrica rápida) */
 function sigPath(name, force){
   let seed = hashId(name); const r = ()=>((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);

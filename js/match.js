@@ -54,10 +54,10 @@ SCREENS.match = () => {
       const ost = teamStars(d, M.opp); let oi2 = 0;
       const oppNames = (d.level!=='base' && typeof realLineupNames==='function' && realLineupNames(M.opp.id, FORMATIONS[M.oppFormation].map(r=>r[0]))) || FORMATIONS[M.oppFormation].map(r=>['ATA','SA','PD','PE','MEI'].includes(r[0]) ? ost[oi2++ % 4] : genName(M.opp.cc||'br').name);
       M.oppNames = oppNames;
-      const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, instr:M.slots.map((id,i)=>instrOf(d, id, FORMATIONS[M.formation][i][0])), attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; })}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
+      const mine = {c1:me.c1, c2:me.c2, formation:M.formation, names:myNames, name:me.name, instr:M.slots.map((id,i)=>instrOf(d, id, FORMATIONS[M.formation][i][0])), attrs:M.slots.map(id=>{ const q = pById(d,id); return q ? ensureAttrs(q).at : null; }), forms:M.slots.map(id=>formOf(pById(d,id)))}, theirs = {c1:M.opp.c1, c2:M.opp.c2, formation:M.oppFormation, names:oppNames, name:M.opp.name, attrs:M.oppAt||[]};
       altTicker(M);
       try {
-        VIEW = new View2D($('#m3d'), { mySide, interact: isCoach && cfgOf(d).interact!==false, vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, weather: typeof weatherOf==='function' ? weatherOf(d, M) : null, title:`${M.compName} • ${M.label}`, crowd: crowdOf(d, M),
+        VIEW = new View2D($('#m3d'), { mySide, styleOf: sd => (sd===mySide ? MATCH && MATCH.style : MATCH && MATCH.oppStyle) || 'posse', interact: isCoach && cfgOf(d).interact!==false, vert: fieldVert(), flip: M.resumed ? -1 : 1, home: M.home?mine:theirs, away: M.home?theirs:mine, heat:M.heat, weather: typeof weatherOf==='function' ? weatherOf(d, M) : null, title:`${M.compName} • ${M.label}`, crowd: crowdOf(d, M),
           idOf: p => p.side===mySide ? M.slots[p.idx] : null,
           onCarrier: p => {},
           onGoal: (side, name) => { const el=$('#gban'); if(!el) return; const mine = side===mySide;
@@ -158,13 +158,24 @@ function needPen(M, myG, opG){
   if(!M.cup || !M.penRule) return false;
   return myG + M.penRule.my === opG + M.penRule.opp;
 }
+/* fase do jogador: média das últimas notas (-1 = má fase, +1 = grande fase) */
+const gaussR = () => { let u = 0, v = 0; while(!u) u = Math.random(); while(!v) v = Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+function formOf(p){ const h = p && p.fh; if(!h || !h.length) return 0; const m = h.reduce((a,b)=>a+b,0)/h.length; return clamp((m - 6.6)/1.1, -1, 1); }
+/* o estilo combina com o elenco? posse pede passe, contra-ataque pede velocidade, ofensivo pede fôlego e finalização, retranca pede marcação */
+function tacticFit(d, M){
+  const ps = M.slots.map(id=>pById(d,id)).filter(p=>p && p.pos!=='GOL').map(p=>ensureAttrs(p)), avg = k => ps.reduce((s,p)=>s+(p.at[k]||60),0)/Math.max(1,ps.length);
+  const all = (avg('pas') + avg('vel') + avg('des') + avg('fin'))/4, E = ps.reduce((s,p)=>s+(M.E[p.id]??100),0)/Math.max(1,ps.length);
+  const k = {posse: avg('pas') - all, contra: avg('vel') - all, ofensivo: (avg('fin') - all)*.6 + (E - 85)*.15, retranca: avg('des') - all}[M.style] || 0;
+  return clamp(k/3, -3, 3);
+}
 function myRatingNow(d, M){
   if(d.mode!=='treinador') return myTeam(d).str + (meOvr(d) - myTeam(d).str)*0.15;
   const f = FORMATIONS[M.formation]; const prep = staffLvl(d,'prep');
   let r = f.reduce((s,sl,i)=>{ const p = pById(d,M.slots[i]); if(!p) return s+30;
     const pen = p.pos===sl[0]?0:(sl[0]==='GOL'||p.pos==='GOL')?35:POS_RELATED[sl[0]].includes(p.pos)?4:12;
-    return s + (p.ovr-pen)*energyFactor(M.E[p.id]); },0)/f.length;
-  r += (d.w.meters.elenco-50)/12 + M.tipBonus;
+    const base = (typeof roleOvr==='function' ? roleOvr(p, sl[0]) : p.ovr) - (p.pos===sl[0] ? 0 : pen*.5);
+    return s + base*energyFactor(M.E[p.id]) + formOf(p)*1.6 + ((p.mor ?? 70) - 70)/14; },0)/f.length;
+  r += (d.w.meters.elenco-50)/12 + M.tipBonus + (M.day ? M.day[0] : 0) + (M.fit || 0);
   return r;
 }
 /* torcida: em casa, lota quando o técnico está bem com a torcida (e o clube é grande); fora, depende do adversário.
@@ -312,7 +323,7 @@ function flushSubBanners(d, M, now){
   // com a bola parada: o reinício espera todas as trocas (uma por vez, com destaque)
   const show = ()=>{
     if(V && !V.dead){ V.subCeremony(ms, L.map(o=>({idx:o.idx, name:o.inn})), T=>{
-      L.forEach(o=>{ const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); V.setEnergy(ms, o.idx, M.E[ip.id] ?? 100); } });
+      L.forEach(o=>{ const ip = pById(d, o.inId); if(ip){ V.setAttrs(ms, o.idx, ensureAttrs(ip).at); V.setForm(ms, o.idx, formOf(ip)); V.setInstr(ms, o.idx, instrOf(d, ip.id, FORMATIONS[M.formation][o.idx][0])); V.setEnergy(ms, o.idx, M.E[ip.id] ?? 100); } });
       showHighlight(d, M, 'subs', {team: myTeam(d).short, list: L, ms: Math.max(2600, (T||3)*1000 - 600)}); }); }
     L.forEach(o=>addEv(M,'arrow-left-right',`Sai ${esc(o.out)}, entra ${esc(o.inn)}.`,'tipev'));
   };
@@ -362,11 +373,15 @@ function loop(){
   if(M.paused || M.over || M.inMoment) return;
   const V = M.view && !M.view.dead ? M.view : null;
   if(V && !M.skip){ V.setPossession(M.possN ? (M.home ? M.possSum/M.possN : 100-M.possSum/M.possN)/100 : .5);
-    if(V.busy){ M.timer = setTimeout(loop, 120); return; }
+    // acréscimos esgotados há muito tempo (algo segurando o lance): o árbitro encerra mesmo assim
+    if(M.min >= 90+M.extra && M.half){ M.endT0 = M.endT0 || Date.now(); if(Date.now() - M.endT0 > 40000){ V.busy0 = true; } }
+    if(V.busy){ M.busyT = M.busyT || Date.now(); if(Date.now() - M.busyT > 60000){ V.hold = 0; V.pfoul = null; V.ui = null; if(V.seq && !V.seq.applied){ try { V.applyEv(); } catch(e){} } V.seq = null; M.busyT = 0; } }   // nada segura o relógio por mais de um minuto
+    else M.busyT = 0;
+    if(V.busy && !V.busy0){ M.timer = setTimeout(loop, 120); return; }
     // acréscimos esgotados: o relógio para e o árbitro apita quando a bola chega perto do meio-campo (sem lance perigoso)
     if(M.min >= 90+M.extra && M.half){ M.endT0 = M.endT0 || Date.now();
       const waited = (Date.now() - M.endT0) / (25000/Math.sqrt(Math.max(1, V.timeScale||1)));
-      if(V.calm || (waited > 1 && V.calmish) || waited > 2.2){
+      if(V.calm || (waited > 1 && V.calmish) || waited > 2.2 || V.busy0){
         M.endAt = {calm: V.calm, bx: Math.round(V.b.x), t: Date.now() - M.endT0}; V.paused = true;
         M.over = true; addEv(M,'flag','Fim de jogo!','muted'); V.whistle = {text:'FIM DE JOGO', t:0, x:V.b.x, z:V.b.z};
         setScore(); drawStats(); drawControls(); setTimeout(()=>{ if(M.view) M.view.paused = true; showFullTime(d, M); }, 1200); return; }
@@ -384,7 +399,10 @@ function step(d, M){
   const myG = M.home?M.sc[0]:M.sc[1], opG = M.home?M.sc[1]:M.sc[0];
   const os = oppStyleFor(M.min, opG, myG); if(os && os!==M.oppStyle){ M.oppStyle = os; if(!M.skip) addEv(M,'repeat',`${esc(M.opp.short)} muda para ${COACH_STYLES.find(s=>s.id===os).name.toLowerCase()}.`,'muted'); }
   if(!M.st) initDiscipline(M);
-  let myR = myRatingNow(d,M) + (M.home?2:0) + (isCoach ? staffLvl(d,'ana')*.5 : 0) - (isCoach ? 0 : 4.5*M.myRed), opR = M.opp.str*energyFactor(M.oppE) + (M.home?0:2) - 4.5*M.oppRed;
+  if(!M.day){ M.day = [gaussR()*2.2, gaussR()*2.2]; M.fit = isCoach ? tacticFit(d, M) : 0;   // dia bom ou ruim de cada time, e o encaixe do estilo
+    if(isCoach && !M.skip && Math.abs(M.fit) >= 1.2) addEv(M,'clipboard-list', M.fit > 0 ? `O estilo ${COACH_STYLES.find(x=>x.id===M.style).name.toLowerCase()} combina com este elenco.` : `O estilo ${COACH_STYLES.find(x=>x.id===M.style).name.toLowerCase()} não combina muito com este elenco.`, 'tipev'); }
+  if(isCoach && M.min % 10 === 0) M.fit = tacticFit(d, M);
+  let myR = myRatingNow(d,M) + (M.home?2:0) + (isCoach ? staffLvl(d,'ana')*.5 : 0) - (isCoach ? 0 : 4.5*M.myRed), opR = M.opp.str*energyFactor(M.oppE) + (M.home?0:2) - 4.5*M.oppRed + (M.day ? M.day[1] : 0);
   if(isCoach){
     const prep = staffLvl(d,'prep');
     const FF = FORMATIONS[M.formation] || [];
@@ -397,6 +415,13 @@ function step(d, M){
   const p = scoreDamp(chanceProbs(myR, opR, M.style, M.oppStyle), myG, opG);
   if(isCoach){ const IM = instrTeam(d, M.slots, M.formation); p.pA *= 1 + IM.att*1.3; p.pB *= 1 - IM.def*1.3; }   // instruções individuais
   if(!isCoach && M.status==='Titular') p.pA *= .8;
+  // cansado ou em má fase erra mais: o erro vira chance para o adversário (e aparece no relato)
+  if(isCoach){
+    let worst = null, wv = 0;
+    M.slots.forEach(id=>{ const q = pById(d,id); if(!q || q.pos==='GOL') return; const v = Math.max(0, 66 - (M.E[id]??100))/900 + Math.max(0, -formOf(q) - .3)*.012; if(v > wv){ wv = v; worst = q; } });
+    if(worst && Math.random() < wv){ p.pB *= 1.8; M.errs = (M.errs||0) + 1;
+      if(!M.skip) addEv(M,'alert-triangle', (M.E[worst.id]??100) < 60 ? `${esc(worst.name)}, cansado, erra o passe e entrega a bola.` : `${esc(worst.name)}, em má fase, erra um passe fácil.`, 'bad'); }
+  }
   const poss = clamp(50 + (myR-opR)*0.8 + (M.style==='posse'?8:M.style==='contra'?-6:M.style==='retranca'?-8:0) - (M.oppStyle==='posse'?8:0) + rnd(-5,5), 25, 75);
   M.possSum += poss; M.possN++;
   if(isCoach) playerMinute(d, M, poss/100);
@@ -409,7 +434,7 @@ function step(d, M){
   const shotMine = (goal, origin='open', foul=null) => { M.shots[mi]++;
     if(isCoach){
       let s = scorerPick(d, M.slots);
-      if(goal===null){ const ogk = (M.oppAt||[])[(FORMATIONS[M.oppFormation]||[]).findIndex(x=>x[0]==='GOL')]; goal = Math.random() < p.cA * finF(s.at, M.myLvl) * gkF(ogk, M.opp.str); }
+      if(goal===null){ const ogk = (M.oppAt||[])[(FORMATIONS[M.oppFormation]||[]).findIndex(x=>x[0]==='GOL')]; goal = Math.random() < p.cA * finF(s.at, M.myLvl) * gkF(ogk, M.opp.str) * Math.pow(energyFactor(M.E[s.id]), 1.6) * (1 + formOf(s)*.18); }
       const apply = (kind, idx)=>{ if(idx!=null && M.slots[idx] && pById(d, M.slots[idx])) s = pById(d, M.slots[idx]);
         if(kind && kind!=='annul') goal = kind==='goal';   // o lance decidido em campo (inclusive pelo jogador) é o que vale
         if(kind==='annul'){ addEv(M,'monitor',`VAR anula o gol de ${esc(s.name)}: impedimento.`,'bad'); setScore(); drawStats(); return; }
@@ -747,6 +772,7 @@ function commitMatch(d, M){
       const r = live!=null ? clamp(live + resAdj*.6 - (M.sentOff && M.sentOff.has(id) ? 1.5 : 0), 1, 10)
         : clamp(BASE_RATING + resAdj + rnd(-.6,.9) + (M.goalsBy[id]||0)*1.0 + def - (M.sentOff && M.sentOff.has(id) ? 1.5 : 0), 1, 10);
       M.ratings[id] = Math.round(r*10)/10; p.apps++; p.rsum += r; p.goals += (M.goalsBy[id]||0);
+      p.fh = (p.fh || []).concat(M.ratings[id]).slice(-5);   // fase: as últimas notas
       p.energy = M.E[id];
       if(M.E[id] < 60) M.ratings[id] = Math.round(clamp(M.ratings[id] - (60-M.E[id])/30, 1, 10)*10)/10;   // cansado rende menos
     });

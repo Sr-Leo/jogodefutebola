@@ -174,7 +174,7 @@ function managePanel(title){
         <canvas id="htheat"></canvas>
         ${f.map(([role,x,y],i)=>{ const p = pById(d,M.slots[i]); if(!p) return ''; const r = liveRating(M.pst[p.id], role);
           return `<button class="tok pr-${role} ${p.id===sel?"on":""}" data-id="${p.id}" data-i="${i}" style="left:${tokX(x)}%;top:${(1 + y*0.93).toFixed(1)}%">
-            <span class="tc">${r.toFixed(1).replace('.',',')}</span><span class="tn"><i class="trp">${role}</i>${esc(p.name.split(' ').slice(-1)[0])}</span>
+            <span class="tav">${miniAv(p, myTeam(d))}<b class="tov">${Math.round(effOvr(p,role))}</b><b class="trt">${r.toFixed(1).replace('.',',')}</b></span><span class="tn">${esc(p.name.split(' ').slice(-1)[0])}<i class="trp">${role}</i></span>
             <span class="te ${enCls(M.E[p.id])}"><i style="width:${Math.round(M.E[p.id])}%"></i></span></button>`; }).join('')}
       </div>
       <div class="htdet card">

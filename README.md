@@ -53,6 +53,14 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Simulação com cara de time, escalação com rosto e mesa de negociação (v0.46.0)
+- **Fim de jogo garantido**: se algo segurar o lance nos acréscimos, o árbitro apita mesmo assim, e um erro no campo não trava mais a partida.
+- **O time joga como o técnico mandou**: retranca fecha atrás, ofensivo sobe a linha e pressiona, contra-ataque recua e solta os da frente, posse aproxima as linhas e troca passes curtos. A escolha do passe também segue o estilo.
+- **Mais que o geral**: a força do time usa os atributos na posição, o cansaço, a fase (últimas notas), a moral, o encaixe do estilo com o elenco e o "dia" de cada time. O geral ainda pesa, mas o mais forte não vence sempre.
+- **Cansaço e má fase aparecem**: jogador cansado mostra gotas de suor, erra mais passes (a bola sai torta) e chuta mais para fora; quem está em má fase ganha uma seta vermelha. Os erros viram chances para o adversário e aparecem no relato.
+- **Escalação**: cada jogador aparece com miniatura (rosto e camisa), o nome com a posição colada e o geral numa bolinha. Vale para o campo, o banco e o painel do intervalo.
+- **Mesa de negociação**: dois bonecos de terno conversam na mesma tela da proposta, com balões para a sua fala e para a resposta. No meio fica a barra de irritação do clube ou do jogador: enche a cada recusa e muito mais se você repetir a mesma proposta. Cheia, eles encerram a conversa. Repetir a oferta não faz mais o outro lado ceder.
+
 ### Partida simulada com pênaltis nas suas mãos (v0.45.0)
 - **Lances no campo desligados**: a partida volta a ser só simulação.
 - **Pênaltis com você**: a cobrança e a defesa de pênaltis continuam. Cobrando, você toca onde quer chutar; defendendo, toca para onde o goleiro pula. Isso pode ser desligado nas Configurações ou na tela antes do jogo.

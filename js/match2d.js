@@ -30,7 +30,7 @@ const MAXSP = {GOL:6.2,ZAG:7.3,LD:8.3,LE:8.3,VOL:7.5,MC:7.7,MD:8.1,ME:8.1,MEI:7.
 // quanto cada setor desliza para o lado da bola (menos = time mais aberto e espaçado)
 /* velocidade em campo pela Velocidade do jogador (e o duelo drible × desarme) */
 function spOf(role, at){ const b = MAXSP[role] || 7; if(!at) return b + rnd(-.35,.35); return role==='GOL' ? b : b * (.62 + at.vel/100*.58) + rnd(-.1,.1); }
-function duel(tackler, carrier){ const t = tackler && tackler.at, c = carrier && carrier.at; if(!t || !c) return 1; return clamp((1 + ((t.des*.6 + t.mar*.2 + t.for*.2) - (c.dri*.75 + c.for*.25))/45) * ((tackler.ins && tackler.ins.tk) || 1), .45, 2); }
+function duel(tackler, carrier){ const t = tackler && tackler.attr, c = carrier && carrier.attr; if(!t || !c) return 1; return clamp((1 + ((t.des*.6 + t.mar*.2 + t.for*.2) - (c.dri*.75 + c.for*.25))/45) * ((tackler.ins && tackler.ins.tk) || 1), .45, 2); }
 const PULL_ATT = {gk:0, def:.05, mid:.12, att:.06};
 const PULL_DEF = {gk:0, def:.17, mid:.21, att:.08};
 const segD2 = (px,pz, ax,az, bx,bz) => { const dx=bx-ax, dz=bz-az, L=dx*dx+dz*dz||1; const t = clamp(((px-ax)*dx+(pz-az)*dz)/L,0,1); return Math.hypot(px-(ax+dx*t), pz-(az+dz*t)); };
@@ -77,7 +77,7 @@ class View2D {
         const isGK = role==='GOL', c1 = isGK ? gk : shirt, c2 = isGK ? '#111827' : ring;
         this.players.push({c1, c2, num: isGK?1:i+1, numC: isLight(c1)?'#111111':'#ffffff',
           side, dir, role, idx:i, isGK, grp:POS_GROUP[role]||'mid', name:(T.names&&T.names[i])||role,
-          d:(100-fy)/100, lat:(fx-50)/50, ins: INSTR[(T.instr||[])[i]] || INSTR.pad, attr:(T.attrs||[])[i] || null, maxSp: spOf(role, (T.attrs||[])[i]),
+          d:(100-fy)/100, lat:(fx-50)/50, ins: INSTR[(T.instr||[])[i]] || INSTR.pad, attr:(T.attrs||[])[i] || null, form:(T.forms||[])[i] || 0, maxSp: spOf(role, (T.attrs||[])[i]),
           ph1:Math.random()*6, ph2:Math.random()*6, f1:rnd(.25,.5), f2:rnd(.2,.45),
           x:0, z:0, vx:0, vz:0, tx:0, tz:0, urg:.5, rot:0, anim:'run', at:0, stun:0, job:null});
       });
@@ -205,6 +205,7 @@ class View2D {
     if(this.varCk){ g.fillStyle = 'rgba(159,212,255,' + (.35 + .35*Math.sin(performance.now()/120)) + ')'; g.fillRect(mx - r*.75, my - r*.45, r*1.5, r*.9); }
     g.restore();
   }
+  setForm(side, idx, f){ const p = this.teams[side].find(q=>q.idx===idx); if(p) p.form = f || 0; }
   setInstr(side, idx, k){ const p = this.teams[side].find(q=>q.idx===idx); if(p) p.ins = INSTR[k] || INSTR.pad; }
   setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.attr = at; p.maxSp = spOf(p.role, at); } }
   /* cansado corre bem menos; quem acabou de entrar voa */
@@ -315,9 +316,18 @@ class View2D {
     else if(k==='mar') ax = Math.max(Math.min(ax, bax - 7, 4), -PL+16);
     else if(k==='arm'){ ax = lerp(ax, bax - 7, .6); az = lerp(az, baz, .45); }
     else if(k==='sai' && bax < -PL+32){ ax = Math.min(ax, -PL+13); az *= 1.3; }
-    if(!p.isGK) ax = clamp(ax, -PL+3, PL-9);
+    // estilo do treinador: retranca não sobe, ofensivo empurra o time, contra-ataque solta os da frente, posse aproxima as linhas
+    const sty = this.styleOf(p.side);
+    if(!p.isGK){
+      if(sty==='retranca'){ if(p.grp!=='att') ax -= 8; else ax -= 3; az *= .9; }
+      else if(sty==='ofensivo'){ ax += p.grp==='def' ? 5 : 4; az *= 1.08; }
+      else if(sty==='contra'){ if(p.grp==='att') ax += 5; else if(p.grp==='mid') ax -= 2; }
+      else if(sty==='posse'){ if(p.grp==='att') ax -= 2; if(p.grp==='mid') az *= .88; }
+      ax = clamp(ax, -PL+3, PL-9);
+    }
     return [ax, clamp(az, -PW+2, PW-2)];
   }
+  styleOf(side){ try { return (this.o.styleOf && this.o.styleOf(side)) || 'posse'; } catch(e){ return 'posse'; } }
   shapeDef(p, bax, baz){
     let ax = -PL + 5 + p.d*58 + (bax + PL*.2)*.30;
     if(p.grp==='att') ax = Math.max(ax, -6);   // atacantes ficam adiantados esperando o contra-ataque
@@ -333,6 +343,15 @@ class View2D {
     else if(k==='seg') ax = Math.min(ax, -PL + 16);
     else if(k==='mar'){ ax = lerp(ax, bax - 3, .25); }
     if(!p.isGK) ax = clamp(ax, -PL+3, PL-6);
+    // estilo sem a bola: retranca fecha atrás, ofensivo marca no alto, contra-ataque recua mas deixa gente na frente
+    const sty = this.styleOf(p.side);
+    if(!p.isGK){
+      if(sty==='retranca'){ if(p.grp!=='att') ax -= 9; else ax -= 6; az *= .85; }
+      else if(sty==='ofensivo'){ ax += 7; }
+      else if(sty==='contra'){ if(p.grp==='att') ax += 3; else ax -= 5; az *= .92; }
+      else if(sty==='posse'){ ax += 2; }
+      ax = clamp(ax, -PL+3, PL-6);
+    }
     return [ax, clamp(az, -PW+3, PW-3)];
   }
 
@@ -518,6 +537,11 @@ class View2D {
       const prot = this.seq && this.seq.side===side && this.seq.stage===1 && r===this.seq.shooter;
       if(!prot && this.offsidePos(r, c)) sc -= 40;                                   // impedido: ninguém em sã consciência toca
       if(Math.abs(dz) > 20 && rax > -10) sc += .8;                           // abrir o jogo pelos lados
+      { const sty = this.styleOf(side);                                        // o jeito do time escolher o passe
+        if(sty==='posse') sc += (L < 16 ? 1.6 : -(L - 16)*.18) + Math.min(open,5)*.4 - (L > 24 ? 2 : 0);
+        else if(sty==='contra') sc += gain*.22 + (L > 20 && gain > 8 ? 1.8 : 0);
+        else if(sty==='ofensivo') sc += gain*.12 + (Math.abs(dz) > 18 && rax > 10 ? 1.2 : 0);
+        else if(sty==='retranca') sc += (cax < -PL + 30 ? gain*.18 + (L > 22 ? 1.2 : 0) : 0); }
       if(!best || sc > best.sc) best = {r, x:dx, z:dz, L, open, sc, lofted: L>24 || open<1.6 && L>16};
     });
     return best;
@@ -540,10 +564,15 @@ class View2D {
   pass(c, P, opts={}){
     const b = this.b, side = c.side, ev = this.seq && this.seq.side===side && this.seq.stage===1;
     let risk = clamp(.03 + Math.max(0, 3.2-P.open)*.11 + (P.lofted?.06:0), 0, .55) * this.turnoverBias(side) * ((c.ins && c.ins.pass) || 1) * (c.attr ? clamp(1 + (66 - (P.lofted ? (c.attr.cru*.6+c.attr.pas*.4) : c.attr.pas))/55, .55, 1.6) : 1);
+    // cansaço e fase: quem está esgotado ou mal erra mais (e o passe sai torto)
+    const tired = 1 - (c.ef ?? 1), fm = c.form || 0;
+    risk *= 1 + tired*1.8 - fm*.25;
     if(ev) risk *= .15; if(opts.safe) risk *= .5;
     if(this.seq && this.seq.type==='shot' && this.seq.stage===0 && this.seq.side!==side && this.seq.t > 1.2) risk = Math.max(risk, .55);
     if(opts.clear) risk = .8;
     let tx = P.x, tz = P.z, to = P.r, cut = null;
+    { const q = c.attr ? (c.attr.pas||60)/100 : .65, err = Math.max(0, (1 - q)*2.2 + tired*4 - fm*.8) * (ev ? .4 : 1);   // passe torto: o companheiro tem que ajustar
+      if(err > .4 && !opts.clear){ tx = clamp(tx + rnd(-err, err), -PL+1, PL-1); tz = clamp(tz + rnd(-err, err), -PW+1, PW-1); } }
     if(Math.random() < risk){
       // interceptação: o adversário mais perto da linha do passe chega antes
       let best = null; this.teams[1-side].forEach(q=>{ if(q.isGK) return; const d = segD2(q.x,q.z,c.x,c.z,P.x,P.z); if(!best || d<best.d) best = {q,d}; });
@@ -678,7 +707,7 @@ class View2D {
     this.seq = S;
   }
   shoot(c, S, o={}){
-    const b = this.b, dir = c.side===0?1:-1, r = Math.random(), ev = S.ev;
+    const b = this.b, dir = c.side===0?1:-1, r0 = Math.random(), r = S.forced ? r0 : Math.min(.999, r0 + (1 - (c.ef ?? 1))*.5 - (c.form||0)*.1), ev = S.ev;   // cansado ou em má fase manda mais para fora
     let kind, tz, ty;
     if(ev.goal){ kind = 'goal'; const corner = Math.random()<.7; tz = corner ? pick([-1,1])*rnd(2,3.2) : rnd(-1.4,1.4); ty = corner ? pick([rnd(.25,.7), rnd(1.5,2.1)]) : rnd(.4,1.5); }
     else if(r<.42){ kind = 'save'; tz = rnd(-2.6,2.6); ty = rnd(.3,1.9); }
@@ -1510,6 +1539,13 @@ class View2D {
       if(p.ins.cat==='esp'){ g.moveTo(qx, qy-h*.7); g.lineTo(qx+h*.7, qy); g.lineTo(qx, qy+h*.7); g.lineTo(qx-h*.7, qy); }
       else { g.moveTo(qx + ux*h, qy + uy*h); g.lineTo(qx - ux*h*.4 - uy*h*.8, qy - uy*h*.4 + ux*h*.8); g.lineTo(qx - ux*h*.4 + uy*h*.8, qy - uy*h*.4 - ux*h*.8); }
       g.closePath(); g.fill(); g.stroke(); }
+    // cansado: gotas de suor; em má fase: setinha vermelha para baixo
+    if(!p.isRef && !p.off && R > 5){
+      if((p.ef ?? 1) < .8){ const n = p.ef < .7 ? 2 : 1, ph = (this.now||0)*3 + p.idx; g.fillStyle = '#7fd3ff'; g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1;
+        for(let k=0;k<n;k++){ const dx = x + R*(k ? -1.15 : 1.15), dy = cy - R*1.05 + ((ph + k*.5) % 1)*R*.7, r2 = R*.26;
+          g.beginPath(); g.moveTo(dx, dy - r2*1.6); g.quadraticCurveTo(dx + r2, dy, dx, dy + r2); g.quadraticCurveTo(dx - r2, dy, dx, dy - r2*1.6); g.fill(); g.stroke(); } }
+      if((p.form||0) < -.45){ const qx = x - R*1.25, qy = cy + R*.9, h = R*.38; g.fillStyle = '#ff5a4f'; g.beginPath(); g.moveTo(qx, qy + h); g.lineTo(qx - h*.8, qy - h*.4); g.lineTo(qx + h*.8, qy - h*.4); g.closePath(); g.fill(); }
+    }
     if(p.num!=='' && R > 6){ g.fillStyle = p.numC; g.font = `800 ${Math.round(R*.95)}px 'Barlow Condensed', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(p.num), x, cy + R*.06); }
     g.globalAlpha = 1;
   }
@@ -1639,15 +1675,24 @@ class View2D {
   get liveScale(){ return (this.celebrate || this.varCk || this.pendingVar || this.intro || this.fadeDir) ? 1 : this.timeScale; }   // cartão, troca e atendimento usam a pausa em tempo real
   loop(now){
     if(this.dead) return;
-    const dt = clamp((now-this.last)/1000, 0, .05); this.last = now;
+    this.raf = requestAnimationFrame(this.loop);   // o próximo quadro vem sempre, mesmo se algo falhar neste
+    const dt = clamp((now-this.last)/1000, 0, .05); this.last = now; this.now = now/1000;
     if(this.hold > 0 && !this.paused) this.hold -= dt;
-    if(!this.paused){
-      this.stepFade(dt);
-      if(this.replay) this.stepReplay(dt);
-      else { const sdt = dt*this.liveScale, n = Math.max(1, Math.ceil(sdt/.025)); for(let i=0;i<n;i++) this.step(sdt/n); this.trackHeat(sdt); }
+    try {
+      if(!this.paused){
+        this.stepFade(dt);
+        if(this.replay) this.stepReplay(dt);
+        else { const sdt = dt*this.liveScale, n = Math.max(1, Math.ceil(sdt/.025)); for(let i=0;i<n;i++) this.step(sdt/n); this.trackHeat(sdt); }
+      }
+      this._err = 0;
+    } catch(e){
+      // um lance com erro não pode travar a partida: depois de alguns quadros com falha, o lance é descartado e o jogo segue
+      if(!this._err) console.error('[campo]', e);
+      if(++this._err > 20){ this._err = 0; try { if(this.seq && !this.seq.applied) this.applyEv(); } catch(_){}
+        this.seq = null; this.restart = null; this.replay = null; this.subCers = []; this._subBatch = null; this.onBallOut = null; this._waitNext = null; this.hold = 0; this.pfoul = null; this.ui = null;
+        try { this.kickoff ? this.players.forEach(p=>{ p.hidden = false; p.stun = 0; }) : 0; this.b.mode = 'loose'; } catch(_){} }
     }
-    if(this.W) this.draw(this.paused ? 0 : dt);
-    this.raf = requestAnimationFrame(this.loop);
+    try { if(this.W) this.draw(this.paused ? 0 : dt); } catch(e){ if(!this._derr){ this._derr = 1; console.error('[campo/desenho]', e); } }
   }
 }
 let VIEW = null;

@@ -85,7 +85,7 @@ function buySheet(d, p){
       <div class="nrow"><span>Duração</span><div class="chips keep seg3" id="llen">${LOAN_LENS.map(([h,n])=>`<button class="chip ${loanLen===h?'sel':''}" data-v="${h}">${n}</button>`).join('')}</div></div>
       <div class="nrow"><span>Taxa oferecida</span>${moneyInput('lfee', loanFee, true)}</div>
       <div class="nrow"><span>Seu clube paga do salário</span><div class="stepper sm"><button data-sh="-10">−</button><div class="val">${share}%</div><button data-sh="10">+</button></div></div>`;
-    const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = !reply; rb.className = `fi-reply cl ${tone}`; rb.querySelector('p').innerHTML = reply;
+    const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = true;
     bindMoneyInputs(bg.querySelector('.bsx'), (k, vM, live)=>{ if(k==='cash'){ cash = vM==null ? cash : r3(Math.max(0, vM)); } else { loanFee = vM==null ? 0 : r3(Math.max(0, vM)); } if(!live) draw(bg); },
       (k, dir)=>{ if(k==='cash') cash = r3(Math.max(0, cash + dir*Math.max(.05, V*.025))); else loanFee = r3(Math.max(0, loanFee + dir*Math.max(.01, V*.005))); draw(bg); });
     bg.querySelectorAll('#pay .chip').forEach(b=>b.onclick=()=>{ pay = b.dataset.v; draw(bg); });
@@ -134,12 +134,13 @@ function buySheet(d, p){
       ${banned(d)?`<p class="fi-warn">${icon('ban')} Transferban: caixa negativo.</p>`:''}
       <div class="seg fseg"><button data-mode="buy">${icon('coins')} Compra</button><button data-mode="loan">${icon('repeat')} Empréstimo</button></div>
       <div class="bsx"></div>
+      ${negSceneHTML(d, {av: negSuit(d.look || lookFor({id:'eu'}), me), name: d.profile.name}, {av: negSuit(lookFor({id:'pres|' + p.from}), owner), name: presidentOf(d, p.from)}, 'do clube')}
       <div class="fi-reply cl" hidden>${icon('message-square')}<p></p></div>
       ${sigRow(`Pelo ${esc(me.name)}`, `Pelo ${esc(p.from)}`)}
     </div>
     ${fichaBtns('Fechar', 'Enviar')}`,
   (bg, close)=>{
-    draw(bg);
+    draw(bg); negSceneSay(bg, '', N.irr >= 45 ? '"De novo vocês? Espero que agora a proposta seja séria."' : pick(['"Pode falar. O que vocês têm para nós?"', '"Estamos ouvindo. Qual é a proposta?"', `"O ${esc(p.name.split(' ').slice(-1)[0])} é importante para nós. Faça sua oferta."`]), '', N.irr || 0);
     bg.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ mode = b.dataset.mode; reply = ''; draw(bg); });
     bg.querySelector('[data-close]').onclick = close;
     bg.querySelector('[data-send]').onclick = ()=>{
@@ -149,20 +150,27 @@ function buySheet(d, p){
       const upfront = mode==='loan' ? loanFee : pay==='vista' ? cash : pay==='mensal' ? total()/6 : total()/4;
       if(!fitsCash(d, upfront)) return;
       if(!fitsTransfer(d, mode==='loan' ? loanFee : total())) return;
-      const r = mode==='loan' ? answerLoan() : answerBuy();
+      // a sua fala na mesa
+      const mine = mode==='loan' ? `Empréstimo ${loanType==='simple' ? 'simples' : loanType==='opt' ? 'com opção' : 'com obrigação'}, taxa de ${moneyM(loanFee)} e ${share}% do salário.` : `Oferecemos ${moneyM(cash)}${pay==='vista' ? ' à vista' : pay==='mensal' ? ' em 6x' : ' em 4x'}${swaps.length ? ` + ${swaps.length} jogador${swaps.length>1?'es':''}` : ''}${sellOn ? ' e revenda' : ''}.`;
+      const IR = negIrr(N, mode==='loan' ? loanFee + share/1000 : effOf());
+      if(IR.same && N.lastV != null){   // mandou de novo a mesma proposta: nada muda, só irrita
+        const irr = IR.bump(true);
+        reply = irr >= 100 ? '' : pick(['"Vocês mandaram a mesma proposta. A resposta continua não."', '"Já recusamos esse valor."', '"Mandar de novo não muda nada."']); tone = 'bad';
+        if(irr < 100){ save(); negSceneSay(bg, mine, reply, tone, irr); return; } }
+      const r = IR.same && N.lastV != null ? {say:'', tone:'bad'} : (mode==='loan' ? answerLoan() : answerBuy());
       if(!r.ok){
-        // insistência que não faz sentido para eles: o clube desiste da conversa por um tempo
-        N.tries = (N.tries||0) + 1; if(r.tone==='bad') N.bad = (N.bad||0) + 1;
-        if(N.bad >= 3 || N.tries >= 6){ N.closed = (w.date||0) + 30; N.tries = 0; N.bad = 0; (w.negc = w.negc || {})[p.name] = N.closed;
+        // cada recusa irrita; cheia, o clube encerra a conversa por um tempo
+        const irr = N.irr >= 100 ? 100 : IR.bump(r.tone==='bad');
+        if(irr >= 100){ N.closed = (w.date||0) + 30; N.irr = 0; N.lastV = null; (w.negc = w.negc || {})[p.name] = N.closed;
           reply = pick([`"Já falamos que não. Encerramos as negociações por ${esc(p.name)}."`, `"Não vamos mais perder tempo com isso. Assunto encerrado."`, `"A diretoria decidiu não negociar mais esse jogador com vocês."`]); tone = 'bad';
           bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); }
         else { reply = r.say; tone = r.tone || ''; }
-        save(); draw(bg); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
+        save(); draw(bg); negSceneSay(bg, mine, reply, tone, irr >= 100 ? 100 : N.irr); return; }
       // o clube aceitou, mas o jogador também precisa querer vir
       const nope = playerRefusesMove(d, p, me, owner);
-      if(nope){ reply = nope; tone = 'bad'; N.closed = (w.date||0) + 45; (w.negc = w.negc || {})[p.name] = N.closed; save(); draw(bg); bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); bg.querySelector('.fi-reply.cl').scrollIntoView({block:'nearest'}); return; }
+      if(nope){ reply = nope; tone = 'bad'; N.closed = (w.date||0) + 45; (w.negc = w.negc || {})[p.name] = N.closed; save(); draw(bg); bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); negSceneSay(bg, mine, nope, 'bad', N.irr||0); return; }
       if(bg._signing) return; bg._signing = true; bg.querySelectorAll('.fi-btns button,[data-mode]').forEach(b=>b.disabled = true);
-      reply = ''; draw(bg);
+      reply = ''; draw(bg); negSceneSay(bg, mine, pick(['"Negócio fechado!"','"Temos um acordo."','"Fechado. Vamos assinar."']), 'good', 0); N.irr = 0; N.lastV = null;
       signFlow(bg, [[0, d.profile.name], [1, presidentOf(d, p.from)]], 'Aprovado').then(()=>{ close();
         N.A = mode==='loan' ? N.A : r3(effOf());   // o acordo com o clube fica valendo
         const freed = swaps.reduce((s,id)=>s + wageOf(pById(d,id)||{ctr:{wage:0}}), 0);
@@ -248,6 +256,7 @@ function profileTalk(P){
 }
 function negotiate(d, p, opts){
   const w = d.w, P = plyNeg(d, p, opts), exp = P.exp, demand = () => P.D;
+  if(P.closed && P.closed > (w.date||0)){ toast(`${p.name} não quer conversar agora. Tente de novo em ${P.closed - (w.date||0)} dias.`, 3400); opts.onCancel && opts.onCancel(); opts.onFail && opts.onFail(); return; }
   const curWage = p.ctr && p.ctr.wage ? p.ctr.wage : pWage(p);
   const attacker = ['ATA','SA','PD','PE','MEI'].includes(p.pos), BK = bonusKind(p), BL = BONUS_KIND[BK];
   const pf = P.pf;
@@ -302,7 +311,7 @@ function negotiate(d, p, opts){
       ${opts.loan ? '' : `${tog('rel','Cláusula de saída', st.rel ? 'valor abaixo' : 'sem cláusula')}
         ${st.rel ? `<div class="nrow"><span>Multa de saída</span>${moneyInput('relV', st.relV, true)}</div>` : ''}
         <div class="nprom"><small class="flab">Promessa ao jogador</small><div class="chips" id="prom" data-title="Promessa">${PROMS.map(([k,v])=>`<button class="chip ${st.prom===k?'sel':''}" data-v="${k}">${v}</button>`).join('')}</div></div>`}`;
-    const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = !reply; rb.className = `fi-reply cl ${tone}`; rb.querySelector('p').innerHTML = reply;
+    const rb = bg.querySelector('.fi-reply.cl'); rb.hidden = true;
     bg.querySelectorAll('.neg [data-t]').forEach(b=>b.onclick=()=>{ st.type = b.dataset.t; draw(bg); });
     const YS = [.5,1,2,3,4,5];
     bg.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{ st.y = YS[clamp(YS.indexOf(st.y) + +b.dataset.y, 0, YS.length-1)]; draw(bg); });
@@ -319,7 +328,7 @@ function negotiate(d, p, opts){
     if(s >= -.0001) return {ok:true};
     const nm = esc(p.name.split(' ')[0]);
     if(P.refuse && s < -.5) return {say: pick([`"${nm} agradece, mas não pretende jogar no ${esc(myTeam(d).name)}."`, `"Ele quer continuar onde está. Só uma proposta muito acima mudaria isso."`]), tone:'bad'};
-    P.D = r3(Math.max(P.D*.9, P.D - (P.D*.012)));   // cada rodada ele cede um pouquinho
+    if(P.lastV == null || s > P.lastV + Math.abs(P.lastV)*.03) P.D = r3(Math.max(P.D*.9, P.D - (P.D*.012)));   // ele cede um pouquinho só quando a proposta melhora
     // fala do que mais pesa PARA ELE e ainda não foi atendido
     const x = parts(), gaps = [];
     if(rk(st.role) < rk(exp)) gaps.push(['play', -x.play]);
@@ -358,21 +367,29 @@ function negotiate(d, p, opts){
         </div>
       </div>
       <div class="neg"></div>
+      ${negSceneHTML(d, {av: negSuit(d.look || lookFor({id:'eu'}), myTeam(d)), name: d.profile.name}, {av: negSuit(lookFor({id:'agente|' + p.id}), {}), name: `Empresário de ${p.name.split(' ').slice(-1)[0]}`}, 'do jogador')}
       <div class="fi-reply cl" hidden>${icon('message-square')}<p></p></div>
       ${sigRow('Assinatura do atleta', 'Pelo clube')}
     </div>
     ${fichaBtns('Desistir', 'Propor')}`,
   (bg, close)=>{
-    draw(bg);
+    draw(bg); negSceneSay(bg, '', reply, tone, P.irr || 0);
     bg.querySelector('[data-close]').onclick = ()=>{ close(); save(); opts.onCancel && opts.onCancel(); opts.onFail && opts.onFail(); };
     bg.querySelector('[data-send]').onclick = ()=>{
       if(!fitsCash(d, luv())) return;
       { const share = opts.loan ? (opts.share ?? 100)/100 : 1, now = w.squad.includes(p) ? wageOf(p) : 0;
         if(!fitsWage(d, monthly()*share - now - (opts.freed||0))) return; }
-      const r = answer();
-      if(!r.ok){ reply = r.say; tone = r.tone || ''; save(); draw(bg); return; }
+      const mine = `${st.type==='prod' ? `Produtividade: ${moneyM(st.base)} fixo + bônus` : `Salário de ${moneyM(st.wage)}`}${opts.loan ? '' : `, ${st.y < 1 ? '6 meses' : st.y + (st.y > 1 ? ' anos' : ' ano')}`}${st.luvas ? `, luvas de ${st.luvas} salários` : ''}.`;
+      const IR = negIrr(P, score()), kTerms = JSON.stringify(st); IR.same = P.lastK === kTerms; P.lastK = kTerms;   // mesma proposta = mesmos termos
+      let r = IR.same ? {say: pick(['"É a mesma proposta de antes. Assim ele não assina."', '"Vocês só repetiram a oferta."', '"Nada mudou. A resposta é a mesma."']), tone:'bad'} : answer();
+      if(!r.ok){
+        const irr = IR.bump(r.tone==='bad');
+        if(irr >= 100){ P.irr = 0; P.lastV = null; P.lastK = null; P.closed = (w.date||0) + 20;
+          negSceneSay(bg, mine, pick([`"Chega. ${esc(p.name.split(' ')[0])} não quer mais conversar com vocês."`, '"O jogador perdeu a paciência e encerrou a negociação."']), 'bad', 100);
+          bg.querySelectorAll('[data-send]').forEach(b=>b.disabled = true); save(); return; }
+        reply = r.say; tone = r.tone || ''; save(); draw(bg); negSceneSay(bg, mine, reply, tone, irr); return; }
       if(bg._signing) return; bg._signing = true; bg.querySelectorAll('.fi-btns button').forEach(b=>b.disabled = true);
-      reply = ''; draw(bg);
+      reply = ''; draw(bg); negSceneSay(bg, mine, pick(['"Fechado! Ele aceita."','"Temos um acordo."','"Ele vai assinar."']), 'good', 0); P.irr = 0; P.lastV = null; P.lastK = null;
       signFlow(bg, [[0, p.name], [1, d.profile.name]], 'Registrado').then(()=>{
         close(); w.money -= luv(); if(p.neg) delete p.neg[opts.renew ? 'renew' : 'ply'];
         p.ctr = st.type==='prod'
@@ -385,4 +402,38 @@ function negotiate(d, p, opts){
       });
     };
   }, 'fsheet');
+}
+
+/* =========================================================================
+   Mesa de negociação: dois bonecos de terno conversando na mesma tela da proposta.
+   A sua fala e a resposta aparecem em balões; no meio, a irritação do outro lado
+   enche a cada recusa (mais ainda se a proposta for repetida) e, cheia, ele desiste.
+   ========================================================================= */
+function negSuit(look, club){ return avatar({...look, outfit:'terno', glasses: look.glasses || 'nao'}, 'treinador', club || {}); }
+function negSceneHTML(d, left, right, who){
+  return `<div class="ngs" data-ngs>
+    <div class="ngs-p l"><div class="ngs-av">${left.av}</div><small>${esc(left.name)}</small><div class="ngs-b l" hidden></div></div>
+    <div class="ngs-m"><small>Irritação ${esc(who)}</small><div class="ngs-bar"><i style="height:0%"></i></div><b>0%</b></div>
+    <div class="ngs-p r"><div class="ngs-av">${right.av}</div><small>${esc(right.name)}</small><div class="ngs-b r" hidden></div></div>
+  </div>`;
+}
+/* mostra a rodada: primeiro a sua fala, depois a resposta (com o boneco reagindo) */
+function negSceneSay(bg, mine, reply, tone, irr){
+  const S = bg.querySelector('[data-ngs]'); if(!S) return;
+  const bl = S.querySelector('.ngs-b.l'), br = S.querySelector('.ngs-b.r'), pl = S.querySelector('.ngs-p.l'), pr = S.querySelector('.ngs-p.r');
+  const bar = S.querySelector('.ngs-bar i'), pct = S.querySelector('.ngs-m b'), v = clamp(Math.round(irr||0), 0, 100);
+  clearTimeout(S._t);
+  if(mine){ bl.innerHTML = mine; bl.hidden = false; bl.classList.remove('pop'); void bl.offsetWidth; bl.classList.add('pop'); pl.classList.add('talk'); br.hidden = true; }
+  const answer = ()=>{ pl.classList.remove('talk');
+    if(reply){ br.innerHTML = reply; br.hidden = false; br.className = `ngs-b r pop ${tone||''}`; pr.classList.add('talk'); setTimeout(()=>pr.classList.remove('talk'), 900); }
+    bar.style.height = v + '%'; bar.style.background = v >= 75 ? '#e0453a' : v >= 45 ? '#e8a33a' : '#4caf78'; pct.textContent = v + '%';
+    pr.classList.toggle('mad', v >= 60); pr.classList.toggle('fury', v >= 90);
+    if(tone==='bad' || v >= 60){ pr.classList.remove('shake'); void pr.offsetWidth; pr.classList.add('shake'); } };
+  if(mine) S._t = setTimeout(answer, 650); else answer();
+  S.scrollIntoView && S.scrollIntoView({block:'nearest'});
+}
+/* irritação: recusar irrita; repetir a mesma proposta (ou pior) irrita muito; melhorar bem acalma um pouco */
+function negIrr(N, val){
+  const last = N.lastV, same = last != null && val <= last + Math.abs(last)*.005 + 1e-6, better = last == null || val > last + Math.abs(last)*.03;
+  return {same, better, bump: refusedBad => { N.irr = clamp((N.irr||0) + (same ? 30 : refusedBad ? 18 : 11) - (last != null && val > last + Math.abs(last)*.08 ? 7 : 0), 0, 100); N.lastV = last == null ? val : Math.max(last, val); return N.irr; }};
 }

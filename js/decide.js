@@ -56,7 +56,7 @@ function aimOutcome(S, c, tz, ty, pen){
       const A = S.aim; S.aim = null; S.ev.goal = A.kind==='goal'; if(!S.ev.goal) S.ev.var = false;
       const rr = Math.random; let first = true;
       Math.random = () => first ? (first = false, A.kind==='goal' ? 0 : A.kind==='save' ? .1 : A.kind==='wide' ? .5 : A.kind==='over' ? .75 : .9) : rr();
-      try { _shoot.call(this, c, S, o); } finally { Math.random = rr; }
+      S.forced = true; try { _shoot.call(this, c, S, o); } finally { Math.random = rr; S.forced = false; }
       // mira do jogador no lugar da sorteada
       const b = this.b; if(b.mode==='shot'){ b.tz = A.tz; b.ty = A.ty; if(A.cv) b.cv = A.cv; if(A.v){ b.dur = Math.hypot(b.tx - b.from.x, b.tz - b.from.z)/A.v; }
         // o goleiro sempre tenta: defende quando chega, ou se estica e não alcança

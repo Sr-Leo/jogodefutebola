@@ -29,8 +29,8 @@ const SECT = pos => pos==='GOL' ? 'g' : ['ZAG','LD','LE'].includes(pos) ? 'df' :
 function pCard(p, attr){
   const out = p.inj || p.susp, e = Math.round(p.energy ?? 100), ec = e>=75 ? '#4caf78' : e>=50 ? '#e2b33c' : '#e0564a';
   return `<button class="pc s-${SECT(p.pos)} ${out ? 'out' : ''}" ${attr}>
-    <span class="pc-o">${p.ovr}${out ? `<i class="pc-x">${p.inj ? icon('bandage') : 'S'}</i>` : ''}</span>
-    <span class="pc-p">${p.pos}</span><span class="pc-n">${esc(p.name.split(' ').slice(-1)[0])}</span>
+    <span class="pc-o pc-av">${miniAv(p, myTeam(draft))}<b class="pc-ov">${p.ovr}</b>${out ? `<i class="pc-x">${p.inj ? icon('bandage') : 'S'}</i>` : ''}</span>
+    <span class="pc-n"><em>${esc(p.name.split(' ').slice(-1)[0])}</em><i class="pc-p">${p.pos}</i></span>
     <span class="pc-e"><i style="width:${out ? 0 : e}%;background:${ec}"></i></span></button>`;
 }
 function benchStrip(d){
@@ -228,7 +228,7 @@ function matchDnD(d, M, box, title){
   const loc = el => el.dataset.i != null ? {kind:'slot', i:+el.dataset.i, id: M.slots[+el.dataset.i]} : {kind:'bench', id: el.dataset.hin};
   const benchOk = id => { const p = pById(d, id); return p && !M.slots.includes(id) && !M.played.has(id) && !p.inj && !p.susp; };
   const sync = i => { const V = M.view && !M.view.dead ? M.view : null; const p = pById(d, M.slots[i]); if(!V || !p) return;
-    V.setName(ms, i, p.name); V.setAttrs(ms, i, ensureAttrs(p).at); V.setInstr(ms, i, instrOf(d, p.id, f[i][0])); };
+    V.setName(ms, i, p.name); V.setAttrs(ms, i, ensureAttrs(p).at); V.setForm && V.setForm(ms, i, typeof formOf==='function' ? formOf(p) : 0); V.setInstr(ms, i, instrOf(d, p.id, f[i][0])); };
   dragKit({
     els: [...box.querySelectorAll('.htpitch .tok, .htbn .pc[data-hin]')],
     sel: '.htpitch .tok, .htbn .pc[data-hin]', loc, scroller: box,

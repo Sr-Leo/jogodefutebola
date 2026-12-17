@@ -98,7 +98,12 @@ SCREENS.match = () => {
       if(!M.started){
         // "Simular partida": vai direto ao resultado
         if(d._autoSim){ d._autoSim = false; M.started = true; M.skip = true; loop(); return; }
-        $('#kick').onclick=()=>{ M.started=true; go('match',true); };
+        $('#kick').onclick=()=>{
+          // vale a escalação que está selecionada agora (inclusive a salva escolhida no pré-jogo, mesmo sem apertar em salvar)
+          if(d.mode==='treinador' && !M.started && !M.view){ fixLineup(d); const L = d.w.lineup;
+            M.style = L.style; M.slots = L.slots.slice(); M.formation = L.formation; M.played = new Set(M.slots); M.bench = (L.bench||[]).filter(Boolean);
+            const ids = M.slots.filter(Boolean); M.myLvl = ids.length ? ids.reduce((t,id)=>t+(pById(d,id)||{ovr:60}).ovr,0)/ids.length : myTeam(d).str; }
+          M.started=true; go('match',true); };
         const ti = $('#tgInt'); if(ti) ti.onclick = ()=>{ d.cfg = d.cfg || {}; d.cfg.interact = d.cfg.interact===false; save(); ti.classList.toggle('sel', d.cfg.interact); ti.innerHTML = `${icon('hand')} Pênaltis com você: ${d.cfg.interact ? 'ligado' : 'desligado'}`; };
         const adj = $('#adj'); if(adj) adj.onclick=()=>go('lineup');
         return;
@@ -154,7 +159,6 @@ function newMatch(d){
 }
 /* pênaltis: jogo único empatado ou volta com agregado igual (sem gol fora) */
 function needPen(M, myG, opG){
-  if(M.comp==='est') return M.cup && myG===opG;
   if(!M.cup || !M.penRule) return false;
   return myG + M.penRule.my === opG + M.penRule.opp;
 }

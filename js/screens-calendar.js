@@ -151,7 +151,28 @@ function clubRoomHTML(d, id){
 SCREENS.club = () => { draft._ct = 'clube'; const s = SCREENS.coach(); s.title = 'Clube'; return s; };
 
 /* ---------------- COMPETIÇÕES: tabelas, grupos, chaves e estatísticas ---------------- */
-function scorersOf(d, comp){ return Object.values((d.w.cs||{})[comp]||{}).sort((a,b)=>b.g-a.g || a.n.localeCompare(b.n)); }
+function csMigrate(d){   // saves antigos: a artilharia da liga ficava em 'liga'; vai para a liga dos clubes que marcaram
+  const w = d.w, C = w.cs || {}; if(!C.liga) return;
+  const cnt = {}; Object.values(C.liga).forEach(s=>{ const k = Object.keys(w.leagues||{}).find(k=>w.leagues[k].teams.some(t=>t.id===s.t)); if(k) cnt[k] = (cnt[k]||0) + 1; });
+  const k = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0] || w.lk, dst = C['L:'+k] = C['L:'+k] || {};
+  Object.entries(C.liga).forEach(([id, s])=>{ if(!dst[id]) dst[id] = s; }); delete C.liga;
+}
+function scorersOf(d, comp){ csMigrate(d); if(comp==='liga') comp = 'L:' + d.w.lk; return Object.values((d.w.cs||{})[comp]||{}).sort((a,b)=>b.g-a.g || a.n.localeCompare(b.n)); }
+/* assistências e jogos sem sofrer gol (goleiros) da liga, a partir dos números da temporada */
+function leagueStatList(d, key, stat){
+  const w = d.w, NS = (w.ns||{})['L:'+key] || {}, out = [];
+  Object.entries(NS).forEach(([k, s])=>{ const i = k.indexOf('|'), t = k.slice(0, i), n = k.slice(i+1);
+    let pos = s.pos; if(!pos){ const r = (rosterOf(d, teamOf(d, t)) || []).find(p=>p.n===n); pos = r ? r.pos : ''; }
+    if(stat==='cs' && pos!=='GOL') return; const v = s[stat==='cs' ? 'cs' : 'a'] || 0; if(v > 0) out.push({n, t, v, j:s.j}); });
+  return out.sort((a,b)=>b.v-a.v || a.j-b.j).slice(0, 10);
+}
+function statTableHTML(d, key, stat){
+  const list = leagueStatList(d, key, stat), lab = stat==='cs' ? 'Sem sofrer' : 'Assist.';
+  if(!list.length) return `<p class="empty">${stat==='cs' ? 'Nenhum goleiro passou um jogo sem sofrer gol ainda.' : 'Nenhuma assistência ainda.'}</p>`;
+  return `<div class="tbl"><div class="th sc4"><span>#</span><span>Jogador</span><span>Time</span><span>${lab}</span></div>
+    ${list.map((s,i)=>{ const t = teamOf(d, s.t) || {short:'?'}; return `<div class="tr sc4 ${s.t===d.clubId?'me':''}"><span>${i+1}</span><span class="tn">${esc(s.n)}</span><span class="tn">${t.c1?crest(t,16):''} ${esc(t.short)}</span><span><b>${s.v}</b></span></div>`; }).join('')}</div>`;
+}
+const statTabs = (d, key) => `<div class="sec-title">ASSISTÊNCIAS</div>${statTableHTML(d, key, 'a')}<div class="sec-title">GOLEIROS • JOGOS SEM SOFRER GOL</div>${statTableHTML(d, key, 'cs')}`;
 function leagueForm(d){
   const L = d.w.league, out = [];
   L.results.forEach((res,r)=>{ if(!res) return; const fx = myFixture(d,r), sc = res[fx.i]; if(!sc) return;
@@ -231,14 +252,9 @@ SCREENS.comps = () => {
         <div class="kpis"><div><small>Gols pró</small><b>${me.gp}</b></div><div><small>Gols contra</small><b>${me.gc}</b></div><div><small>Saldo</small><b>${me.gp-me.gc}</b></div><div><small>Últimos 5</small><b class="form">${form.length?form.map(f=>`<i class="f${f}">${f}</i>`).join(''):'—'}</b></div></div>
       </div>
       <div class="sec-title">CLASSIFICAÇÃO</div>${tableHTML(d, st, p=>zoneOf(L,p))}${zoneLegend(defOf(L).zones||[])}`;
-    right = `<div class="sec-title">ARTILHARIA</div>${scorersHTML(d,'liga')}<div class="sec-title">DESTAQUES</div>${highlightsHTML(d, st, games, goals)}`;
+    right = `<div class="sec-title">ARTILHARIA</div>${scorersHTML(d,'liga')}${statTabs(d, w.lk)}<div class="sec-title">DESTAQUES</div>${highlightsHTML(d, st, games, goals)}`;
   } else if(d._cp==='est'){
-    const E = w.est, st = estStandings(d), F = E.final, fp = F.pair;
-    left = `<div class="card mine"><div class="mh2">${icon('map-pin')}<div><b>${esc(E.name)}</b><small>8 clubes • 7 rodadas e final entre os 2 primeiros</small></div>${E.champion?`<span class="pill">${E.champion===d.clubId?'Campeão':'Encerrado'}</span>`:''}</div>
-        ${E.champion?`<p class="muted" style="margin-top:8px">${icon('trophy')} Campeão: <b style="color:var(--text)">${esc(teamOf(d,E.champion).name)}</b></p>`:''}</div>
-      <div class="sec-title">CLASSIFICAÇÃO</div>${tableHTML(d, st, p=>p<=2?{k:'up'}:null)}<div class="legend2"><span><i class="z-up"></i>Vão à final</span></div>`;
-    right = `<div class="sec-title">FINAL</div>${fp ? pairRow(d, fp[0], fp[1], F.res, fp.includes(d.clubId)) : '<p class="empty">Definida após a 7ª rodada.</p>'}
-      <div class="sec-title">ARTILHARIA</div>${scorersHTML(d,'est')}`;
+    const B = estBodyHTML(d); left = B.left; right = B.right;
   } else if(d._cp==='mundo'){
     const keys = Object.keys(w.leagues).filter(k=>k!==w.lk);
     d._wl = keys.includes(d._wl) ? d._wl : keys[0];
@@ -246,7 +262,7 @@ SCREENS.comps = () => {
     else { const L = w.leagues[d._wl], rows = standingsOf(L);
       left = `<div class="chips" id="wl" data-title="Escolher liga">${keys.map(k=>`<button class="chip ${d._wl===k?'sel':''}" data-v="${k}">${CC_FLAG[w.leagues[k].cc]||''} ${esc(w.leagues[k].name)}</button>`).join('')}</div>
         <div class="sec-title">${esc(L.name.toUpperCase())}</div>${tableHTML(d, rows, p=>zoneOf(L,p))}${zoneLegend(defOf(L).zones||[])}`;
-      right = `<div class="sec-title">ARTILHARIA</div>${scorersHTML(d, 'L:'+L.key)}`; }
+      right = `<div class="sec-title">ARTILHARIA</div>${scorersHTML(d, 'L:'+L.key)}${statTabs(d, L.key)}`; }
   } else {
     const c = cupOf(d, d._cp), B = compBodyHTML(d, c); left = B.left; right = B.right;
   }

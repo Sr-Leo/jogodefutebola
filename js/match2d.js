@@ -840,10 +840,26 @@ class View2D {
   // lesionado sem substituição possível: deixa o campo de vez
   injuredOut(side, idx){ const p = this.teams[side].find(q=>q.idx===idx); if(p){ p.med = false; this.sendOff(p); } }
   sendOff(p){ p.off = true; p.job = null; p.tx = p.x; p.tz = (p.z>0?1:-1)*(PW+5); p.urg = .5; p.anim = 'sad'; p.at = 0; this.rec = []; }
+  // encerra trocas presas: quem sai some, quem entra já está em campo
+  endSubCers(){ (this.subCers||[]).forEach(C=>{ try { (C.items||[]).forEach(it=>{ ['p','inn','out','pin','pout'].forEach(k=>{ const q = it[k]; if(q && typeof q==='object' && 'hidden' in q) q.hidden = false; }); }); } catch(e){} });
+    this.subCers = []; this._subBatch = null; this.hold = 0; this.players.forEach(p=>{ if(!p.off) p.hidden = false; }); }
+  /* vigia de travamento: se a bola e todos os jogadores ficam parados por alguns segundos fora de uma pausa de verdade, o jogo segue */
+  watchStall(dt){
+    const b = this.b, busyish = this.intro || this.celebrate || this.ui || this.varCk || this.replay || this.hold > 0 || this.fadeDir || (this.subCers && this.subCers.length && !(this.restart && this.restart.t > 18));
+    const mv = this.players.reduce((m,p)=>Math.max(m, Math.hypot(p.vx||0, p.vz||0)), 0), key = Math.round(b.x*10) + ',' + Math.round(b.z*10);
+    if(busyish || mv > .15 || key !== this._stK){ this._stK = key; this._stT = 0; return; }
+    this._stT = (this._stT||0) + dt;
+    if(this._stT < 7) return;
+    this._stT = 0; console.warn('[campo] destravando lance parado');
+    try { if(this.seq && this.seq.stage < 2) this.applyEv(); } catch(e){}
+    this.seq = null; this.restart = null; this.pfoul = null; this.onBallOut = null; this._waitNext = null; this.endSubCers();
+    const side = this.lastSide ?? 0, near = this.teams[side].filter(p=>!p.off && !p.isGK).sort((a,c)=>Math.hypot(a.x-b.x, a.z-b.z) - Math.hypot(c.x-b.x, c.z-b.z))[0];
+    if(near){ b.x = clamp(b.x, -PL+1, PL-1); b.z = clamp(b.z, -PW+1, PW-1); this.giveBall(near); }
+  }
   stepRestart(dt){
     const R = this.restart; R.t += dt; const b = this.b, S = this.seq;
     if(this.onBallOut && this._waitNext == null && !this._boT && R.t > 1.7){ this._boT = setTimeout(()=>{ this._boT = null; this.ballOut(); }, 0); }   // troca pedida com a bola já parada: dispara agora (antes ficava esperando para sempre)
-    if((this.onBallOut && this._waitNext == null) || this._subBatch || (this.subCers && this.subCers.length)){ if(R.t > 30){ this.onBallOut = null; } return; }   // trocas pendentes: a bola só volta a rolar depois delas
+    if((this.onBallOut && this._waitNext == null) || this._subBatch || (this.subCers && this.subCers.length)){ if(R.t > 14){ this.onBallOut = null; this._subBatch = null; if(R.t > 18) this.endSubCers(); } return; }   // trocas pendentes: a bola só volta a rolar depois delas
     if(R.type==='goalkick'){
       const gk = this.gkOf(R.side); if(!gk){ this.restart = null; return; }
       const [x,z] = this.Wd(R.side, -PL+5.5, gk.z>0?6:-6);
@@ -862,7 +878,10 @@ class View2D {
     }
     // cartão: vermelho tira o jogador de campo
     if(R.card && !R.cardDone && R.t > 1.6){ R.cardDone = true; if(R.card==='r' || R.card==='2y'){ R.fouler.red = true; this.sendOff(R.fouler); } }
-    const tk = R.taker; if(!tk || tk.off){ R.taker = null; return; }
+    let tk = R.taker;
+    if(!tk || tk.off){   // cobrador expulso ou substituído: o mais perto da bola cobra
+      tk = this.teams[R.side].filter(p=>!p.off && !p.isGK && !p.hidden).sort((a,c)=>Math.hypot(a.x-b.x, a.z-b.z) - Math.hypot(c.x-b.x, c.z-b.z))[0] || this.gkOf(R.side);
+      R.taker = tk || null; if(!tk){ this.restart = null; return; } }
     if(R.t > 6 && Math.hypot(tk.x - b.x, tk.z - b.z) > 2.7){        // cobrador longe: o mais perto bate
       const nt = this.teams[R.side].filter(p=>!p.off && !p.isGK).sort((a,c)=>Math.hypot(a.x-b.x,a.z-b.z)-Math.hypot(c.x-b.x,c.z-b.z))[0];
       if(nt && nt!==tk){ R.taker = nt; if(S && S.type==='shot' && S.side===R.side) S.shooter = nt; R.t = Math.max(0, (R.wait||1.3) - .6); return; }
@@ -1692,6 +1711,7 @@ class View2D {
         this.seq = null; this.restart = null; this.replay = null; this.subCers = []; this._subBatch = null; this.onBallOut = null; this._waitNext = null; this.hold = 0; this.pfoul = null; this.ui = null;
         try { this.kickoff ? this.players.forEach(p=>{ p.hidden = false; p.stun = 0; }) : 0; this.b.mode = 'loose'; } catch(_){} }
     }
+    if(!this.paused) this.watchStall(dt);
     try { if(this.W) this.draw(this.paused ? 0 : dt); } catch(e){ if(!this._derr){ this._derr = 1; console.error('[campo/desenho]', e); } }
   }
 }

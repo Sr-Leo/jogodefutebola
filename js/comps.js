@@ -141,7 +141,7 @@ function buildWorld(d){
   w.lk = myKey;
   if(d.level!=='base'){
     w.pool = {};
-    SA_CC.concat(EU_CC).forEach(cc=>{ const used = new Set(); w.pool[cc] = Array.from({length:6}, ()=>{ const f = makeFiller(cc, randi(2,4), used); f.str = baseStr(f.rep, d.level); return f; }); });
+    SA_CC.concat(EU_CC).forEach(cc=>{ w.pool[cc] = realPool(d, cc); });   // clubes reais de cada país
   }
   wireWorld(d);
   // "temporada anterior" inventada: tabelas pela força e campeões
@@ -384,10 +384,10 @@ function buildSeasonComps(d){
   const Lk = k => (w.leagues[k] ? w.leagues[k].teams.map(t=>t.id) : []);
   if(base){
     // Sub-20: copa nacional da categoria (mata-mata em jogo único)
-    const teams = Lk(w.lk), extra = fillerTeams(d, cc, 32 - teams.length, 1, 3);
+    const teams = Lk(w.lk), X = realCupExtras(d, cc, teams, 32 - teams.length), extra = X.extra;
     const days = [wedOf(y,3,8), wedOf(y,5,10), wedOf(y,7,12), wedOf(y,8,16), wedOf(y,9,14)];
     cups.push({id:'copa', kind:'copa', name: natCupName(cc)+' Sub-20', extra, stages:[
-      mkStage('ko','16 avos de final',{direct:teams.concat(extra.map(t=>t.id)), dates:[days[0]], drawDay:days[0]-8}),
+      mkStage('ko','16 avos de final',{direct:teams.concat(X.ids), dates:[days[0]], drawDay:days[0]-8}),
       mkStage('ko','Oitavas de final',{feeds:[{c:'copa',s:0,take:'w'}], dates:[days[1]], drawDay:days[1]-8}),
       mkStage('ko','Quartas de final',{feeds:[{c:'copa',s:1,take:'w'}], dates:[days[2]], drawDay:days[2]-8}),
       mkStage('ko','Semifinal',{feeds:[{c:'copa',s:2,take:'w'}], dates:[days[3]], drawDay:days[3]-8}),
@@ -396,7 +396,7 @@ function buildSeasonComps(d){
   }
   const Q = w.qual, P = Q.prev;
   /* Copa do Brasil: Série B e C (e convidados) da 3ª fase; Série A entra na 5ª; ida e volta da 5ª à semi; final única */
-  const brX = fillerTeams(d, 'br', 8, 1, 2);
+  const brX = brCupGuests(d, 8);   // convidados reais vindos dos estaduais
   const cdb = {id:'cdb', kind:'copa', name:'Copa do Brasil', extra:brX, followed:true, stages:[
     mkStage('ko','3ª fase',{direct:Lk('br-b').concat(Lk('br-c'), brX.map(t=>t.id)), dates:[wedOf(y,2,11)], drawDay:wedOf(y,2,11)-6}),
     mkStage('ko','4ª fase',{feeds:[{c:'cdb',s:0,take:'w'}], dates:[wedOf(y,2,18)], drawDay:wedOf(y,2,18)-4}),
@@ -439,9 +439,9 @@ function buildSeasonComps(d){
   [brSup, rec, uefa].forEach(x=>x && cups.push(x));
   // copa e supercopa do seu país (fora do Brasil)
   if(cc!=='br' && w.leagues[w.lk]){
-    const teams = Lk(w.lk), extra = fillerTeams(d, cc, 32 - teams.length, 1, 3), D = [wedOf(y,1,25), wedOf(y,3,8), wedOf(y,5,10), wedOf(y,8,13), wedOf(y,9,18)];
+    const teams = Lk(w.lk), X = realCupExtras(d, cc, teams, 32 - teams.length), extra = X.extra, D = [wedOf(y,1,25), wedOf(y,3,8), wedOf(y,5,10), wedOf(y,8,13), wedOf(y,9,18)];
     cups.push({id:'natcup', kind:'copa', name:natCupName(cc), extra, stages:[
-      mkStage('ko','16 avos de final',{direct:teams.concat(extra.map(t=>t.id)), dates:[D[0]], drawDay:D[0]-8}),
+      mkStage('ko','16 avos de final',{direct:teams.concat(X.ids), dates:[D[0]], drawDay:D[0]-8}),
       mkStage('ko','Oitavas de final',{feeds:[{c:'natcup',s:0,take:'w'}], dates:[D[1]], drawDay:D[1]-8}),
       mkStage('ko','Quartas de final',{feeds:[{c:'natcup',s:1,take:'w'}], dates:[D[2]], drawDay:D[2]-8}),
       mkStage('ko','Semifinal',{legs: ['es','it'].includes(cc) ? 2 : 1, feeds:[{c:'natcup',s:2,take:'w'}], dates: ['es','it'].includes(cc) ? [D[3], D[3]+21] : [D[3]], drawDay:D[3]-8}),

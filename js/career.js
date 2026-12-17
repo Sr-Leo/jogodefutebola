@@ -412,7 +412,7 @@ function objStatus(d, o){
   const w = d.w;
   if(o.type==='pos'){ const p = w.round ? myPos(d) : null; return {cur: p ? p+'º' : '—', ok: p!=null && p<=o.n}; }
   if(o.type==='cup'){ const r = cupReach(d, cupOf(d,o.comp)); return {cur: REACH[r], ok: r >= o.n}; }
-  if(o.type==='est'){ const E = w.est; const r = !E ? 0 : E.champion===d.clubId ? 5 : E.final && E.final.pair && E.final.pair.includes(d.clubId) ? 4 : 0; return {cur: r===5?'Campeão':r===4?'Finalista':'—', ok: r >= o.n}; }
+  if(o.type==='est'){ const r = estReach(d); return {cur: r===5?'Campeão':r===4?'Finalista':'—', ok: r >= o.n}; }
   if(o.type==='money') return {cur: moneyM(w.money), ok: w.money >= 0};
   if(o.type==='youth') return {cur: String(w.promoted||0), ok: (w.promoted||0) >= o.n};
   if(o.type==='ctr') return ctrStatus(d, o.e);
@@ -557,7 +557,8 @@ function switchClubMid(d, id, k){
   w.loanedOut = []; w.precon = []; w.pay = []; w.tsq = {};
   initContracts(d); refreshMarket(d); refreshClubSponsorOffers(d);
   w.press = {pending:false, ctx:'general'};
-  if(c.cc!=='br') w.est = null;
+  if(w.est && !(w.est.ids||[]).includes(id)) w.est = null;   // o estadual é do clube antigo
+  if(!w.est && d.level==='principal' && cfgOf(d).est && c.cc==='br' && (w.date||0) < dIdx(w.season,0,11)) w.est = makeEstadual(d);
   // calendário a partir de hoje: o que já passou fica como passado
   const today = w.date || 0; buildCalendar(d); w.cal.forEach(e=>{ if(e.day < today) e.done = true; }); w.ci = w.cal.findIndex(e=>!e.done);
   w.coach.since = w.season; w.fired = false; w.firedOffers = null; w.nextClub = null; w.resigned = false;
@@ -618,63 +619,7 @@ SCREENS.nt = () => {
     mount(){ $('#quit').onclick=()=>confirmSheet('DEIXAR A SELEÇÃO?','Você deixa o cargo na federação.','Deixar',()=>{ w.ntLeft = N.code; w.nt = null; w.cal = w.cal.filter((e,i)=>e.type!=='nt' || i < w.ci); w.cal.forEach((e,i)=>e.id=i); news(d,'globe','Você deixou o comando da seleção.'); save(); back(); }); } };
 };
 
-/* ---------- estaduais (Brasil) ---------- */
-const ESTADUAL = {gua:'Campeonato Carioca', pau:'Campeonato Paulista', pam:'Campeonato Gaúcho', mir:'Campeonato Mineiro', bat:'Campeonato Baiano', ldn:'Campeonato Pernambucano', sec:'Campeonato Cearense'};
-function makeEstadual(d){
-  const me = myTeam(d), used = new Set(CLUBS.map(c=>c.name));
-  const teams = [];
-  for(let i=0;i<7;i++){ const t = makeFiller('br', clamp(Math.round(rnd(1, Math.max(2, me.rep-.5))),1,4), used); t.str = baseStr(t.rep, 'principal') + diffOf(d).rival; teams.push(t); }
-  const ids = shuffle([d.clubId, ...teams.map(t=>t.id)]);
-  return {id:'est', name: ESTADUAL[d.clubId] || 'Campeonato Estadual', teams, fixtures: roundRobin(ids).slice(0,7), results:[], final:{pair:null, res:null}, champion:null};
-}
-function estStandings(d){
-  const E = d.w.est, rows = {}, ids = [d.clubId, ...E.teams.map(t=>t.id)];
-  ids.forEach(id=>rows[id]={t:teamOf(d,id), j:0,v:0,e:0,dr:0,gp:0,gc:0,pts:0});
-  E.results.forEach((res,r)=>res && res.forEach((sc,i)=>{ if(!sc) return; const [h,a] = E.fixtures[r][i], H=rows[h], A=rows[a];
-    H.j++;A.j++;H.gp+=sc[0];H.gc+=sc[1];A.gp+=sc[1];A.gc+=sc[0];
-    if(sc[0]>sc[1]){H.v++;A.dr++;H.pts+=3;} else if(sc[0]<sc[1]){A.v++;H.dr++;A.pts+=3;} else {H.e++;A.e++;H.pts++;A.pts++;} }));
-  return Object.values(rows).sort((x,y)=>y.pts-x.pts || (y.gp-y.gc)-(x.gp-x.gc) || y.gp-x.gp);
-}
-function estFinalPair(d){
-  const E = d.w.est; if(E.final.pair) return E.final.pair;
-  const st = estStandings(d), pair = [st[0].t.id, st[1].t.id];
-  if(E.results.filter(Boolean).length >= E.fixtures.length) E.final.pair = pair;   // só fixa com a fase de grupos encerrada
-  return pair;
-}
-function estFixture(d, e){
-  const E = d.w.est;
-  if(e.k==='f'){ const p = estFinalPair(d), home = p[0]===d.clubId; return {home, opp:teamOf(d, home?p[1]:p[0]), comp:'est', compName:E.name, label:'Final', cup:true, est:true}; }
-  const games = E.fixtures[e.r], i = games.findIndex(g=>g.includes(d.clubId)), g = games[i], home = g[0]===d.clubId;
-  return {i, r:e.r, home, opp:teamOf(d, home?g[1]:g[0]), comp:'est', compName:E.name, label:`Rodada ${e.r+1}`, est:true};
-}
-function finishEst(d, M, score, pen, extra={}){
-  const w = d.w, E = w.est, e = curEvent(d);
-  const gf = M.home?score[0]:score[1], ga = M.home?score[1]:score[0];
-  if(e.k==='f'){
-    E.final.res = {g:score, pen};
-    const p = E.final.pair, homeWin = score[0]>score[1] || (score[0]===score[1] && pen && pen[0]>pen[1]);
-    E.champion = homeWin ? p[0] : p[1];
-    creditMatch(d,'est',p,score,extra.goals);
-    if(E.champion===d.clubId) winTrophy(d,'est',E.name); else news(d,'trophy',`${teamOf(d,E.champion).name} é campeão do ${E.name}.`);
-  } else {
-    const pre = othersByIndex(extra.others);
-    E.results[e.r] = E.fixtures[e.r].map((g,i)=>{
-      if(g.includes(d.clubId)) { creditMatch(d,'est',g,score,extra.goals); return score; }
-      if(pre[i]){ const o = pre[i]; creditMatch(d,'est',g,o.final,o.goals.map(x=>({t:g[x.s], n:x.n}))); return o.final; }
-      const r = quickSim(teamOf(d,g[0]).str, teamOf(d,g[1]).str); creditMatch(d,'est',g,r); return r; });
-  }
-  const outcome = gf>ga ? 'win' : gf<ga ? 'loss' : (pen ? ((M.home?pen[0]>pen[1]:pen[1]>pen[0])?'win':'loss') : 'draw');
-  postMatch(d, outcome, M.home, extra, gf, ga);
-  closeEvent(d); save();
-}
-function simEstFinal(d){
-  const E = d.w.est, p = estFinalPair(d), r = cupResult(teamOf(d,p[0]).str+2, teamOf(d,p[1]).str);
-  E.final.res = r; E.champion = (r.g[0]>r.g[1] || (r.pen && r.pen[0]>r.pen[1])) ? p[0] : p[1]; creditMatch(d,'est',p,r.g);
-  news(d,'trophy',`${teamOf(d,E.champion).name} é campeão do ${E.name}.`);
-  return `<h3>${icon('map-pin')} FINAL • ${esc(E.name).toUpperCase()}</h3><div class="pair"><span>${esc(teamOf(d,p[0]).name)}</span><i>${resTxt(r)}</i><span>${esc(teamOf(d,p[1]).name)}</span></div>
-    <p class="muted" style="margin-top:10px">${icon('trophy')} Campeão: <b>${esc(teamOf(d,E.champion).name)}</b></p><button class="btn-next" style="width:100%;margin-top:14px" data-close>Continuar</button>`;
-}
-
+/* estaduais: ver js/estaduais.js */
 /* ---------- coletiva pós-jogo com perguntas do jogo ---------- */
 function postPressQuestions(d, F){
   const opp = F.opp, sc = `${F.gf} x ${F.ga}`, qs = [];

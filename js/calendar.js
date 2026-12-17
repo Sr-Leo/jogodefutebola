@@ -51,7 +51,7 @@ function buildCalendar(d){
   ev.push({type:'window', open:true,  day:dIdx(y,6,1)},  {type:'window', open:false, day:dIdx(y,7,2)});
   for(let r=0;r<nR;r++) ev.push({type:'match', comp:'liga', r, day:LD[r], done: r < w.round});
   ev.push(...compEvents(d));
-  if(w.est){ for(let r=0;r<w.est.fixtures.length;r++) ev.push({type:'match', comp:'est', r, day: dIdx(y,0,12) + r*4}); ev.push({type:'match', comp:'est', k:'f', day: dIdx(y,1,11)}); }
+  if(w.est) ev.push(...estEvents(d, LD));
   if(w.nt) NT_DAYS().forEach((day,k)=>ev.push({type:'nt', k, day}));
   ev.push({type:'awards', day:dIdx(y,11,15)}, {type:'gala', day:dIdx(y,11,18)}, {type:'end', day:dIdx(y,11,22)});
   const ord = e => e.type==='draw' ? 0 : e.type==='match' ? (e.comp==='liga' ? 2 : 1) : 3;
@@ -72,7 +72,7 @@ const curEvent = d => d.w.cal ? d.w.cal[d.w.ci] : null;
 function eventMine(d, e){
   if(!e || e.type!=='match') return false;
   if(e.comp==='liga') return true;
-  if(e.comp==='est') return e.k==='f' ? estFinalPair(d).includes(d.clubId) : true;
+  if(e.comp==='est') return estMine(d, e);
   const c = cupOf(d, e.comp); if(!c) return false;
   if(c.stages[e.st].fromLeague && !c.stages[e.st].drawn) return false;   // quadrangular: só depois da 1ª fase
   if(!c.stages[e.st].drawn && c.stages[e.st].drawDay==null) drawStage(d, c, e.st);
@@ -109,7 +109,7 @@ function advance(d){
   if(e.comp && w.cal.findIndex(x=>x.comp===e.comp && (e.comp==='liga'||e.comp==='est'||isStop(d,x))) === w.ci){
     const nm = compName(d, e.comp), c = cupOf(d, e.comp), L = w.league;
     if(nm) ann = {icon: e.comp==='liga' ? 'shield' : e.comp==='est' ? 'map-pin' : compIcon(c), kicker:`Começa • temporada ${w.season}`, title: nm,
-      sub: e.comp==='liga' ? `${L.teams.length} clubes em pontos corridos${defOf(L).legs===2?', ida e volta':', turno único'}.` : e.comp==='est' ? '7 rodadas e a final entre os 2 primeiros.' : compSubtitle(c)};
+      sub: e.comp==='liga' ? `${L.teams.length} clubes em pontos corridos${defOf(L).legs===2?', ida e volta':', turno único'}.` : e.comp==='est' ? ((w.est && w.est.desc) || '') + '.' : compSubtitle(c)};
   }
   const r = advanceEvent(d, e);
   if(ann) r.ann = ann;
@@ -134,7 +134,7 @@ function advanceEvent(d, e){
   if(e.type==='nt'){ const html = ntWindow(d, e.k); closeEvent(d); save(); return html ? {sheet: html} : {}; }
   if(e.type==='match'){
     if(eventMine(d,e)) { save(); return {go:'match'}; }
-    if(e.comp==='est'){ const html = simEstFinal(d); closeEvent(d); save(); return {sheet: html}; }
+    if(e.comp==='est'){ const html = simEstEvent(d, e); closeEvent(d); save(); return html ? {sheet: html} : {}; }
     runSilent(d, e); w.ci++; save(); return {};
   }
   if(e.type==='draw'){
@@ -218,11 +218,7 @@ function grantAward(d, id){
 function evInfo(d, e){
   const w = d.w;
   if(e.type==='match'){
-    if(e.comp==='est'){ const E = w.est;
-      if(e.k==='f'){ const p = E.final.pair; if(!p) return {icon:'map-pin', comp:E.name, title:'Final', text:'Os 2 melhores', mine:false};
-        return {icon:'map-pin', comp:E.name, title:'Final', H:teamOf(d,p[0]), A:teamOf(d,p[1]), res:E.final.res, mine:p.includes(d.clubId)}; }
-      const fx = estFixture(d, e), H = fx.home?myTeam(d):fx.opp, A = fx.home?fx.opp:myTeam(d);
-      return {icon:'map-pin', comp:E.name, title:`Rodada ${e.r+1}`, H, A, res: E.results[e.r] && E.results[e.r][fx.i], mine:true}; }
+    if(e.comp==='est') return estEvInfo(d, e);
     if(e.comp==='liga'){ const fx = myFixture(d, e.r), H = fx.home?myTeam(d):fx.opp, A = fx.home?fx.opp:myTeam(d);
       const res = w.league.results[e.r] && w.league.results[e.r][fx.i];
       return {icon:'shield', comp:w.league.name, title:`Rodada ${e.r+1}`, H, A, res, mine:true}; }
@@ -372,7 +368,8 @@ function teamStars(d, t){
   return w.stars[t.id];
 }
 function credit(d, comp, teamId, name){
-  const w = d.w; w.cs = w.cs || {}; const c = w.cs[comp] = w.cs[comp] || {};
+  const w = d.w; w.cs = w.cs || {}; if(comp==='liga') comp = 'L:' + w.lk;   // artilharia por liga (trocar de clube não mistura campeonatos)
+  const c = w.cs[comp] = w.cs[comp] || {};
   const k = teamId+'|'+name; (c[k] = c[k] || {n:name, t:teamId, g:0}).g++;
 }
 function creditRandom(d, comp, teamId, n){

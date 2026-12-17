@@ -3,7 +3,7 @@
    ========================================================= */
 const SAVE_KEY = 'futebol_carreira_saves_v1';
 const loadSaves = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch(e){ return {}; } };
-const APP_VERSION = '0.47.0';
+const APP_VERSION = '0.48.0';
 /* carreira vinda do app antigo (APK com o jogo dentro): o app novo entrega o save uma única vez */
 (function importLegacy(){
   try {
@@ -51,7 +51,7 @@ function migrateWorld(d){
   // atributos e posições secundárias para jogadores de saves antigos
   ['squad','youth','market','precon'].forEach(k=>(d.w[k]||[]).forEach(p=>ensureAttrs(p)));
   (d.w.loanedOut||[]).forEach(x=>x.p && ensureAttrs(x.p));
-  if(d.w.leagues){ wireWorld(d); return; }
+  if(d.w.leagues){ wireWorld(d); try { migrateRealComps(d); } catch(e){ console.warn(e); } return; }
   const w = d.w; delete w.league;
   buildWorld(d); w.round = 0; w.lvl = d.level;
   if(d.mode==='treinador' && w.squad) w.squad.forEach(p=>{ p.energy = Math.max(p.energy||100, 80); });

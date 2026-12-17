@@ -15,7 +15,7 @@ function koBracketHTML(d, c){
 }
 /* posição de um time na tabela que vale para este jogo */
 function rrTableOf(d, M){
-  if(M.comp==='est') return {rows: estStandings(d), zone: p=>p<=2?{k:'up'}:null, legend:'<div class="legend2"><span><i class="z-up"></i>Vão à final</span></div>', title:'CLASSIFICAÇÃO'};
+  if(M.comp==='est') return estTableOf(d, M);
   if(!M.cup){ const L = d.w.league; return {rows: standings(d), zone: p=>zoneOf(L,p), legend: zoneLegend(defOf(L).zones||[]), title:'CLASSIFICAÇÃO'}; }
   const c = cupOf(d, M.comp), st = c && c.stages[M.stI]; if(!st) return null;
   if(st.type==='groups'){ const gi = st.groups.findIndex(g=>g.includes(d.clubId)); if(gi<0) return null;

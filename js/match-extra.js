@@ -23,6 +23,7 @@ function otherGames(d, fx){
   };
   if(fx.est){
     if(fx.r!=null) (d.w.est.fixtures[fx.r]||[]).forEach((g,i)=>{ if(g.includes(d.clubId)) return; mk(g, quickSim(teamOf(d,g[0]).str, teamOf(d,g[1]).str), null, i); });
+    else if(fx.k==='ko'){ const K = d.w.est.ko[fx.s]; (estPairs(d, fx.s)||[]).forEach((p,i)=>{ if(p.includes(d.clubId) || K.res[i+'-'+fx.leg]) return; const g = estLegGame(K, p, fx.leg); mk(g, quickSim(teamOf(d,g[0]).str, teamOf(d,g[1]).str), null, i); }); }
   } else if(!fx.cup){
     const games = d.w.league.fixtures[d.w.round] || [];
     games.forEach((g,i)=>{ if(i===fx.i) return; mk(g, quickSim(teamOf(d,g[0]).str, teamOf(d,g[1]).str), null, i); });

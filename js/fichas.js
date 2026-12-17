@@ -25,7 +25,7 @@ function sellSheet(d, p, buyerName, amount, o={}){
       <div class="fi-sec">Sua pedida (contraproposta)</div>
       ${moneyInput('ask', ask)}
       ${p.sellOn ? `<p class="hint">${icon('percent')} O ${esc(p.sellOn.club)} fica com ${Math.round(p.sellOn.pct*100)}% desta venda (cláusula de revenda).</p>` : ''}
-      ${reply ? `<div class="fi-reply ${tone}">${icon('message-square')}<p>${reply}</p></div>` : ''}`;
+      `;
     bindMoneyInputs(bg.querySelector('.svx'), (k, vM, live)=>{ if(vM!=null) ask = r3(live ? vM : Math.max(offer, vM)); if(!live) draw(bg); }, (k, dir)=>{ ask = r3(Math.max(offer, ask + dir*Math.max(.05, pValue(p)*.05))); draw(bg); });
   };
   sheet(`<div class="ficha">
@@ -34,11 +34,13 @@ function sellSheet(d, p, buyerName, amount, o={}){
       ${athleteRows(d, p)}
       ${!w.window ? `<p class="fi-warn">${icon('clock')} Janela fechada: a venda só pode ser concluída com ela aberta.</p>` : ''}
       <div class="svx"></div>
+      ${negSceneHTML(d, {av: negSuit(d.look || lookFor({id:'eu'}), me), name: d.profile.name}, {av: negSuit(lookFor({id:'pres|' + buyerName}), bc || {}), name: presidentOf(d, buyerName)}, 'do clube')}
       ${sigRow(`Pelo ${esc(me.name)}`, `Pelo ${esc(buyerName)}`)}
     </div>
     <div class="fi-btns three"><button class="btn-ghost" data-close>Recusar</button><button class="btn-ghost dark" data-counter>Contrapropor</button><button class="btn-next" data-send>Aceitar</button></div>`,
   (bg, close)=>{
-    draw(bg);
+    draw(bg); const N = {irr:0};
+    negSceneSay(bg, '', pick([`"Queremos o ${esc(p.name.split(' ').slice(-1)[0])}. Oferecemos ${moneyM(offer)}."`, `"Temos uma proposta de ${moneyM(offer)} pelo jogador."`]), '', 0);
     const lock = ()=>bg.querySelectorAll('.fi-btns button').forEach(b=>b.disabled = true);
     const finish = fee => {
       const bc = clubByName(d, buyerName) || {name:buyerName, rep:2}, nope = playerRefusesMove(d, p, bc, myTeam(d));
@@ -57,13 +59,20 @@ function sellSheet(d, p, buyerName, amount, o={}){
       finish(offer); };
     bg.querySelector('[data-counter]').onclick = ()=>{
       if(ask <= offer + .0005){ toast('Digite uma pedida maior que a oferta'); return; }
-      tone = '';
-      if(ask <= top){ offer = ask; reply = `"Fechado: ${moneyM(ask)}." Toque em Aceitar para assinar.`; draw(bg); return; }
+      tone = ''; const mine = `Queremos ${moneyM(ask)} pelo ${esc(p.name.split(' ').slice(-1)[0])}.`;
+      // pedir muito acima do que eles podem (ou repetir a pedida) irrita; cheia, eles desistem da compra
+      const same = N.lastAsk != null && Math.abs(ask - N.lastAsk) < .0005, far = ask > top*1.15; N.lastAsk = ask;
+      const say = (txt, tn) => { reply = txt; tone = tn || ''; draw(bg); negSceneSay(bg, mine, txt, tn, N.irr); };
+      if(ask <= top){ offer = ask; N.irr = Math.max(0, N.irr - 10); return say(`"Fechado: ${moneyM(ask)}." Toque em Aceitar para assinar.`, 'good'); }
+      N.irr = clamp(N.irr + (same ? 30 : far ? 22 : 12), 0, 100);
+      if(N.irr >= 100){ lock(); if(o.msg){ o.msg.done = `O ${buyerName} desistiu da compra.`; } news(d,'user-x',`O ${buyerName} desiste de contratar ${p.name} depois de muita insistência.`); save();
+        negSceneSay(bg, mine, pick(['"Assim não dá. Desistimos da compra."', '"Vocês estão pedindo demais. Vamos procurar outro jogador."']), 'bad', 100); setTimeout(()=>{ close(); refresh(); }, 2200); return; }
       offer = floorShown(offer);
-      if(offer >= top - .0005){ reply = pick(['"Não temos como subir mais."','"Esse é o nosso limite. Aceita ou fica com o jogador."']); tone = 'bad'; draw(bg); return; }
+      if(offer >= top - .0005) return say(pick(['"Não temos como subir mais."','"Esse é o nosso limite. Aceita ou fica com o jogador."']), 'bad');
+      if(same) return say(pick(['"Vocês repetiram a pedida. Nossa oferta continua a mesma."', '"Já respondemos esse valor."']), 'bad');
       const up = r3(Math.min(top, offer + (Math.min(ask, top*1.3) - offer)*rnd(.3,.55)));
-      reply = up - offer < pValue(p)*.02 ? pick(['"Melhoramos um pouco, mas estamos chegando no limite."','"Dá para subir só um pouco."']) : pick(['"Esse valor é alto para nós. Podemos melhorar a oferta."','"Vamos fazer um esforço."']);
-      offer = up; draw(bg); };
+      const small = up - offer < pValue(p)*.02; offer = up;
+      say(small ? pick(['"Melhoramos um pouco, mas estamos chegando no limite."','"Dá para subir só um pouco."']) : pick([`"Esse valor é alto para nós. Subimos para ${moneyM(up)}."`, `"Vamos fazer um esforço: ${moneyM(up)}."`])); };
   });
 }
 

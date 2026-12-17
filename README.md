@@ -53,6 +53,14 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Correções e estaduais reais (v0.48.0)
+- **Travamentos na partida:** vigia de "jogo parado" (bola e jogadores imóveis por 7 s fora de pausas reais devolvem a bola ao jogo), cobrador ausente é substituído pelo mais próximo e a espera por substituições tem limite.
+- **Estatísticas por campeonato:** artilharia separada por liga (trocar de clube não mostra mais a tabela da liga antiga) e novas tabelas de **assistências** e de **goleiros com jogos sem sofrer gol**.
+- **Escalação salva antes do jogo:** a formação escolhida na tela pré-jogo é a que entra em campo, mesmo sem tocar em salvar.
+- **Propostas recebidas com animação:** a cena dos dois presidentes negociando também aparece quando um clube quer comprar um jogador seu, com irritação e desistência.
+- **Estaduais reais 2026:** participantes reais e fórmulas aproximadas das edições de 2026 em todos os estados com clubes no jogo (Paulistão com 16 clubes em turno único, Carioca e Gaúcho com grupos cruzados, Mineiro e Goiano com 3 grupos de 4, Pernambucano com 2ª fase, etc.), com mata-mata de jogo único ou ida e volta conforme o campeonato.
+- **Copas sem times inventados:** Copa do Brasil com convidados reais dos estaduais, copas nacionais completadas com clubes reais das divisões inferiores e clubes reais de Chile, Colômbia, Paraguai, Peru, Equador, Bolívia, Venezuela, Holanda, Bélgica, Turquia, Escócia, Áustria, Suíça, Grécia, Tchéquia, Croácia, Dinamarca, Ucrânia e Sérvia nas competições continentais. Saves antigos têm os nomes corrigidos ao abrir.
+
 ### Cerimônia de gala nas premiações (v0.47.0)
 - **Palco de gala**: luzes douradas, plateia, apresentador de smoking no púlpito, envelope e o vencedor revelado com cartão, escudo do clube e troféu.
 - **Indicados só nos prêmios principais**: Melhor jogador do mundo e Melhor da Europa mostram os 6 indicados, um a um, antes do "E o vencedor é...". Os outros prêmios vão direto ao vencedor.

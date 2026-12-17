@@ -53,6 +53,16 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Lances no próprio campo, no estilo dos jogos de lances decisivos (v0.44.0)
+- **Lances no campo**: o jogo congela em preto e branco, a câmera fecha no lance e um aviso no alto diz o que fazer. Embaixo ficam o cartão do jogador (VEL, PAS, CHU, DES e estrelas) e o botão para pular o lance.
+- **Passe curto**: toque num companheiro. **Passe longo**: dois toques (lançamento ou cruzamento). **Passe avançado**: arraste a bola em profundidade para o espaço; a linha tracejada mostra o caminho.
+- **Driblar**: quando há marcador na frente aparecem dois cones; toque entre eles para passar pelo adversário. Dá certo conforme o drible e a velocidade dele contra o marcador.
+- **Chute e chute com curva**: arraste a bola até o gol. O goleiro sempre tenta: defende quando chega, ou se estica e não alcança.
+- **Cabeçada**: toque quando o cursor estiver no verde para pular e depois deslize para o gol.
+- **Desarme (novo, na defesa)**: com o adversário perto da sua área, deslize do seu jogador até ele para dar o carrinho.
+- **Atributos em campo**: os atributos dos jogadores voltaram a valer durante a partida, por exemplo no passe.
+- **Substituições**: depois que uma troca acontece numa parada, a próxima espera a bola parar de novo; o jogo recomeça normalmente.
+
 ### Peso da bola, jogadas de ataque e hino (v0.43.0)
 - **Chute com peso**: chute reto sai forte (menos preciso); com curva sai mais fraco, porém mais bem colocado.
 - **Goleiro justo**: ele lê a direção da bola a cada instante e anda até onde ela parece ir. Chute forte no canto costuma entrar; no meio, ele pega. A curva para o lado contrário de onde ele está engana.

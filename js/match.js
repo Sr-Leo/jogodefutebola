@@ -415,7 +415,7 @@ function step(d, M){
         if(kind==='annul'){ addEv(M,'monitor',`VAR anula o gol de ${esc(s.name)}: impedimento.`,'bad'); setScore(); drawStats(); return; }
         shotStat(d, M, s, goal, kind); if(goal){ M.sc[mi]++; M.goalsBy[s.id]=(M.goalsBy[s.id]||0)+1; M.goalLog.push({m:M.min, t:d.clubId, n:s.name}); addEv(M,'ball',`GOL! ${esc(s.name)} marca para o ${esc(myTeam(d).short)}${origin==='penalty'?' de pênalti':origin==='freekick'?' de falta':''}!`,'goal'); }
         else if(V3 || Math.random()<.35){ const n = esc(s.name);
-          addEv(M, kind==='save'?'hand':'circle-dashed', ({save:`Defesaça! O goleiro para o ${origin==='penalty'?'pênalti':'chute'} de ${n}.`, post:`Na trave! ${n} quase marca.`, wide:`${n} chuta para fora.`, over:`${n} manda por cima do gol.`})[kind] || `${n} finaliza, mas não entra.`,'muted'); }
+          addEv(M, kind==='save'?'hand':'circle-dashed', ({save:`Defesaça! O goleiro para o ${origin==='penalty'?'pênalti':'chute'} de ${n}.`, post:`Na trave! ${n} quase marca.`, wide:`${n} chuta para fora.`, over:`${n} manda por cima do gol.`, block:`${n} tenta passar, mas perde a bola.`})[kind] || `${n} finaliza, mas não entra.`,'muted'); }
         setScore(); drawStats(); };
       const vr = V3 && goal && origin==='open' && Math.random() < .2;   // lance apertado: o VAR checa impedimento
       if(V3) V3.queue({side:mySide, goal, shooter:M.slots.indexOf(s.id), origin, foul, apply, var: vr, varOff: vr && Math.random() < .4}); else { if(foul) foul.apply(null); apply(); }
@@ -437,7 +437,7 @@ function step(d, M){
       if(kind && kind!=='annul') goal = kind==='goal';
       if(kind==='annul'){ addEv(M,'monitor',`VAR anula o gol do ${esc(M.opp.short)}${who?` (${esc(who)})`:''}: impedimento.`,'tipev'); setScore(); drawStats(); return; }
       if(isCoach) gkStat(d, M, goal, kind); if(goal){ M.sc[oi]++; M.goalLog.push({m:M.min, t:M.opp.id, n:who}); addEv(M,'ball',`Gol do ${esc(M.opp.name)}${who?` (${esc(who)}${origin==='penalty'?', de pênalti':origin==='freekick'?', de falta':''})`:''}.`,'bad'); }
-      else if(V3 || Math.random()<.3) addEv(M,'hand', ({save:`Nosso goleiro faz grande defesa em ${origin==='penalty'?'pênalti':'chute'} de ${esc(who)}.`, post:`Na trave! ${esc(M.opp.short)} quase marca.`, wide:`${esc(who)} chuta para fora.`, over:`${esc(who)} isola a bola.`})[kind] || `${esc(M.opp.short)} assusta, mas a defesa segura.`,'muted');
+      else if(V3 || Math.random()<.3) addEv(M,'hand', ({save:`Nosso goleiro faz grande defesa em ${origin==='penalty'?'pênalti':'chute'} de ${esc(who)}.`, post:`Na trave! ${esc(M.opp.short)} quase marca.`, wide:`${esc(who)} chuta para fora.`, over:`${esc(who)} isola a bola.`, block:`Desarme! Tiramos a bola de ${esc(who)}.`})[kind] || `${esc(M.opp.short)} assusta, mas a defesa segura.`,'muted');
       setScore(); drawStats(); };
     const vr = V3 && goal && origin==='open' && Math.random() < .2;
     if(V3) V3.queue({side:1-mySide, goal, shooter:si, origin, foul, apply, var: vr, varOff: vr && Math.random() < .4}); else { if(foul) foul.apply(null); apply(); }

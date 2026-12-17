@@ -77,7 +77,7 @@ class View2D {
         const isGK = role==='GOL', c1 = isGK ? gk : shirt, c2 = isGK ? '#111827' : ring;
         this.players.push({c1, c2, num: isGK?1:i+1, numC: isLight(c1)?'#111111':'#ffffff',
           side, dir, role, idx:i, isGK, grp:POS_GROUP[role]||'mid', name:(T.names&&T.names[i])||role,
-          d:(100-fy)/100, lat:(fx-50)/50, ins: INSTR[(T.instr||[])[i]] || INSTR.pad, at:(T.attrs||[])[i] || null, maxSp: spOf(role, (T.attrs||[])[i]),
+          d:(100-fy)/100, lat:(fx-50)/50, ins: INSTR[(T.instr||[])[i]] || INSTR.pad, attr:(T.attrs||[])[i] || null, maxSp: spOf(role, (T.attrs||[])[i]),
           ph1:Math.random()*6, ph2:Math.random()*6, f1:rnd(.25,.5), f2:rnd(.2,.45),
           x:0, z:0, vx:0, vz:0, tx:0, tz:0, urg:.5, rot:0, anim:'run', at:0, stun:0, job:null});
       });
@@ -131,7 +131,8 @@ class View2D {
     const far = Math.max(...items.map(it=>Math.hypot(it.start[0]-it.meet[0], it.start[1]-it.meet[1])));
     const T1 = clamp(far/10, 1.6, 3.4), G = 1.1, T2 = clamp(far/11, 1.3, 3.1);
     const C = {side, items, t:0, T0:1.1, T1, G, T2, total:1.1 + T1 + G + T2 + .3};
-    { const live = (this.subCers||[]); if(live.length) C.t = Math.min(...live.map(x=>x.t)); }   // entra no mesmo ritmo da troca que já está na placa
+    { const live = (this.subCers||[]); if(live.length) C.t = Math.min(...live.map(x=>x.t)); }
+    this.cerStop = this.stopN || 0;   // entra no mesmo ritmo da troca que já está na placa
     items.forEach(it=>{ it.p.cer = C; });
     (this.subCers = this.subCers || []).push(C);
     this.hold = Math.max(this.hold||0, C.total);
@@ -205,7 +206,7 @@ class View2D {
     g.restore();
   }
   setInstr(side, idx, k){ const p = this.teams[side].find(q=>q.idx===idx); if(p) p.ins = INSTR[k] || INSTR.pad; }
-  setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.at = at; p.maxSp = spOf(p.role, at); } }
+  setAttrs(side, idx, at){ const p = this.teams[side].find(q=>q.idx===idx); if(p && at){ p.attr = at; p.maxSp = spOf(p.role, at); } }
   /* cansado corre bem menos; quem acabou de entrar voa */
   setEnergy(side, idx, E){ const f = .52 + .48*clamp((E ?? 100)/100, 0, 1); this.teams[side].forEach(p=>{ if(idx<0 || p.idx===idx) p.ef = f; }); }
   setPossession(share){ this.posShare = clamp(share, .25, .75); }
@@ -538,7 +539,7 @@ class View2D {
   turnoverBias(side){ return clamp((1-this.shareOf(side))*2, .55, 1.6); }
   pass(c, P, opts={}){
     const b = this.b, side = c.side, ev = this.seq && this.seq.side===side && this.seq.stage===1;
-    let risk = clamp(.03 + Math.max(0, 3.2-P.open)*.11 + (P.lofted?.06:0), 0, .55) * this.turnoverBias(side) * ((c.ins && c.ins.pass) || 1) * (c.at ? clamp(1 + (66 - (P.lofted ? (c.at.cru*.6+c.at.pas*.4) : c.at.pas))/55, .55, 1.6) : 1);
+    let risk = clamp(.03 + Math.max(0, 3.2-P.open)*.11 + (P.lofted?.06:0), 0, .55) * this.turnoverBias(side) * ((c.ins && c.ins.pass) || 1) * (c.attr ? clamp(1 + (66 - (P.lofted ? (c.attr.cru*.6+c.attr.pas*.4) : c.attr.pas))/55, .55, 1.6) : 1);
     if(ev) risk *= .15; if(opts.safe) risk *= .5;
     if(this.seq && this.seq.type==='shot' && this.seq.stage===0 && this.seq.side!==side && this.seq.t > 1.2) risk = Math.max(risk, .55);
     if(opts.clear) risk = .8;
@@ -686,7 +687,7 @@ class View2D {
     else { kind = 'post'; tz = pick([-1,1])*3.6; ty = rnd(.5,2); }
     const gx = dir*(PL + (kind==='wide'||kind==='over' ? 3 : kind==='save' ? -.7 : kind==='post' ? 0 : 1.2));
     const L = Math.hypot(gx-c.x, tz-c.z), head = b.y > 1.2;
-    Object.assign(b, {mode:'shot', from:{x:b.x, z:b.z}, tx:gx, tz, ty, t:0, dur: L/(head ? 15 : o.arc ? 21 : rnd(24,30)), kind, owner:null, by:c, h:0, arc:o.arc||0, last:c.side});
+    Object.assign(b, {mode:'shot', cv:null, from:{x:b.x, z:b.z}, tx:gx, tz, ty, t:0, dur: L/(head ? 15 : o.arc ? 21 : rnd(24,30)), kind, owner:null, by:c, h:0, arc:o.arc||0, last:c.side});
     S.stage = 1.5; S.kind = kind;
     this.setAnim(c, head ? 'header' : 'shoot');
     const gk = this.gkOf(1-c.side);
@@ -767,7 +768,8 @@ class View2D {
   highlight(kind, data){ this.hold = Math.max(this.hold||0, kind==='card' ? 2 : 1.35); if(this.o.onHighlight) this.o.onHighlight(kind, data); }
   // a bola saiu (lateral, escanteio, tiro de meta, falta): momento de fazer as trocas pendentes
   // troca em andamento que já passou da placa: nova troca não entra junto, espera a próxima bola parada
-  subLate(){ return (this.subCers||[]).some(C=>C.t > C.T0 + .3); }
+  // troca nova não entra se já houve (ou está passando da placa) uma troca nesta mesma parada: espera a próxima bola parada
+  subLate(){ const L = this.subCers||[]; if(L.some(C=>C.t > C.T0 + .3)) return true; return !L.length && !this._subBatch && this.restart && this.cerStop != null && this.cerStop === (this.stopN||0); }
   deferSubs(){ this._waitNext = this.stopN || 0; }
   ballOut(){
     if(this._waitNext != null && this._waitNext === (this.stopN || 0)) return;   // a troca adiada só entra na próxima parada
@@ -1028,6 +1030,7 @@ class View2D {
     if(b.mode==='shot'){
       b.t += dt; const k = clamp(b.t/b.dur, 0, 1);
       b.x = lerp(b.from.x, b.tx, k); b.z = lerp(b.from.z, b.tz, k); b.y = lerp(.2, b.ty, k) + Math.sin(k*Math.PI)*(b.ty>2.5?1.2:.3);
+      if(b.cv){ const s = Math.sin(k*Math.PI); b.x += b.cv[0]*s; b.z += b.cv[1]*s; }   // chute com curva
       const gk = this.gkOf(b.by.side===0?1:0);
       if(gk.dive && b.t >= gk.dive.at && gk.anim!=='dive'){ this.setAnim(gk, 'dive'); gk.tz = gk.dive.z; gk.tx = gk.x; gk.urg = 1; gk.maxSp0 = gk.maxSp; gk.maxSp = 9; }
       if(gk.anim==='dive'){ gk.z = lerp(gk.z, gk.dive ? gk.dive.z : gk.z, Math.min(1, dt*9)); }
@@ -1515,8 +1518,8 @@ class View2D {
     if(this.ripple){ this.ripple.t += dt; if(this.ripple.t > 2) this.ripple = null; }
     // lance de decisão: câmera fecha no jogador com a bola, olhando para o gol (quem está no quadro é quem pode receber)
     const U = this.ui && this.ui.zoomField && this.ui.c ? this.ui : null, ud = U ? (U.c.side===0 ? 1 : -1) : 0;
-    const wantZoom = R ? 2.1 : U ? 2.35 : C ? 1.45 : 1;
-    const fx = R ? b.x : U ? U.c.x + ud*9 : C ? C.p.x : 0, fz = R ? b.z : U ? U.c.z*.7 : C ? C.p.z : 0;
+    const wantZoom = R ? 2.1 : U ? (U.zoom || 2.35) : C ? 1.45 : 1;
+    const fx = R ? b.x : U ? (U.fx ?? U.c.x + ud*9) : C ? C.p.x : 0, fz = R ? b.z : U ? (U.fz ?? U.c.z*.7) : C ? C.p.z : 0;
     const k = 1-Math.exp(-(R?6:U?5:2.5)*dt);
     this.zoom = lerp(this.zoom, wantZoom, k);
     this.cx = lerp(this.cx, wantZoom>1 ? clamp(fx, -PL+PL/wantZoom, PL-PL/wantZoom) : 0, k);

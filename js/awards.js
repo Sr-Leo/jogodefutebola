@@ -107,8 +107,11 @@ function galaAwards(d){
         + (standingsOf(L)[0].t.id===c.t ? .35 : 0);
       c.ws = roleScore(c) + (teamStr(d,t)-65)/40 + titles + (GS_COEF[k]||1)*.15; all.push(c); }); });
   const add = (id, label, ic, c, val) => { if(c) items.push({id, label, icon:ic, n:c.n, t:c.t, pos:c.pos, val: val || statLine(c), me:!!c.me, pid:c.pid, mine:!!c.mine}); };
-  add('mundo', 'Melhor jogador do mundo', 'globe', bestBy(all.filter(c=>POS_GROUP_AW[c.pos]!=='gol'), c=>c.ws));
-  add('europa', 'Melhor da Europa', 'star', bestBy(all.filter(c=>CC_REG[(teamOf(d,c.t)||{}).cc]==='eu' && POS_GROUP_AW[c.pos]!=='gol'), c=>c.ws));
+  // só os dois prêmios principais mostram a lista de indicados
+  const noms = list => list.slice().sort((a,b)=>b.ws-a.ws).slice(0, 6).map(c=>({n:c.n, t:c.t, pos:c.pos, me:!!c.me, mine:!!c.mine, pid:c.pid}));
+  const wl = all.filter(c=>POS_GROUP_AW[c.pos]!=='gol'), el = all.filter(c=>CC_REG[(teamOf(d,c.t)||{}).cc]==='eu' && POS_GROUP_AW[c.pos]!=='gol');
+  add('mundo', 'Melhor jogador do mundo', 'globe', bestBy(wl, c=>c.ws)); if(items.length) items[items.length-1].noms = noms(wl);
+  const ne = items.length; add('europa', 'Melhor da Europa', 'star', bestBy(el, c=>c.ws)); if(items.length > ne) items[items.length-1].noms = noms(el);
   add('america', 'Rei da América', 'crown', bestBy(all.filter(c=>CC_REG[(teamOf(d,c.t)||{}).cc]!=='eu' && POS_GROUP_AW[c.pos]!=='gol'), c=>c.ws));
   const gs = bestBy(all, c=>c.s.g*(GS_COEF[c.k]||1));
   add('chuteira', 'Chuteira de Ouro', 'ball', gs, gs ? `${gs.s.g} gols na liga • ${(gs.s.g*(GS_COEF[gs.k]||1)).toFixed(0)} pontos` : '');
@@ -132,6 +135,14 @@ function ceremony(d, type){
     // modo jogador: os prêmios da sua carreira
     if(d.mode==='jogador') items.forEach(it=>{ if(!it.me) return; const map = {craque:'liga', artilheiro:'artilheiro', revelacao:'revelacao'}; if(map[it.id]) grantAward(d, map[it.id]); if(w.lk==='br-a' && ['goleiro','defensor','meia','atacante','craque'].includes(it.id)) grantAward(d, 'prata'); });
     if(d.mode==='treinador') items.forEach(it=>{ if(it.mine){ const p = pById(d, it.pid); if(p){ p.awards = (p.awards||[]).concat([{name:it.label, season:w.season}]); p.mor = clamp((p.mor??70)+8, 0, 100); news(d,'medal',`${p.name} ganha o prêmio ${it.label} ${w.season}!`); } } });
+    // copas da temporada: o craque do time campeão
+    (w.cups||[]).filter(c=>c.champion && (c.kind==='copa' || c.kind==='cont')).forEach(c=>{
+      const L = Object.values(w.leagues).find(L=>L.teams.some(t=>t.id===c.champion));
+      const best = L ? bestBy(candidatesOf(d, L.key || Object.keys(w.leagues).find(k=>w.leagues[k]===L)).filter(x=>x.t===c.champion), roleScore) : null;
+      const fb = best || (()=>{ const r = (rosterOf(d, teamOf(d, c.champion)) || [])[0]; return r ? {n:r.n, t:c.champion, pos:r.pos, s:{j:0}} : null; })();
+      if(fb) items.push({id:'cup_'+c.id, comp:c.id, label:`Craque da ${c.name}`, icon:'award', n:fb.n, t:c.champion, pos:fb.pos, val:`Campeão com o ${(teamOf(d,c.champion)||{}).name||''}`, me:!!fb.me, mine:!!fb.mine, pid:fb.pid});
+    });
+    items.forEach(it=>{ if(!it.comp) it.comp = w.lk; });
     w.awardsDone.awards = true;
   } else {
     items = galaAwards(d); title = `Gala ${w.season}`;
@@ -144,6 +155,7 @@ function ceremony(d, type){
     }
     if(d.mode==='jogador') items.forEach(it=>{ if(it.me && ['mundo','europa','america'].includes(it.id)) grantAward(d, it.id); });
     if(d.mode==='treinador') items.forEach(it=>{ if(it.mine){ const p = pById(d, it.pid); if(p){ p.awards = (p.awards||[]).concat([{name:it.label, season:w.season}]); news(d,'medal',`${p.name} é eleito ${it.label} ${w.season}!`); } } });
+    items.forEach(it=>{ it.comp = 'gala'; });
     w.awardsDone.gala = true;
   }
   const rec = {season:w.season, type, title, items:items.map(x=>({label:x.label, icon:x.icon, n:x.n, t:x.t, val:x.val, me:x.me||x.mine, coach:!!x.coach}))};
@@ -176,31 +188,72 @@ function awardTrophy(it){
   if(k==='glove') return `<svg viewBox="0 0 64 64" width="70" height="70"><path d="M20 56V34l-6-10c-2-3 2-6 4-3l6 8V12c0-4 6-4 6 0v14-18c0-4 6-4 6 0v18-14c0-4 6-4 6 0v16-10c0-4 6-4 6 0v22c0 10-6 16-12 16z" fill="#e7c25a" stroke="#8a6a1d" stroke-width="2"/></svg>`;
   return trophySVG(k==='silver' ? 'copa' : 'award', 70);
 }
+/* ---------- cerimônia de gala: palco, apresentador, indicados e o vencedor ----------
+   Cada competição tem as suas cores. Só "Melhor do mundo" e "Melhor da Europa" mostram os indicados;
+   os outros prêmios vão direto para o envelope e o vencedor. */
+const AW_THEME = {
+  gala:{c:'#2a1c05', a:'#f2c94c', n:'Gala anual'}, 'br-a':{c:'#0a4d2a', a:'#f2c94c'}, 'br-b':{c:'#0d3b5c', a:'#f2c94c'}, 'br-c':{c:'#3b1d5c', a:'#f2c94c'},
+  'gb-1':{c:'#38003c', a:'#00ff85'}, 'es-1':{c:'#5c0b14', a:'#f2c94c'}, 'it-1':{c:'#082a6b', a:'#9fd3ff'}, 'de-1':{c:'#4a0006', a:'#f2f2f2'},
+  'fr-1':{c:'#0b1f4d', a:'#dbe7ff'}, 'pt-1':{c:'#063d24', a:'#f2c94c'}, 'ar-1':{c:'#0f3d66', a:'#8fd0ff'},
+  ucl:{c:'#06103a', a:'#cdd8ee'}, uel:{c:'#3a1a05', a:'#ff8a2a'}, lib:{c:'#1a1408', a:'#e5b73b'}, sula:{c:'#0b2a5c', a:'#e5b73b'}, cdb:{c:'#06331a', a:'#f2c94c'}
+};
+function awTheme(d, it){ const k = it.comp || 'gala', T = AW_THEME[k] || {c:'#14261b', a:'#f2c94c'};
+  const name = k==='gala' ? `Gala ${d.w.season}` : (d.w.leagues[k] ? d.w.leagues[k].name : (cupOf(d,k)||{}).name) || '';
+  return {...T, name, logo: typeof compLogo==='function' ? compLogo(name, 46) : ''}; }
+function awTrophyBig(it, size){
+  if(typeof ART!=='undefined' && ART.tro && ART.tro[it.label]) return artImg(ART.tro[it.label], size, Math.round(size*1.25), 'atro');
+  const k = /chuteira|artilheiro/.test(it.id) ? 'boot' : /goleiro/.test(it.id) ? 'glove' : /prata/i.test(it.label) ? 'silver' : /treinador/.test(it.id) ? 'cup' : 'ball';
+  if(k==='boot' || k==='glove') return awardTrophy(it).replace(/width="70" height="70"/, `width="${size}" height="${size}"`);
+  if(k==='cup') return trophySVG('liga', size);
+  const g = k==='silver' ? ['#f4f6f8','#b8c0c8','#7d8790'] : ['#fff3c4','#f2c94c','#a8781e'];
+  // bola em pedestal (desenho próprio)
+  return `<svg viewBox="0 0 64 80" width="${size}" height="${Math.round(size*1.25)}" aria-hidden="true"><defs><radialGradient id="gb${k}" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="${g[0]}"/><stop offset=".45" stop-color="${g[1]}"/><stop offset="1" stop-color="${g[2]}"/></radialGradient></defs>
+    <ellipse cx="32" cy="76" rx="17" ry="3.5" fill="rgba(0,0,0,.35)"/><path d="M20 74h24l-3-10H23z" fill="${g[2]}"/><rect x="26" y="52" width="12" height="13" rx="2" fill="${g[1]}"/><path d="M22 54h20l-4-6H26z" fill="${g[2]}"/>
+    <circle cx="32" cy="27" r="22" fill="url(#gb${k})" stroke="${g[2]}" stroke-width="1.5"/>
+    <path d="M32 13l7 5-3 8h-8l-3-8zM18 22l7-4M46 22l-7-4M24 34l4 8M40 34l-4 8M13 30l9 3M51 30l-9 3" stroke="${g[2]}" stroke-width="1.6" fill="none" opacity=".75"/></svg>`;
+}
+function awHost(d){ const L = lookFor({id:'apresentador|' + d.w.season}); L.outfit = 'terno'; return avatar(L, 'treinador', {c1:'#151515', c2:'#151515'}); }
 function awardShow(d, res){
   if(!res || !res.items || !res.items.length) return;
-  const box = document.createElement('div'); box.className = 'awd';
-  let i = 0;
-  const conf = () => Array.from({length:26},()=>`<i style="--x:${Math.round(Math.random()*100)}%;--d:${(Math.random()*1.6).toFixed(2)}s;--c:${pick(['#d4af37','#e9cd6b','#4caf78','#eef2ea','#e0564a'])}"></i>`).join('');
+  const box = document.createElement('div'); box.className = 'gala';
+  let i = 0, phase = 'win', tmr = [];
+  const clear = () => { tmr.forEach(clearTimeout); tmr = []; };
+  const later = (f, ms) => tmr.push(setTimeout(f, ms));
+  const conf = () => Array.from({length:30},()=>`<i style="--x:${Math.round(Math.random()*100)}%;--d:${(Math.random()*1.8).toFixed(2)}s;--c:${pick(['#f2c94c','#fff1b8','#e8b23a','#ffffff'])}"></i>`).join('');
+  const crowd = `<div class="g-crowd">${Array.from({length:22},(_,k)=>`<i style="--k:${k}"></i>`).join('')}</div>`;
+  const head = (it, T) => `<div class="g-head"><div class="g-tro">${awTrophyBig(it, 64)}</div><div class="g-ttl">${T.logo ? `<span class="g-logo">${T.logo}</span>` : ''}<small>${esc(T.name)}</small><b>${esc(it.label)}</b><em>Temporada ${d.w.season}</em></div></div>`;
+  const card = (c, k) => { const t = teamOf(d, c.t) || {}; return `<div class="g-card ${c.me||c.mine?'me':''}" style="--k:${k};--c1:${t.c1||'#333'};--c2:${t.c2||'#fff'}"><div class="g-cav">${awardAvatar(d, c)}</div><div class="g-cn"><b>${esc(c.n.split(' ').slice(-1)[0])}</b><small>${esc(t.name||'')}</small></div></div>`; };
   const show = () => {
-    if(i >= res.items.length){ box.innerHTML = `<div class="awd-sum card"><h3>${icon('medal')} ${esc(res.title.toUpperCase())}</h3>
-        ${res.items.map(it=>{ const t = teamOf(d,it.t); return `<div class="cer ${it.me||it.mine?'me':''}">${icon(it.icon)}<div><small>${esc(it.label)}</small><b>${esc(it.n)}</b><em>${t?esc(t.short):''} • ${esc(it.val||'')}</em></div>${it.me||it.mine?`<span class="pill">${icon('trophy')} ${it.mine?'seu jogador':'você'}</span>`:''}</div>`; }).join('')}
+    clear();
+    if(i >= res.items.length){ box.className = 'gala sum';
+      box.innerHTML = `<div class="g-beams"></div><div class="awd-sum card"><h3>${icon('medal')} ${esc(res.title.toUpperCase())}</h3>
+        ${res.items.map(it=>{ const t = teamOf(d,it.t); return `<div class="cer ${it.me||it.mine?'me':''}">${icon(it.icon)}<div><small>${esc(it.label)}</small><b>${esc(it.n)}</b><em>${t?esc(t.short):''} • ${esc(it.val||'')}</em></div></div>`; }).join('')}
         <button class="btn-next" id="awx" style="width:100%;margin-top:12px">Fechar</button></div>`;
       $('#awx', box).onclick = ()=>{ box.classList.add('out'); setTimeout(()=>box.remove(), 300); };
       return; }
-    const it = res.items[i], t = teamOf(d, it.t);
-    box.innerHTML = `<div class="awd-light"></div><div class="awd-conf">${conf()}</div>
-      <div class="awd-in">
-        <div class="awd-k">${icon(it.icon)} ${esc(it.label)}</div>
-        <div class="awd-stage"><div class="awd-av">${awardAvatar(d, it)}</div><div class="awd-tro">${awardTrophy(it)}</div><span class="awd-hands"></span></div>
-        <div class="awd-n">${esc(it.n)}</div>
-        <div class="awd-t">${t?crest(t,22):''} ${t?esc(t.name):''}${it.me||it.mine?` • <b>${it.mine?'seu jogador':'você'}</b>`:''}</div>
-        <div class="awd-v">${esc(it.val||'')}</div>
-        <div class="awd-b"><button class="btn-ghost" id="aws">Pular</button><button class="btn-next" id="awn">${i===res.items.length-1?'Ver todos':'Próximo'} ›</button></div>
-        <div class="awd-dots">${res.items.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
-      </div>`;
-    $('#awn', box).onclick = ()=>{ i++; show(); };
+    const it = res.items[i], T = awTheme(d, it), t = teamOf(d, it.t) || {};
+    box.style.setProperty('--gc', T.c); box.style.setProperty('--ga', T.a);
+    const btns = `<div class="g-btns"><button class="btn-ghost" id="aws">Pular</button><button class="btn-next" id="awn">${phase==='noms' ? 'Revelar' : i===res.items.length-1 ? 'Ver todos' : 'Próximo'} ›</button></div><div class="awd-dots">${res.items.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>`;
+    if(phase==='noms'){
+      box.className = 'gala noms';
+      box.innerHTML = `<div class="g-beams"></div><div class="g-sweep"></div>${head(it, T)}
+        <div class="g-grid">${it.noms.map(card).join('')}</div>
+        <div class="g-pod"><div class="g-host">${awHost(d)}</div><div class="g-desk"><span>${awTrophyBig(it, 30)}</span></div></div>
+        <div class="g-cap" id="gcap">E os indicados ao <b>${esc(it.label)}</b> são...</div>${crowd}${btns}`;
+      later(()=>{ const c = $('#gcap', box); if(c){ c.innerHTML = 'E o vencedor é...'; c.classList.add('pulse'); } box.classList.add('env'); }, 4200);
+      later(()=>{ phase = 'win'; show(); }, 6200);
+    } else {
+      box.className = 'gala win';
+      box.innerHTML = `<div class="g-beams"></div><div class="g-sweep"></div><div class="awd-conf">${conf()}</div>${head(it, T)}
+        <div class="g-stage"><div class="g-host g-hbig">${awHost(d)}<div class="g-env"><span>${awTrophyBig(it, 22)}</span></div></div>
+          <div class="g-winc ${it.me||it.mine?'me':''}" style="--c1:${t.c1||'#333'};--c2:${t.c2||'#fff'}"><div class="g-cav">${awardAvatar(d, it)}</div><div class="g-cn"><b>${esc(it.n)}</b></div></div></div>
+        <div class="g-ban"><span class="g-bcr">${t.id ? crest(t, 40) : ''}</span><div><small>Vencedor do prêmio ${esc(it.label)}</small><b>${esc(it.n)}</b><em>${esc(t.name||'')}${it.me||it.mine?` • ${it.mine?'seu jogador':'você'}`:''}${it.val?' • '+esc(it.val):''}</em></div><span class="g-btr">${awTrophyBig(it, 40)}</span></div>
+        ${crowd}${btns}`;
+    }
+    $('#awn', box).onclick = ()=>{ if(phase==='noms'){ phase = 'win'; show(); return; } i++; phase = res.items[i] && res.items[i].noms ? 'noms' : 'win'; show(); };
     $('#aws', box).onclick = ()=>{ i = res.items.length; show(); };
   };
+  phase = res.items[0].noms ? 'noms' : 'win';
   $('#app').appendChild(box); show();
 }
 

@@ -53,6 +53,12 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Cerimônia de gala nas premiações (v0.47.0)
+- **Palco de gala**: luzes douradas, plateia, apresentador de smoking no púlpito, envelope e o vencedor revelado com cartão, escudo do clube e troféu.
+- **Indicados só nos prêmios principais**: Melhor jogador do mundo e Melhor da Europa mostram os 6 indicados, um a um, antes do "E o vencedor é...". Os outros prêmios vão direto ao vencedor.
+- **Cores de cada competição**: cada liga e copa tem as suas cores (Brasileirão, Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Libertadores, Champions etc.). Se você trocou o logo ou a taça da competição, a imagem escolhida aparece na cerimônia.
+- **Prêmios das copas**: o craque do campeão de cada copa nacional e continental também sobe ao palco na premiação de fim de ano.
+
 ### Simulação com cara de time, escalação com rosto e mesa de negociação (v0.46.0)
 - **Fim de jogo garantido**: se algo segurar o lance nos acréscimos, o árbitro apita mesmo assim, e um erro no campo não trava mais a partida.
 - **O time joga como o técnico mandou**: retranca fecha atrás, ofensivo sobe a linha e pressiona, contra-ataque recua e solta os da frente, posse aproxima as linhas e troca passes curtos. A escolha do passe também segue o estilo.

@@ -2899,3 +2899,25 @@ img.artimg{display:inline-block;vertical-align:middle}
 .gala.noms .g-btns,.gala.noms .awd-dots{z-index:6}
 .gala.sum{justify-content:center}
 .gala.sum .awd-sum{position:relative;z-index:2;max-height:86%;overflow:auto;width:calc(100% - 24px);max-width:480px}
+
+/* ===== v0.49: letreiros de intervalo / 2º tempo / fim de jogo e placa de acréscimos ===== */
+.mban{position:absolute;inset:0;z-index:8;display:none;align-items:center;justify-content:center;pointer-events:none}
+.mban.show{display:flex;animation:mbanBg var(--d,2.6s) ease forwards}
+.mban-in{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 30px 16px;min-width:250px;
+  background:linear-gradient(180deg,rgba(8,26,15,.96),rgba(4,14,8,.96));border-top:3px solid #d4af37;border-bottom:3px solid #d4af37;
+  box-shadow:0 18px 50px rgba(0,0,0,.55);transform-origin:center;animation:mbanIn var(--d,2.6s) cubic-bezier(.2,1.2,.3,1) forwards}
+.mban-in small{font:600 12px 'Barlow',sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#e9cd6b;opacity:.85}
+.mban-in b{font:700 40px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+.mban-sc{display:flex;align-items:center;gap:8px;margin-top:4px;font:600 15px 'Barlow Condensed',sans-serif;color:#dfe9e2}
+.mban-sc em{font-style:normal;font:700 22px 'Barlow Condensed',sans-serif;color:#e9cd6b;padding:0 6px}
+.mban.k-st .mban-in{border-color:#7ee39a}.mban.k-st .mban-in small{color:#7ee39a}
+.mban.k-ft .mban-in b{font-size:46px}
+@keyframes mbanBg{0%{background:rgba(0,0,0,0)}12%{background:rgba(0,0,0,.35)}85%{background:rgba(0,0,0,.35)}100%{background:rgba(0,0,0,0)}}
+@keyframes mbanIn{0%{opacity:0;transform:scaleX(.2) scaleY(.6)}14%{opacity:1;transform:scale(1)}86%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-14px) scale(.96)}}
+.mboard{position:absolute;right:12px;top:calc(env(safe-area-inset-top,0px) + 108px);z-index:7;display:none;flex-direction:column;align-items:center;
+  padding:6px 12px 4px;background:#0b0b0b;border:2px solid #2c2c2c;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.mboard.show{display:flex;animation:mboardIn 3.6s ease forwards}
+.mboard small{font:600 10px 'Barlow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9fb3a5}
+.mboard b{font:700 34px/1 'Barlow Condensed',monospace;color:#3cff6e;text-shadow:0 0 10px rgba(60,255,110,.7),0 0 2px #3cff6e;letter-spacing:.06em}
+@keyframes mboardIn{0%{opacity:0;transform:translateX(30px) rotate(4deg)}10%{opacity:1;transform:none}88%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+.mhl.hi{top:18%}

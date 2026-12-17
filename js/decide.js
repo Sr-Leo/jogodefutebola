@@ -202,10 +202,10 @@ function penaltyScene(V, c, S, o, shooting){
       g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, H*.62, W, 56); g.fillStyle = (st.res.kind==='goal') === shooting ? '#7ee39a' : '#ff8a7a';
       g.font = `800 34px 'Barlow Condensed', sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W/2, H*.62 + 28); }
   };
-  let raf, last = performance.now();
+  let raf, last = performance.now(); const T0 = (V.ui && V.ui.t0) || performance.now();
   const tick = now => { const dt = Math.min(.05, (now - last)/1000); last = now; if(st.phase!=='aim') st.t += dt;
-    if(st.phase==='aim' && !shooting && now - V.ui.t0 > 12000) choose(W/2 + rnd(-60, 60), gyT + rnd(20, 60));
-    if(st.phase==='aim' && shooting && now - V.ui.t0 > 15000) choose(mX(pick([-2.6, 2.6])), mY(.8));
+    if(st.phase==='aim' && !shooting && now - T0 > 12000) choose(W/2 + rnd(-60, 60), gyT + rnd(20, 60));
+    if(st.phase==='aim' && shooting && now - T0 > 15000) choose(mX(pick([-2.6, 2.6])), mY(.8));
     if(st.phase==='fly' && st.t > 1) st.phase = 'end';
     draw(); if(st.phase==='end' && st.t > 2.4) return finish(); raf = requestAnimationFrame(tick); };
   raf = requestAnimationFrame(tick);

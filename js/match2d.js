@@ -845,16 +845,41 @@ class View2D {
     this.subCers = []; this._subBatch = null; this.hold = 0; this.players.forEach(p=>{ if(!p.off) p.hidden = false; }); }
   /* vigia de travamento: se a bola e todos os jogadores ficam parados por alguns segundos fora de uma pausa de verdade, o jogo segue */
   watchStall(dt){
-    const b = this.b, busyish = this.intro || this.celebrate || this.ui || this.varCk || this.replay || this.hold > 0 || this.fadeDir || (this.subCers && this.subCers.length && !(this.restart && this.restart.t > 18));
-    const mv = this.players.reduce((m,p)=>Math.max(m, Math.hypot(p.vx||0, p.vz||0)), 0), key = Math.round(b.x*10) + ',' + Math.round(b.z*10);
-    if(busyish || mv > .15 || key !== this._stK){ this._stK = key; this._stT = 0; return; }
+    // conta só a bola: um jogador andando sozinho (cobrador que nunca chega, goleiro balançando) não segura mais o vigia
+    const b = this.b, cer = this.subCers && this.subCers.length, inj = this.seq && this.seq.type==='injury';
+    const busyish = this.intro || this.celebrate || this.ui || this.varCk || this.pendingVar || this.replay || this.fadeDir || this.entering || (this.hold > 0 && !cer);
+    const key = Math.round(b.x*4) + ',' + Math.round(b.z*4);
+    if(busyish || key !== this._stK){ this._stK = key; this._stT = 0; return; }
     this._stT = (this._stT||0) + dt;
-    if(this._stT < 7) return;
+    const waitSubs = this.restart && (this.onBallOut || this._subBatch);   // bola parada esperando trocas: tem prazo próprio (até ~18 s)
+    if(this._stT < (cer || inj || waitSubs ? 22 : 9)) return;
     this._stT = 0; console.warn('[campo] destravando lance parado');
     try { if(this.seq && this.seq.stage < 2) this.applyEv(); } catch(e){}
-    this.seq = null; this.restart = null; this.pfoul = null; this.onBallOut = null; this._waitNext = null; this.endSubCers();
-    const side = this.lastSide ?? 0, near = this.teams[side].filter(p=>!p.off && !p.isGK).sort((a,c)=>Math.hypot(a.x-b.x, a.z-b.z) - Math.hypot(c.x-b.x, c.z-b.z))[0];
-    if(near){ b.x = clamp(b.x, -PL+1, PL-1); b.z = clamp(b.z, -PW+1, PW-1); this.giveBall(near); }
+    const pend = this.onBallOut; this.onBallOut = null; this._waitNext = null;
+    this.seq = null; this.restart = null; this.pfoul = null; this.endSubCers(); this.hold = 0;
+    if(pend){ try { pend(); } catch(e){} }   // troca que esperava a bola parar: entra agora, não se perde
+    this.players.forEach(p=>{ if(p.off) return; p.job = null; p.stun = 0; p.urg = 0; });
+    b.x = clamp(b.x, -PL+2, PL-2); b.z = clamp(b.z, -PW+2, PW-2); b.y = 0; b.h = 0;
+    const side = this.lastSide ?? 0, near = this.teams[side].filter(p=>!p.off && !p.hidden).sort((a,c)=>Math.hypot(a.x-b.x, a.z-b.z) - Math.hypot(c.x-b.x, c.z-b.z))[0];
+    if(near){ near.x = b.x - (side===0?.6:-.6); near.z = b.z; this.giveBall(near); }
+  }
+  /* volta do intervalo: só quem entra corre da lateral até a posição; o resto espera na saída de bola */
+  halfEnter(list, delay, done){
+    const items = [], used = new Set(this.players.map(q=>q.side+'_'+q.num));
+    list.forEach((o,k)=>{ const p = this.teams[o.side].find(q=>q.idx===o.idx); if(!p) return;
+      this.setName(o.side, o.idx, o.name); let n = 12 + Math.floor(Math.random()*14); while(used.has(o.side+'_'+n)) n++; used.add(o.side+'_'+n); p.num = n;
+      Object.assign(p, {off:false, hidden:false, med:false, red:false, stun:0, job:null});
+      const kk = items.filter(it=>it.p.side===o.side).length, from = [(o.side===0?-1:1)*(4 + kk*3.2), PW+3.5];
+      items.push({p, from, to:[p.x, p.z]}); p.x = from[0]; p.z = from[1]; p.entering = true; });
+    const far = items.length ? Math.max(...items.map(it=>Math.hypot(it.to[0]-it.from[0], it.to[1]-it.from[1]))) : 0;
+    this.entering = {t:-delay, T: items.length ? clamp(far/8, 1.8, 4.2) : 0, items, done};
+  }
+  stepEntering(dt){
+    const E = this.entering; E.t += dt; if(E.t < 0) return;
+    const k = clamp(E.t/Math.max(.01, E.T), 0, 1), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+    E.items.forEach(it=>{ const p = it.p, nx = lerp(it.from[0], it.to[0], e), nz = lerp(it.from[1], it.to[1], e);
+      p.vx = dt ? (nx-p.x)/dt : 0; p.vz = dt ? (nz-p.z)/dt : 0; p.x = nx; p.z = nz; p.anim = 'run'; });
+    if(E.t >= E.T){ E.items.forEach(it=>{ const p = it.p; p.vx = p.vz = 0; p.x = it.to[0]; p.z = it.to[1]; p.entering = false; }); this.entering = null; if(E.done) E.done(); }
   }
   stepRestart(dt){
     const R = this.restart; R.t += dt; const b = this.b, S = this.seq;
@@ -1701,6 +1726,7 @@ class View2D {
       if(!this.paused){
         this.stepFade(dt);
         if(this.replay) this.stepReplay(dt);
+        else if(this.entering) this.stepEntering(dt);
         else { const sdt = dt*this.liveScale, n = Math.max(1, Math.ceil(sdt/.025)); for(let i=0;i<n;i++) this.step(sdt/n); this.trackHeat(sdt); }
       }
       this._err = 0;

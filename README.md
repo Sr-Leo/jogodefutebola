@@ -53,6 +53,13 @@ Jogo de futebol mobile com **Modo Treinador** e **Modo Jogador**.
 - **Carreira**: estatísticas por temporada; **propostas de transferência** e promoção da base ao profissional no fim da temporada
 - **Notícias** e **calendário** compartilhados entre os modos
 
+### Acréscimos, intervalo animado e fim do travamento (v0.49.0)
+- **Travamento com um jogador andando:** o vigia agora olha só a bola. Se ela fica parada 9 s fora de uma pausa real (22 s quando há troca ou atendimento), o lance é destravado mesmo que algum jogador continue se mexendo; trocas que esperavam a bola parar entram em vez de se perder. Bola parada atrás da linha sem reinício também é recolocada em jogo.
+- **Acréscimos:** o 1º tempo tem de 1 a 3 minutos e o 2º de 2 a 6. A placa do quarto árbitro mostra "+N", o relógio segue em 45+1', 90+3'… e o jogo acaba exatamente no último minuto dos acréscimos, com a bola onde estiver (antes o árbitro esperava a bola chegar ao meio-campo).
+- **Intervalo animado:** letreiro "FIM DO 1º TEMPO" com o placar antes do painel e "2º TEMPO" na volta.
+- **Trocas do intervalo:** na volta, só quem entra aparece correndo da lateral até a posição (as trocas do adversário no intervalo também); o aviso mostra apenas os nomes de quem entra.
+- **Fim de jogo:** letreiro "FIM DE JOGO" com o placar antes do resumo.
+
 ### Correções e estaduais reais (v0.48.0)
 - **Travamentos na partida:** vigia de "jogo parado" (bola e jogadores imóveis por 7 s fora de pausas reais devolvem a bola ao jogo), cobrador ausente é substituído pelo mais próximo e a espera por substituições tem limite.
 - **Estatísticas por campeonato:** artilharia separada por liga (trocar de clube não mostra mais a tabela da liga antiga) e novas tabelas de **assistências** e de **goleiros com jogos sem sofrer gol**.
